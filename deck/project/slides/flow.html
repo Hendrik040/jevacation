@@ -1,0 +1,21 @@
+<section id="flow">
+<div class="head">
+<p class="label">One call</p>
+<h2>State And Questions In, Typed Answers Out</h2>
+</div>
+<div class="flow">
+<div class="stack">
+<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">The thing to judge: a string, JSON, or chat messages</p></div>
+<div class="node in" style="--i:1"><span class="chip">questions</span><p class="body">Named and typed, with plain instructions</p></div>
+</div>
+<p class="arrow">&rarr;</p>
+<div class="node hot in" style="--i:2"><span class="chip">jev</span><p class="body">Answers every question in parallel against the same state</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node in" style="--i:3"><span class="chip">answers</span><p class="body">One typed value per question, with probabilities</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node dash in" style="--i:4"><span class="chip">your code</span><p class="body">Applies thresholds and takes the action</p></div>
+</div>
+<p class="note">The dashed box is the important one. Jev never acts. Your code does.</p>
+<p class="foot"><span>Sources: TypeSafe docs, LangChain integration docs</span><span>The paradigm</span></p>
+<aside>Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.</aside>
+</section>

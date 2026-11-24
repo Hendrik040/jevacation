@@ -1,0 +1,16 @@
+<section id="chain">
+<div class="head">
+<p class="label">Putting it together</p>
+<h2>Route, Then Gate, Then Pick</h2>
+</div>
+<div class="flow">
+<div class="win  in" style="--i:0"><div class="win-bar"><span class="chip">1.route</span></div><div class="win-body tight"><p class="q">Choice: "Which step runs next?"</p><div class="ans picked"><span class="chip">fix_and_retry</span><span class="prob">0.79</span><div class="track"><span class="dot" style="left:79%"></span></div></div></div></div>
+<p class="arrow">&rarr;</p>
+<div class="win  in" style="--i:1"><div class="win-bar"><span class="chip">2.gate</span></div><div class="win-body tight"><p class="q">Noul: "Is this fix safe without review?"</p><div class="ans"><span class="chip">safe</span><span class="prob">0.81</span><div class="track"><span class="mark" style="left:70%"></span><span class="dot" style="left:81%"></span></div></div></div></div>
+<p class="arrow">&rarr;</p>
+<div class="win  in" style="--i:2"><div class="win-bar"><span class="chip">3.pick</span></div><div class="win-body tight"><p class="q">Choice: "Which known fix fits `error`?"</p><div class="ans picked"><span class="chip">add_dependency</span><span class="prob">0.90</span><div class="track"><span class="dot" style="left:90%"></span></div></div></div></div>
+</div>
+<p class="lede">Three patterns you just saw, chained for one failed build. Each link is small enough to test on its own.</p>
+<p class="foot"><span>Find Your One Decision</span><span>Putting it together</span></p>
+<aside>The software-factory example again, now as a chain: routing (example 4), a gate (example 5), and select-instead-of-generate (example 3). Numbers are illustrative.</aside>
+</section>

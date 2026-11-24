@@ -1,0 +1,22 @@
+<section id="code">
+<div class="head">
+<p class="label">In code</p>
+<h2>The Whole Thing Is A Few Lines</h2>
+</div>
+<div class="win"><div class="win-bar"><span class="chip">triage.py</span></div>
+<div class="code">
+<p><span class="k">from</span> typesafe_sdk <span class="k">import</span> Noul, TypeSafeClient</p>
+<p>&#160;</p>
+<p><span class="k">with</span> TypeSafeClient() <span class="k">as</span> client:&#160;&#160;<span class="c"># reads TYPESAFE_API_KEY</span></p>
+<p>&#160;&#160;&#160;&#160;response = client.system_one(</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;state={"message": "Production is down."},</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;questions={"urgent": Noul(</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;instructions="Does `message` express urgency?")},</p>
+<p>&#160;&#160;&#160;&#160;)</p>
+<p>&#160;</p>
+<p><span class="k">if</span> response.answers["urgent"].noul &gt;= 0.7:&#160;&#160;<span class="c"># the decision is yours</span></p>
+<p>&#160;&#160;&#160;&#160;page_on_call()</p>
+</div></div>
+<p class="foot"><span>Python SDK, condensed</span><span>The paradigm</span></p>
+<aside>The Python SDK. State is JSON with named fields, and the question refers to the field by name. The last two lines are the point: Jev returns a probability, the if statement is yours. There is a JavaScript SDK too. [Run this once against your key before the talk so the snippet is known to work as shown.]</aside>
+</section>

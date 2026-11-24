@@ -1,0 +1,395 @@
+import json, os, sys
+
+ROOT = sys.argv[1]
+SL = os.path.join(ROOT, "project", "slides")
+SKY = "/_blob/24acbfb62050a8124d27e4433d57a2e9"
+BLOB = "/_blob/9f2471d23ebdb825eac726824566f1b9"
+RAMP = "/_blob/238ce26d548ec39bafcd420feff6aa76"
+
+slides = []  # (id, html)
+
+
+def add(sid, cls, body, notes, foot_l="Find Your One Decision", foot_r=""):
+    c = f' class="{cls}"' if cls else ""
+    foot = f'<p class="foot"><span>{foot_l}</span><span>{foot_r}</span></p>\n' if foot_l or foot_r else ""
+    slides.append((sid, f'<section id="{sid}"{c}>\n{body.strip()}\n{foot}<aside>{notes.strip()}</aside>\n</section>\n'))
+
+
+def win(title, body, cls="", i=None, tight=False):
+    a = f' in" style="--i:{i}' if i is not None else ""
+    t = " tight" if tight else ""
+    return (f'<div class="win {cls}{a}"><div class="win-bar"><span class="chip">{title}</span></div>'
+            f'<div class="win-body{t}">{body}</div></div>')
+
+
+def ans(label, prob, picked=False, mark=None):
+    p = " picked" if picked else ""
+    m = f'<span class="mark" style="left:{mark}%"></span>' if mark is not None else ""
+    return (f'<div class="ans{p}"><span class="chip">{label}</span><span class="prob">{prob:.2f}</span>'
+            f'<div class="track">{m}<span class="dot" style="left:{prob*100:.0f}%"></span></div></div>')
+
+
+def example(sid, n, name, title, lede, pattern, window, notes):
+    body = f'''
+<div class="split">
+<div class="col">
+<p class="label">Thought example {n} of 7 / {name}</p>
+<h2>{title}</h2>
+<p class="lede">{lede}</p>
+<p class="note">{pattern}</p>
+</div>
+{window}
+</div>'''
+    add(sid, "", body, notes, foot_r=f"Thought examples {n}/7")
+
+
+# ---------------------------------------------------------------- opening
+add("cover", "sky", f'''
+<img class="bg" src="{SKY}" alt="">
+<div class="stage spread">
+<span class="chip">jev.talk</span>
+<h1>Find Your<br>One Decision</h1>
+<div class="duo">
+<div class="rule-label"><p class="label">Building with Jev</p><p class="claim">What I learned wiring TypeSafe's System One model into real software, and where people get stuck.</p></div>
+<div class="rule-label"><p class="label">Hendrik / [date]</p><p class="claim">25 minutes of talk, then your questions.</p></div>
+</div>
+</div>''', "Title slide. Say the title out loud twice: it is the line the room should leave with. Then go straight to the hook.", foot_l="")
+
+add("hook", "pink", f'''
+<div class="split wide-left">
+<div class="col">
+<p class="label">Before anything else</p>
+<h2>These Slides Are Being Picked Live By Jev</h2>
+<p class="lede">I talk. Jev decides what I am asking for. Plain code puts the slide on screen. Nothing on these slides is written by a model.</p>
+<p class="note">Watch this window. It shows every answer Jev gives and the rule that fired.</p>
+</div>
+{win("jev.answers", '<p class="q">heard: "show them how the slides get picked"</p>'
+     + ans("for_the_deck", 0.97, mark=70) + ans("action: show_existing_slide", 0.91, True) + ans("target: hook", 0.88, True)
+     + '<p class="verdict">rule fired: for_the_deck &ge; 0.7 &rarr; show "hook"</p>', i=1)}
+</div>''', "Say this up front so the room watches for it during the whole talk. The window on the right is an illustration of the live overlay; the numbers are made up for the slide. [Only keep this slide once the voice demo is running. Until then, say the deck WILL be driven this way, or cut it.]", foot_r="Opening")
+
+add("why", "", '''
+<div class="head">
+<p class="label">Why you should care</p>
+<h2>A Decision Cheap Enough To Make On Every Event</h2>
+</div>
+<div class="stats">
+<div class="stat in" style="--i:0"><p class="num">~100 ms</p><p class="what">Most calls, per TypeSafe. Reviews quote 70 to 500 ms end to end.</p></div>
+<div class="stat in" style="--i:1"><p class="num">$0.042</p><p class="what">Per million input tokens. Output is free, because the output is an answer, not text.</p></div>
+<div class="stat in" style="--i:2"><p class="num">Typed</p><p class="what">A choice, a score, or a yes/no probability. Nothing to parse, nothing to retry.</p></div>
+</div>
+<p class="lede">That moves judgment out of the chat box and into the loop: every request, every row, every keystroke.</p>''',
+    "Why care: speed and price change WHERE you can afford judgment. You stop saving the model for the big moments and start calling it inside ordinary code paths. Speed and price are vendor numbers; say so. I will show my own measured numbers in the demo. [Replace with your measured latency once phase 0 is done.]",
+    foot_l="Sources: TypeSafe, OpenRouter listing, eesel review. Vendor numbers.", foot_r="Opening")
+
+add("you", "", f'''
+<div class="head">
+<p class="label">Where you are, where we are going</p>
+<h2>Two Starting Points, One Destination</h2>
+</div>
+<div class="duo">
+{win("read_the_docs", '<p class="label">Today</p><p class="plain">You know Noul, Choice and Score. You have not shipped one yet.</p><p class="label">In 25 minutes</p><p class="plain">Seven patterns you can copy, and the traps to skip.</p>', i=0, tight=True)}
+{win("heard_the_hype", '<p class="label">Today</p><p class="plain">You know LLMs write text. You are not sure what a decision model is for.</p><p class="label">In 25 minutes</p><p class="plain">A clear picture of what Jev does, and one place in your product to try it.</p>', i=1, tight=True)}
+</div>
+<p class="lede">Both of you leave with the same thing: one decision in your own software to hand to Jev.</p>''',
+    "Name both groups so each knows the talk is for them. Engineers who read the docs: I will not re-read the reference to you. Newcomers: no prior knowledge needed, every idea comes with a small picture.", foot_r="Opening")
+
+steps = [("What this is", "why a decision model matters", 100),
+         ("The paradigm", "typed answers, not prose", 88),
+         ("Seven thought examples", "one idea each", 76),
+         ("One chain, live", "route, gate, pick", 64),
+         ("Warnings", "", 52),
+         ("One real story", "", 41)]
+bars = "".join(f'<div class="fb in" style="--i:{i};width:{w}%"><span class="t">{t}</span><span class="d">{d}</span></div>'
+               for i, (t, d, w) in enumerate(steps))
+bars += '<div class="fb end in" style="--i:6;width:30%"><span class="t">Your one decision</span></div>'
+add("map", "", f'''
+<div class="head">
+<p class="label">The route</p>
+<h2>We Start Wide And End On One Thing</h2>
+</div>
+<div class="funnel">{bars}</div>''',
+    "The talk is a funnel. Wide idea first, then the concept, then quick examples to build intuition, then one chain live, then what to watch out for, then one real story, then a single action for you.", foot_r="Opening")
+
+# ---------------------------------------------------------------- paradigm
+add("paradigm", "", f'''
+<div class="head">
+<p class="label">The paradigm</p>
+<h2>An LLM Writes. Jev Decides.</h2>
+</div>
+<div class="duo">
+{win("llm.reply", '<p class="plain">"Sure! Looking at this message, I would say it seems fairly urgent, and it is most likely about billing, although it could also be..."</p><p class="verdict">your code: parse it, hope, retry</p>', i=0)}
+{win("jev.answers", ans("urgent", 0.94, mark=70) + ans("category: billing", 0.88, True) + '<p class="verdict">your code: if urgent &ge; 0.7: page_on_call()</p>', i=1)}
+</div>
+<div class="rules two">
+<div class="rule-label"><p class="label">If you are new</p><p class="claim">It answers questions with data, not sentences.</p></div>
+<div class="rule-label"><p class="label">If you are an engineer</p><p class="claim">The output type is fixed before the model runs. That is a contract.</p></div>
+</div>''',
+    "Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a value your code can branch on. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.", foot_r="The paradigm")
+
+add("primitives", "", f'''
+<div class="head">
+<p class="label">The paradigm</p>
+<h2>Three Answer Types Cover Most Of It</h2>
+</div>
+<div class="trio">
+{win("Noul", '<p class="plain">A yes/no probability from 0 to 1.</p><p class="q">"Does this message express urgency?"</p>' + ans("urgent", 0.94), i=0)}
+{win("Choice", '<p class="plain">One option from a set you define.</p><p class="q">"Which team should handle this?"</p>' + ans("billing", 0.88, True), i=1)}
+{win("Score", '<p class="plain">A level on an ordered scale you describe.</p><p class="q">"How severe is the bug?"</p>' + ans("level 3 of 4", 0.71, True), i=2)}
+</div>
+<p class="note">Many questions can ride in one request. Each is answered on its own, in parallel, against the same state. A fourth type, Box, points at a region of an image.</p>''',
+    "Noul is a calibrated yes/no. Choice picks from options where each option has a description. Score places something on ordered levels that you describe in words. You write the question and the answer space; Jev fills in the answer with probabilities.",
+    foot_l="Sources: TypeSafe docs and SDK", foot_r="The paradigm")
+
+add("question", "pink", f'''
+<img class="blob" src="{BLOB}" alt="">
+<div class="stage" style="justify-content:center">
+<div class="crop" style="width:1210px">
+<i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+<p class="label">The mental model</p>
+<h2 style="font-size:100px">Where In My Software Is There A Decision A Human Or A Hardcoded Rule Makes Today?</h2>
+</div>
+</div>''',
+    "This is the one question to carry around. Not 'where could I add AI?' but 'where is a decision already being made, by a person or by a brittle rule?'. Pause here. Let people think of one.", foot_r="The paradigm")
+
+add("bottleneck", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">Where people get stuck</p>
+<h2>The Bottleneck: We Still Think In Prompts</h2>
+<p class="lede">Calling Jev takes five minutes. Seeing your fuzzy task as a handful of typed questions takes practice.</p>
+<p class="note">The rest of this talk is that practice.</p>
+</div>
+<div class="col">
+{win("prompt_habit", '<p class="plain">"Read this ticket and tell me what we should do."</p>', i=0)}
+<p class="arrow" style="align-self:center">&darr;</p>
+{win("decision_habit", '<p class="q">is_urgent: Noul</p><p class="q">category: Choice of 5 teams</p><p class="q">severity: Score, 4 levels</p><p class="verdict">what to do: your code</p>', i=1, tight=True)}
+</div>
+</div>''',
+    "This is the learner bottleneck the demo addresses. People arrive with the prompt habit: one big request, text back. Jev needs the opposite: small typed questions, with the policy in code. The docs explain the API well; what is missing is the reflex. [Confirm this is the bottleneck line you want to repeat at the end.]", foot_r="The paradigm")
+
+add("flow", "", '''
+<div class="head">
+<p class="label">One call</p>
+<h2>State And Questions In, Typed Answers Out</h2>
+</div>
+<div class="flow">
+<div class="stack">
+<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">The thing to judge: a string, JSON, or chat messages</p></div>
+<div class="node in" style="--i:1"><span class="chip">questions</span><p class="body">Named and typed, with plain instructions</p></div>
+</div>
+<p class="arrow">&rarr;</p>
+<div class="node hot in" style="--i:2"><span class="chip">jev</span><p class="body">Answers every question in parallel against the same state</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node in" style="--i:3"><span class="chip">answers</span><p class="body">One typed value per question, with probabilities</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node dash in" style="--i:4"><span class="chip">your code</span><p class="body">Applies thresholds and takes the action</p></div>
+</div>
+<p class="note">The dashed box is the important one. Jev never acts. Your code does.</p>''',
+    "Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.",
+    foot_l="Sources: TypeSafe docs, LangChain integration docs", foot_r="The paradigm")
+
+add("code", "", '''
+<div class="head">
+<p class="label">In code</p>
+<h2>The Whole Thing Is A Few Lines</h2>
+</div>
+<div class="win"><div class="win-bar"><span class="chip">triage.py</span></div>
+<div class="code">
+<p><span class="k">from</span> typesafe_sdk <span class="k">import</span> Noul, TypeSafeClient</p>
+<p>&#160;</p>
+<p><span class="k">with</span> TypeSafeClient() <span class="k">as</span> client:&#160;&#160;<span class="c"># reads TYPESAFE_API_KEY</span></p>
+<p>&#160;&#160;&#160;&#160;response = client.system_one(</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;state={"message": "Production is down."},</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;questions={"urgent": Noul(</p>
+<p>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;instructions="Does `message` express urgency?")},</p>
+<p>&#160;&#160;&#160;&#160;)</p>
+<p>&#160;</p>
+<p><span class="k">if</span> response.answers["urgent"].noul &gt;= 0.7:&#160;&#160;<span class="c"># the decision is yours</span></p>
+<p>&#160;&#160;&#160;&#160;page_on_call()</p>
+</div></div>''',
+    "The Python SDK. State is JSON with named fields, and the question refers to the field by name. The last two lines are the point: Jev returns a probability, the if statement is yours. There is a JavaScript SDK too. [Run this once against your key before the talk so the snippet is known to work as shown.]",
+    foot_l="Python SDK, condensed", foot_r="The paradigm")
+
+add("split", "", f'''
+<div class="head">
+<p class="label">What building with it taught me</p>
+<h2>Judgments From Jev, Decisions In Code</h2>
+</div>
+<div class="rules">
+<div class="rule-label in" style="--i:0"><p class="label">One judgment per question</p><p class="claim">If a question has an "and" in it, it is two questions. Small questions are the ones you can test.</p></div>
+<div class="rule-label in" style="--i:1"><p class="label">Policy stays in code</p><p class="claim">Jev says how likely. Code says what happens. Changing policy is a code review, not a prompt rewrite.</p></div>
+<div class="rule-label in" style="--i:2"><p class="label">Plan for the middle</p><p class="claim">Above 0.7 act, below 0.3 don't. In between the answer is unsettled, so fall back or ask a person.</p></div>
+</div>
+{win("noul.thresholds", '<div class="ans"><span class="chip">is_urgent</span><span class="prob">0.00 to 1.00</span><div class="track"><span class="mark" style="left:30%"></span><span class="mark" style="left:70%"></span><span class="dot" style="left:52%"></span></div></div><p class="q">below 0.3: no &#160;/&#160; 0.3 to 0.7: unsettled &#160;/&#160; above 0.7: yes</p>', tight=True)}''',
+    "This is the philosophy slide: what I understood only after building. Jev is not a small LLM. It is a judgment you call from code, and the split between judgment and policy is the design. 0.7 and 0.3 are TypeSafe's suggested starting thresholds for a Noul; tune them on your own cases. [Add one sentence from your own build here: the moment this clicked for you.]",
+    foot_l="Thresholds: TypeSafe's suggested starting points", foot_r="The paradigm")
+
+# ---------------------------------------------------------------- examples
+example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
+        "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
+        "Pattern: Score per item, sort in code. Mine: krackedtools.dev",
+        win("homepage.rank", '<p class="q">Score: "How useful is `item` to `visitor`?"</p>'
+            + ans("item C", 0.92, True) + ans("item A", 0.74) + ans("item D", 0.41) + ans("item B", 0.18)
+            + '<p class="verdict">code: sort by score, render top to bottom</p>', i=1, tight=True),
+        "My own site, krackedtools.dev, reorders its homepage this way. One question per item, all in one request, and a plain sort. [Swap the placeholder items for three or four real tools from the site, and say what the visitor signal is.]")
+
+example("ex-simulation", 2, "Simulations", "A Pet That Picks Its Next Move",
+        "Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine.",
+        "Pattern: Choice from a fixed set, in a loop. Mine: the Henni pet",
+        win("henni.next_action", '<p class="state">{"hunger": "high", "energy": "low", "last_action": "play"}</p><p class="q">Choice: "What does the pet do next?"</p>'
+            + ans("eat", 0.63, True) + ans("sleep", 0.27) + ans("play", 0.06) + ans("explore", 0.04), i=1, tight=True),
+        "The Henni pet chooses its next action from a fixed list. Because the set is fixed, nothing can go off the rails, and because the choice is fast and cheap you can make it every tick. [Use Henni's real state fields and action names; these are illustrative.]")
+
+example("ex-ui", 3, "UI generation", "The Interface Picks Its Own Parts",
+        "Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it.",
+        "Pattern: select instead of generate",
+        win("ui.component", '<p class="state">user: "compare my last three invoices"</p><p class="q">Choice: "Which component fits this request?"</p>'
+            + ans("comparison_table", 0.84, True) + ans("line_chart", 0.11) + ans("detail_card", 0.03) + ans("edit_form", 0.02), i=1, tight=True),
+        "Generated UI is usually a model writing markup. Here the parts already exist and are already tested. Jev only selects. This is the same idea that drives this deck: known parts, picked live.")
+
+example("ex-factory", 4, "Build factory", "Routing Calls On The Factory Floor",
+        "In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log.",
+        "Pattern: intent routing",
+        win("factory.next_step", '<p class="state">{"stage": "build", "result": "failed", "error": "missing dependency"}</p><p class="q">Choice: "Which step should run next?"</p>'
+            + ans("fix_and_retry", 0.79, True) + ans("ask_a_human", 0.14) + ans("run_tests", 0.05) + ans("deploy_preview", 0.02), i=1, tight=True),
+        "Agent pipelines burn a lot of slow, expensive LLM calls on routing. Routing is a decision with a known set of options, which is exactly Jev's shape. We come back to this one in the live demo.")
+
+example("ex-guardrails", 5, "Guardrails", "A Gate With A Dial You Control",
+        "Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow.",
+        "Pattern: Noul as a gate",
+        win("guard.on_topic", '<p class="q">Noul: "Is `reply` about the customer\'s question?"</p>'
+            + ans("on_topic", 0.86, mark=70) + '<p class="verdict">0.86 &ge; 0.70 &rarr; send the reply</p><p class="q">Stricter product? Move the mark to 0.9. No retraining.</p>', i=1),
+        "A guardrail is a gate. The useful part is that the number is calibrated, so a threshold means something, and the threshold lives in your config where you can change and audit it.")
+
+example("ex-security", 6, "Security", "The Same Gate, Pointed At Risk",
+        "Check risky input or risky actions before they run. It is one check among several, not the only line of defence.",
+        "Pattern: Noul as a gate, plus your normal controls",
+        win("guard.risky_action", '<p class="state">agent wants to run: "curl ... | sh"</p><p class="q">Noul: "Does `command` download and execute remote code?"</p>'
+            + ans("risky", 0.95, mark=70) + '<p class="verdict">0.95 &ge; 0.70 &rarr; block and ask a person</p>', i=1, tight=True),
+        "Same pattern as the guardrail, different question. Be honest with the room: TypeSafe's own docs list adversarial content as a weak spot to test thoroughly, so this sits alongside permissions and sandboxing, never instead of them.")
+
+example("ex-breakdown", 7, "Breaking it down", "One Fuzzy Question Becomes Four Small Ones",
+        "\"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone.",
+        "Pattern: decompose, then combine in code",
+        win("ticket.decisions", '<p class="q">is_urgent &#160;&#160;&#160;Noul</p><p class="q">category &#160;&#160;&#160;&#160;Choice of 5 teams</p><p class="q">severity &#160;&#160;&#160;&#160;Score, 4 levels</p><p class="q">needs_human &#160;Noul</p><p class="verdict">one request, four answers, your rules decide</p>', i=1, tight=True),
+        "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.")
+
+# ---------------------------------------------------------------- together
+add("chain", "", f'''
+<div class="head">
+<p class="label">Putting it together</p>
+<h2>Route, Then Gate, Then Pick</h2>
+</div>
+<div class="flow">
+{win("1.route", '<p class="q">Choice: "Which step runs next?"</p>' + ans("fix_and_retry", 0.79, True), i=0, tight=True)}
+<p class="arrow">&rarr;</p>
+{win("2.gate", '<p class="q">Noul: "Is this fix safe without review?"</p>' + ans("safe", 0.81, mark=70), i=1, tight=True)}
+<p class="arrow">&rarr;</p>
+{win("3.pick", '<p class="q">Choice: "Which known fix fits `error`?"</p>' + ans("add_dependency", 0.90, True), i=2, tight=True)}
+</div>
+<p class="lede">Three patterns you just saw, chained for one failed build. Each link is small enough to test on its own.</p>''',
+    "The software-factory example again, now as a chain: routing (example 4), a gate (example 5), and select-instead-of-generate (example 3). Numbers are illustrative.", foot_r="Putting it together")
+
+add("speculative", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">New idea / speculative fan-out</p>
+<h2>Ask Before You Know You Need The Answer</h2>
+<p class="lede">Put the follow-up questions in the same request as the question that decides whether they matter. Code reads them only if they do.</p>
+<p class="note">Questions run in parallel, so extra ones barely move the response time, and you save a round trip.</p>
+</div>
+{win("one_request", ans("1.route: fix_and_retry", 0.79, True) + ans("2.gate: safe", 0.81, mark=70) + ans("3.pick: add_dependency", 0.90, True)
+     + '<p class="verdict">if route == "fix_and_retry" and safe &ge; 0.7:<br>&#160;&#160;apply(pick)</p><p class="q">else: answers 2 and 3 are simply ignored</p>', i=1, tight=True)}
+</div>''',
+    "This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. [This is my reading of 'speculative prompting' from TypeSafe's docs. Change it if you meant something else.]",
+    foot_l="Source: TypeSafe docs, speculative fan-out", foot_r="Putting it together")
+
+add("demo", "dark", f'''
+<img class="ramp" src="{RAMP}" alt="">
+<div class="split wide-left">
+<div class="col">
+<span class="chip">live</span>
+<h2 style="font-size:112px">One Sentence In, Three Decisions Out</h2>
+<p class="lede">A failed build goes in. Route, gate and pick come back from a single call. Watch the time.</p>
+</div>
+{win("watch_for", '<p class="q">1. the three answers arrive together</p><p class="q">2. the rule that fired, in plain code</p><p class="q">3. latency and cost for the call</p><p class="q">4. what happens in the unsettled middle</p>', tight=True)}
+</div>''',
+    "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]", foot_r="Putting it together")
+
+# ---------------------------------------------------------------- warnings
+def rows(items):
+    return '<div class="rows">' + "".join(
+        f'<div class="row in" style="--i:{i}"><p class="n">{i+1}</p><h3>{h}</h3><div><p>{p}</p><p class="fix">{f}</p></div></div>'
+        for i, (h, p, f) in enumerate(items)) + "</div>"
+
+add("not-for", "", f'''
+<div class="head">
+<p class="label">Warnings</p>
+<h2>Where Jev Is The Wrong Tool</h2>
+</div>
+{rows([("Writing", "It returns answers, not prose.", "Instead: let Jev pick from candidates something else wrote."),
+       ("Facts it would have to know", "It judges what you show it. It is not a knowledge base.", "Instead: put the facts in the state."),
+       ("Maths, counting, dates", "Listed weak spots. Keep the arithmetic in code.", "Instead: one question per item, then count in code."),
+       ("Logic a plain if can do", "If a rule is exact, the rule is cheaper, faster and clearer.", "Instead: keep the if. Use Jev where the rule gets fuzzy.")])}''',
+    "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
+    foot_l="Source: TypeSafe docs, model jaggedness", foot_r="Warnings")
+
+add("avoid", "", f'''
+<div class="head">
+<p class="label">Warnings</p>
+<h2>Three Patterns To Avoid</h2>
+</div>
+{rows([("One giant decision", "One question hiding four. When it is wrong, you cannot tell why.", "Instead: one judgment per question."),
+       ("No plan for the middle", "Treating 0.55 like a yes. The unsettled band is where the bad calls live.", "Instead: a fallback, a second look, or a person."),
+       ("Jev where a rule would do", "Reaching for a model because it is there.", "Instead: start from the decision, not from the tool.")])}''',
+    "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]", foot_r="Warnings")
+
+add("measure", "", '''
+<div class="head">
+<p class="label">Warnings</p>
+<h2>Measure The Decision, Not The Demo</h2>
+</div>
+<div class="stats words">
+<div class="stat in" style="--i:0"><p class="num">Right?</p><p class="what">How often was the decision correct, on cases you did not tune on. Keep a small labelled set per question.</p></div>
+<div class="stat in" style="--i:1"><p class="num">How fast?</p><p class="what">Latency per call, measured from your own server, not from the brochure.</p></div>
+<div class="stat in" style="--i:2"><p class="num">How much?</p><p class="what">Cost per call and per user action. Then compare with what the rule or the human cost.</p></div>
+</div>
+<p class="lede">Because every answer is typed, every one of these is a number you can put on a dashboard.</p>''',
+    "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]", foot_r="Warnings")
+
+# ---------------------------------------------------------------- closer
+add("coderabbit", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">One real story / CodeRabbit</p>
+<h2>Customers Kept Getting Stuck On The Config Page</h2>
+<p class="lede">So instead of another page of options, I added one text box. Say what you want, and the config page is built for you on demand.</p>
+<span class="todo">[Hendrik: add what changed for users, and one number if you have it]</span>
+</div>
+<div class="col gap-s">
+<div class="rule-label in" style="--i:0"><p class="label">1 / Talk to users</p><p class="claim">The stuck spot came from customers, not from a roadmap.</p></div>
+<div class="rule-label in" style="--i:1"><p class="label">2 / Find where developer experience lags</p><p class="claim">One page, one moment of friction.</p></div>
+<div class="rule-label in" style="--i:2"><p class="label">3 / Drop a decision into that one spot</p><p class="claim">Start small. Ship it. Then look for the next one.</p></div>
+</div>
+</div>''',
+    "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]", foot_r="Closer")
+
+add("wrap", "sky", f'''
+<img class="bg" src="{SKY}" alt="">
+<div class="stage spread">
+<span class="chip">wrap</span>
+<h1>Find Your<br>One Decision.</h1>
+<div class="duo">
+<div class="rule-label"><p class="label">The bottleneck</p><p class="claim">Calling Jev is easy. Seeing your task as small typed questions is the skill.</p></div>
+<div class="rule-label"><p class="label">The repo</p><p class="claim">[repo link] / questions welcome.</p></div>
+</div>
+</div>''',
+    "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.", foot_l="")
+
+# ---------------------------------------------------------------- write
+os.makedirs(SL, exist_ok=True)
+for sid, html in slides:
+    with open(os.path.join(SL, sid + ".html"), "w", encoding="utf-8") as f:
+        f.write(html)
+print(json.dumps([s for s, _ in slides]))

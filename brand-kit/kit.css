@@ -1,0 +1,141 @@
+/* Jev demo kit: visual tokens and components inspired by TypeSafe's public site.
+   Free stand-in fonts (load with the Google Fonts link below):
+   https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&family=Fragment+Mono&family=VT323&display=swap
+   No TypeSafe logo, artwork or font files are used. */
+
+:root {
+  /* colour */
+  --kit-pink: #F386A1;        /* signature section ground */
+  --kit-pink-deep: #E8608A;   /* hover / pressed pink, our own */
+  --kit-ink: #1E1E1E;         /* text, dark buttons, chips */
+  --kit-ink-soft: #3D3D3D;    /* secondary text */
+  --kit-paper: #FEFEFE;       /* page and window interiors */
+  --kit-rule: #DEDEDE;        /* hairlines, window chrome */
+  --kit-mute: #C4C4C4;        /* tertiary lines */
+  --kit-sky-magenta: #E860C4; /* sky wash, approximate */
+  --kit-sky-blue: #8CB6E2;    /* sky wash, approximate */
+
+  /* type */
+  --kit-display: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;  /* stand-in for Die Grotesk C */
+  --kit-body: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --kit-mono: 'Fragment Mono', 'JetBrains Mono', 'Courier New', monospace;
+  --kit-pixel: 'VT323', 'Fragment Mono', 'Courier New', monospace;  /* stand-in for LisaTerminal */
+
+  /* scale (px at 1920x1080 slide size; halve for a web page) */
+  --kit-size-hero: 160px;
+  --kit-size-h1: 112px;
+  --kit-size-h2: 72px;
+  --kit-size-body: 36px;
+  --kit-size-label: 24px;
+}
+
+/* Headlines: big, tight, Title Case, medium weight */
+.kit-headline {
+  font-family: var(--kit-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  color: var(--kit-ink);
+}
+
+/* Small mono label over a thin vertical rule, then a short claim */
+.kit-rule-label {
+  border-left: 1.5px solid var(--kit-ink);
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.kit-rule-label .kit-label {
+  font-family: var(--kit-mono);
+  font-size: 0.75em;
+  letter-spacing: 0.02em;
+  color: var(--kit-ink);
+}
+.kit-rule-label .kit-claim {
+  font-family: var(--kit-body);
+  color: var(--kit-ink);
+}
+
+/* Retro desktop window: title bar with a black chip, white body, hard edges */
+.kit-window {
+  background: var(--kit-paper);
+  border: 2px solid var(--kit-ink);
+  box-shadow: 6px 6px 0 var(--kit-ink);
+  display: flex;
+  flex-direction: column;
+}
+.kit-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-bottom: 2px solid var(--kit-ink);
+  background: repeating-linear-gradient(to bottom, var(--kit-ink) 0 1.5px, transparent 1.5px 4px);
+}
+.kit-window-bar .kit-chip { box-shadow: 0 0 0 6px var(--kit-paper); white-space: normal; min-width: 0; }
+.kit-answer .kit-chip { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.kit-window-body { padding: 20px 24px; }
+
+/* Black chip with white pixel text */
+.kit-chip {
+  display: inline-block;
+  background: var(--kit-ink);
+  color: var(--kit-paper);
+  font-family: var(--kit-pixel);
+  line-height: 1;
+  padding: 3px 8px 4px;
+  white-space: nowrap;
+}
+
+/* One Jev answer: chip, probability, and a slider dot on a thin track */
+.kit-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto;
+  row-gap: 8px;
+  column-gap: 16px;
+  align-items: center;
+  padding-block: 10px;
+}
+.kit-answer .kit-prob {
+  font-family: var(--kit-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--kit-ink);
+}
+.kit-answer .kit-track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 14px;
+  border-bottom: 1.5px solid var(--kit-ink);
+}
+.kit-answer .kit-dot {
+  position: absolute;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  background: var(--kit-ink);
+}
+.kit-answer.is-picked .kit-chip { background: var(--kit-pink-deep); color: var(--kit-ink); }
+
+/* Corner crop marks around a statement */
+.kit-crop {
+  position: relative;
+  padding: 32px 36px;
+}
+.kit-crop::before,
+.kit-crop::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--kit-ink);
+  border-style: solid;
+}
+.kit-crop::before { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
+.kit-crop::after { top: 0; right: 0; border-width: 1.5px 1.5px 0 0; }
+
+/* Grounds */
+.kit-ground-pink { background: var(--kit-pink) url(dot-grid.png) repeat; background-size: 16px 16px; }
+.kit-ground-sky { background: var(--kit-paper) url(sky-wash.jpg) center top / cover no-repeat; }
+.kit-dither { background: url(dither-blob.png) center / contain no-repeat; image-rendering: pixelated; }

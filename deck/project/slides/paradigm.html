@@ -1,0 +1,16 @@
+<section id="paradigm">
+<div class="head">
+<p class="label">The paradigm</p>
+<h2>An LLM Writes. Jev Decides.</h2>
+</div>
+<div class="duo">
+<div class="win  in" style="--i:0"><div class="win-bar"><span class="chip">llm.reply</span></div><div class="win-body"><p class="plain">"Sure! Looking at this message, I would say it seems fairly urgent, and it is most likely about billing, although it could also be..."</p><p class="verdict">your code: parse it, hope, retry</p></div></div>
+<div class="win  in" style="--i:1"><div class="win-bar"><span class="chip">jev.answers</span></div><div class="win-body"><div class="ans"><span class="chip">urgent</span><span class="prob">0.94</span><div class="track"><span class="mark" style="left:70%"></span><span class="dot" style="left:94%"></span></div></div><div class="ans picked"><span class="chip">category: billing</span><span class="prob">0.88</span><div class="track"><span class="dot" style="left:88%"></span></div></div><p class="verdict">your code: if urgent &ge; 0.7: page_on_call()</p></div></div>
+</div>
+<div class="rules two">
+<div class="rule-label"><p class="label">If you are new</p><p class="claim">It answers questions with data, not sentences.</p></div>
+<div class="rule-label"><p class="label">If you are an engineer</p><p class="claim">The output type is fixed before the model runs. That is a contract.</p></div>
+</div>
+<p class="foot"><span>Find Your One Decision</span><span>The paradigm</span></p>
+<aside>Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a value your code can branch on. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.</aside>
+</section>

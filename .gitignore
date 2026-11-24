@@ -1,0 +1,6 @@
+order.json
+preview.html
+shots/
+node_modules/
+__pycache__/
+.env

@@ -1,0 +1,13 @@
+<section id="speculative">
+<div class="split">
+<div class="col">
+<p class="label">New idea / speculative fan-out</p>
+<h2>Ask Before You Know You Need The Answer</h2>
+<p class="lede">Put the follow-up questions in the same request as the question that decides whether they matter. Code reads them only if they do.</p>
+<p class="note">Questions run in parallel, so extra ones barely move the response time, and you save a round trip.</p>
+</div>
+<div class="win  in" style="--i:1"><div class="win-bar"><span class="chip">one_request</span></div><div class="win-body tight"><div class="ans picked"><span class="chip">1.route: fix_and_retry</span><span class="prob">0.79</span><div class="track"><span class="dot" style="left:79%"></span></div></div><div class="ans"><span class="chip">2.gate: safe</span><span class="prob">0.81</span><div class="track"><span class="mark" style="left:70%"></span><span class="dot" style="left:81%"></span></div></div><div class="ans picked"><span class="chip">3.pick: add_dependency</span><span class="prob">0.90</span><div class="track"><span class="dot" style="left:90%"></span></div></div><p class="verdict">if route == "fix_and_retry" and safe &ge; 0.7:<br>&#160;&#160;apply(pick)</p><p class="q">else: answers 2 and 3 are simply ignored</p></div></div>
+</div>
+<p class="foot"><span>Source: TypeSafe docs, speculative fan-out</span><span>Putting it together</span></p>
+<aside>This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. [This is my reading of 'speculative prompting' from TypeSafe's docs. Change it if you meant something else.]</aside>
+</section>
