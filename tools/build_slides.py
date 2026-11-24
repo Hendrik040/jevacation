@@ -29,6 +29,13 @@ def ans(label, prob, picked=False, mark=None):
             f'<div class="track">{m}<span class="dot" style="left:{prob*100:.0f}%"></span></div></div>')
 
 
+def thumb(kind, title, prob, picked=False):
+    """One ready option in the candidate tray: what it is, its slide, its live score."""
+    p = " picked" if picked else ""
+    return (f'<div class="thumb{p}"><span class="k">{kind}</span><span class="t">{title}</span>'
+            f'<span class="p">{prob:.2f}</span></div>')
+
+
 def example(sid, n, name, title, lede, pattern, window, notes):
     body = f'''
 <div class="split">
@@ -60,13 +67,13 @@ add("hook", "pink", f'''
 <div class="col">
 <p class="label">Before anything else</p>
 <h2>These Slides Are Being Picked Live By Jev</h2>
-<p class="lede">I talk. Jev decides what I am asking for. Plain code puts the slide on screen. Nothing on these slides is written by a model.</p>
-<p class="note">Watch this window. It shows every answer Jev gives and the rule that fired.</p>
+<p class="lede">I just talk. Jev keeps answering one question about every slide: has the speaker started on this yet? Plain code changes the slide. Nothing here is written by a model.</p>
+<p class="note">Watch this window. It shows what Jev heard, its answers, and the rule that fired.</p>
 </div>
-{win("jev.answers", '<p class="q">heard: "show them how the slides get picked"</p>'
-     + ans("for_the_deck", 0.97, mark=70) + ans("action: show_existing_slide", 0.91, True) + ans("target: hook", 0.88, True)
-     + '<p class="verdict">rule fired: for_the_deck &ge; 0.7 &rarr; show "hook"</p>', i=1)}
-</div>''', "Say this up front so the room watches for it during the whole talk. The window on the right is an illustration of the live overlay; the numbers are made up for the slide. [Only keep this slide once the voice demo is running. Until then, say the deck WILL be driven this way, or cut it.]", foot_r="Opening")
+{win("jev.answers", '<p class="q">just_said: "...these slides are being picked live..."</p>'
+     + ans("stay: cover", 0.08) + ans("next: hook", 0.93, True, mark=70) + ans("skip: why", 0.06)
+     + '<p class="verdict">rule fired: next &ge; 0.7 on 2 ticks &rarr; show "hook"</p>', i=1)}
+</div>''', "Say this up front so the room watches for it during the whole talk. No button, no clicker: the deck listens all the time. The window on the right is an illustration of the live overlay; the numbers are made up for the slide. How it works comes back later, on the slide after speculative fan-out. [Only keep this slide once the voice demo is running. Until then, say the deck WILL be driven this way, or cut it.]", foot_r="Opening")
 
 add("why", "", '''
 <div class="head">
@@ -302,8 +309,25 @@ add("speculative", "", f'''
 {win("one_request", ans("1.route: fix_and_retry", 0.79, True) + ans("2.gate: safe", 0.81, mark=70) + ans("3.pick: add_dependency", 0.90, True)
      + '<p class="verdict">if route == "fix_and_retry" and safe &ge; 0.7:<br>&#160;&#160;apply(pick)</p><p class="q">else: answers 2 and 3 are simply ignored</p>', i=1, tight=True)}
 </div>''',
-    "This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. [This is my reading of 'speculative prompting' from TypeSafe's docs. Change it if you meant something else.]",
+    "This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. The next slide shows the same idea running this deck.",
     foot_l="Source: TypeSafe docs, speculative fan-out", foot_r="Putting it together")
+
+add("fanout-live", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">How this deck works right now</p>
+<h2>It Asks About Slides It May Never Show</h2>
+<p class="lede">On every tick, the last few seconds of what I said go to Jev with one yes/no question per slide. The leaders are rendered before they are needed. Code decides if anything changes.</p>
+<p class="note">Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million tokens that waste is the design.</p>
+</div>
+{win("deck.tick", '<p class="state">just_said: "...so that is the gate. the same idea works for security"</p>'
+     + ans("stay: guardrails", 0.18) + ans("next: security", 0.91, True, mark=70) + ans("skip: breaking it down", 0.07)
+     + '<p class="q">+ 25 more slides under 0.05. Ready to show:</p>'
+     + '<div class="tray">' + thumb("next in script", "Security", 0.91, True) + thumb("on screen now", "Guardrails", 0.18) + thumb("skip ahead", "Breakdown", 0.07) + '</div>'
+     + '<p class="verdict">rule: next &ge; 0.7 on 2 ticks &rarr; swap</p>', i=1, tight=True)}
+</div>''',
+    "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two agreeing ticks before it moves, and staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [Numbers are illustrative until the demo is built. Then replace this window with the live overlay or a recording, and add the measured latency and cost per tick.]",
+    foot_l="Sources: TypeSafe docs, speculative fan-out and the Intelliprompter cookbook", foot_r="Putting it together")
 
 add("demo", "dark", f'''
 <img class="ramp" src="{RAMP}" alt="">
@@ -389,7 +413,22 @@ add("wrap", "sky", f'''
 
 # ---------------------------------------------------------------- write
 os.makedirs(SL, exist_ok=True)
+order = [s for s, _ in slides]
 for sid, html in slides:
     with open(os.path.join(SL, sid + ".html"), "w", encoding="utf-8") as f:
         f.write(html)
-print(json.dumps([s for s, _ in slides]))
+
+# Keep the deck index in step with the slides: same order, no orphan files.
+index_path = os.path.join(ROOT, "project", "deck.json")
+if os.path.exists(index_path):
+    with open(index_path, encoding="utf-8") as f:
+        index = json.load(f)
+    index["order"] = order
+    with open(index_path, "w", encoding="utf-8") as f:
+        json.dump(index, f, separators=(",", ":"))
+for name in sorted(os.listdir(SL)):
+    if name.endswith(".html") and name[:-5] not in order:
+        os.remove(os.path.join(SL, name))
+        print(f"removed orphan slide {name}", file=sys.stderr)
+
+print(json.dumps(order))

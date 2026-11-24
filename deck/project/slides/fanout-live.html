@@ -1,0 +1,13 @@
+<section id="fanout-live">
+<div class="split">
+<div class="col">
+<p class="label">How this deck works right now</p>
+<h2>It Asks About Slides It May Never Show</h2>
+<p class="lede">On every tick, the last few seconds of what I said go to Jev with one yes/no question per slide. The leaders are rendered before they are needed. Code decides if anything changes.</p>
+<p class="note">Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million tokens that waste is the design.</p>
+</div>
+<div class="win  in" style="--i:1"><div class="win-bar"><span class="chip">deck.tick</span></div><div class="win-body tight"><p class="state">just_said: "...so that is the gate. the same idea works for security"</p><div class="ans"><span class="chip">stay: guardrails</span><span class="prob">0.18</span><div class="track"><span class="dot" style="left:18%"></span></div></div><div class="ans picked"><span class="chip">next: security</span><span class="prob">0.91</span><div class="track"><span class="mark" style="left:70%"></span><span class="dot" style="left:91%"></span></div></div><div class="ans"><span class="chip">skip: breaking it down</span><span class="prob">0.07</span><div class="track"><span class="dot" style="left:7%"></span></div></div><p class="q">+ 25 more slides under 0.05. Ready to show:</p><div class="tray"><div class="thumb picked"><span class="k">next in script</span><span class="t">Security</span><span class="p">0.91</span></div><div class="thumb"><span class="k">on screen now</span><span class="t">Guardrails</span><span class="p">0.18</span></div><div class="thumb"><span class="k">skip ahead</span><span class="t">Breakdown</span><span class="p">0.07</span></div></div><p class="verdict">rule: next &ge; 0.7 on 2 ticks &rarr; swap</p></div></div>
+</div>
+<p class="foot"><span>Sources: TypeSafe docs, speculative fan-out and the Intelliprompter cookbook</span><span>Putting it together</span></p>
+<aside>The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two agreeing ticks before it moves, and staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [Numbers are illustrative until the demo is built. Then replace this window with the live overlay or a recording, and add the measured latency and cost per tick.]</aside>
+</section>

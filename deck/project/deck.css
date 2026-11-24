@@ -146,3 +146,12 @@ section.dark .arrow { color: var(--paper); }
 .flow .win { flex: 1; align-self: stretch; }
 .stats.words .num { font-size: 100px; white-space: nowrap; }
 .ans .track { margin-top: 8px; }
+
+/* tray of ready options: the leaders, already rendered */
+.tray { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.thumb { border: 3px solid var(--ink); background: var(--paper); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.thumb .k { font-family: var(--mono); font-size: 24px; line-height: 1.2; color: var(--ink-soft); white-space: nowrap; }
+.thumb .t { font-family: var(--display); font-weight: 500; font-size: 32px; line-height: 1.05; letter-spacing: -0.02em; }
+.thumb .p { font-family: var(--mono); font-size: 26px; line-height: 1; }
+.thumb.picked { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
+.thumb.picked .k { color: var(--ink); }
