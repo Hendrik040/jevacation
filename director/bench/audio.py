@@ -310,7 +310,9 @@ def write_wav(path: str | Path, audio: Audio) -> None:
     """Write a recording as a mono 16-bit PCM WAV file. An existing file is replaced."""
     path = Path(path)
     try:
-        with wave.open(str(path), "wb") as writer:
+        # The file is opened here and not by `wave`: on Python 3.11 and 3.12 a `wave` writer that
+        # cannot open its file leaves a stray "Exception ignored" traceback behind our own message.
+        with open(path, "wb") as file, wave.open(file, "wb") as writer:
             writer.setnchannels(1)
             writer.setsampwidth(2)
             writer.setframerate(audio.rate)

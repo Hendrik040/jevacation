@@ -696,8 +696,12 @@ def test_every_problem_is_reported_at_once_one_per_line(tmp_path: Path) -> None:
 def test_a_missing_file_bad_json_and_bad_text_are_plain(tmp_path: Path) -> None:
     with pytest.raises(ScriptError, match="does not exist"):
         load_script(tmp_path / "missing.json", make_deck())
-    with pytest.raises(ScriptError, match=r"is not valid JSON: line 1, column \d+"):
+    with pytest.raises(ScriptError, match=r"is not valid JSON\. Line 1, column 2: a key in double quotes is expected here\.$"):
         load_script(write(tmp_path, "{not json"), make_deck())
+    # A comma after the last entry is named as that, at the comma, whatever the Python version reports.
+    trailing = '{"parts": [\n  {"slide": "intro", "say": ["Hi."]},\n]}'
+    with pytest.raises(ScriptError, match=r"is not valid JSON\. Line 2, column 37: there is a comma after the last item of a list\.$"):
+        load_script(write(tmp_path, trailing), make_deck())
     bad = tmp_path / "latin.json"
     bad.write_bytes(b'{"parts": [{"slide": "intro", "say": ["caf\xe9"]}]}')
     with pytest.raises(ScriptError, match="is not UTF-8 text"):

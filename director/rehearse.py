@@ -132,6 +132,7 @@ from typing import Any, Callable, Mapping, Sequence
 from . import protocol
 from .clock import VirtualClock
 from .config import Settings
+from .deck import json_mistake
 from .loop import Director
 from .questions import build_questions, build_state, read_answers
 from .recorder import Recorder
@@ -416,7 +417,7 @@ def load_script(path: str | Path, deck: Deck | None = None) -> dict[str, Any]:
         data = json.loads(text)
     except json.JSONDecodeError as error:
         raise ScriptError(
-            f"The rehearsal script {file} is not valid JSON: line {error.lineno}, column {error.colno}: {error.msg}."
+            f"The rehearsal script {file} is not valid JSON. {json_mistake(error)}."
         ) from None
     except ValueError as error:  # for example a number with thousands of digits
         raise ScriptError(f"The rehearsal script {file} is not valid JSON: {error}.") from None

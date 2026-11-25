@@ -36,7 +36,17 @@ from typing import Any, Iterable, Mapping, Sequence
 from .rules import COMPOSED
 from .types import Block, Deck, Headline, Layout, Slide, TalkingPoint
 
-__all__ = ["ASSET_URL", "BLOCK_KINDS", "CSS_URL", "MAX_OPTIONS", "DeckError", "deck_page", "load_deck", "without_notes"]
+__all__ = [
+    "ASSET_URL",
+    "BLOCK_KINDS",
+    "CSS_URL",
+    "MAX_OPTIONS",
+    "DeckError",
+    "deck_page",
+    "json_mistake",
+    "load_deck",
+    "without_notes",
+]
 
 BLOCK_KINDS: tuple[str, ...] = ("stat", "fact", "caveat", "step", "code")
 """The kinds a block can have. A layout names the kinds it accepts."""
@@ -299,7 +309,7 @@ def _load_json(file: Path, problems: _Problems, *, how: str, optional: bool = Fa
     try:
         data = json.loads(text, object_pairs_hook=_object, parse_constant=_refuse_constant)
     except json.JSONDecodeError as error:
-        problems.add(f"{file} is not valid JSON. Line {error.lineno}, column {error.colno}: {_parser_words(error)}.")
+        problems.add(f"{file} is not valid JSON. {json_mistake(error)}.")
         return _NOTHING
     except _NotANumber as error:
         problems.add(f"{file} is not valid JSON. It holds {error}, which is not a number JSON allows.")
@@ -313,6 +323,40 @@ def _load_json(file: Path, problems: _Problems, *, how: str, optional: bool = Fa
         return _NOTHING
     _scan(file, data, problems)
     return data
+
+
+def json_mistake(error: json.JSONDecodeError) -> str:
+    """Where the JSON reader tripped and over what, in plain words: "Line 3, column 14: ...", without a full stop.
+
+    A comma after the last entry is the most common slip of all, and the reader reports it
+    differently from one Python version to the next: since 3.13 by name and at the comma,
+    before that as a missing key or value at the bracket that follows. It is recognised here
+    instead, so the message and the place are the same on every version.
+    """
+    comma = _trailing_comma(error.doc, error.pos)
+    if comma is None:
+        return f"Line {error.lineno}, column {error.colno}: {_parser_words(error)}"
+    line = error.doc.count("\n", 0, comma) + 1
+    column = comma - error.doc.rfind("\n", 0, comma)
+    closing = error.doc[comma + 1 :].lstrip()[:1]
+    what = _PARSER_WORDS[
+        "Illegal trailing comma before end of object" if closing == "}" else "Illegal trailing comma before end of array"
+    ]
+    return f"Line {line}, column {column}: {what}"
+
+
+def _trailing_comma(doc: str, pos: int) -> int | None:
+    """The place of a comma that stands between the last entry and the closing bracket, or None.
+
+    `pos` is where the reader gave up: at that comma, or at the bracket right after it.
+    """
+    if doc[pos : pos + 1] in ("}", "]"):
+        pos = len(doc[:pos].rstrip()) - 1
+    if pos < 0 or doc[pos : pos + 1] != "," or doc[pos + 1 :].lstrip()[:1] not in ("}", "]"):
+        return None
+    if doc[:pos].rstrip()[-1:] in ("", "{", "[", ","):
+        return None  # a comma with no entry before it is another mistake, and the reader names that one
+    return pos
 
 
 def _parser_words(error: json.JSONDecodeError) -> str:

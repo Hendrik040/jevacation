@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import math
 import struct
 import sys
@@ -337,6 +338,19 @@ def test_writing_replaces_a_file_and_bad_folder_is_plain(tmp_path: Path) -> None
     assert list(read_wav(path).samples) == [5]
     with pytest.raises(AudioError, match="could not be written"):
         write_wav(tmp_path / "missing" / "x.wav", Audio(8000, array("h", [5])))
+
+
+def test_a_recording_that_cannot_be_written_leaves_only_the_plain_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Python 3.11 and 3.12 a `wave` writer that cannot open its file prints an "Exception ignored" traceback
+    when it is thrown away. `write_wav` opens the file itself, so no such writer is ever made."""
+    ignored: list[object] = []
+    monkeypatch.setattr(sys, "unraisablehook", ignored.append)
+    with pytest.raises(AudioError, match="could not be written"):
+        write_wav(tmp_path / "missing" / "x.wav", Audio(8000, array("h", [5])))
+    gc.collect()
+    assert ignored == []
 
 
 def test_pcm16_bytes_are_little_endian() -> None:

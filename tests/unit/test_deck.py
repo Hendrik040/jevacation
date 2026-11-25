@@ -555,7 +555,28 @@ def test_broken_json_in_the_deck_index_names_the_file_and_the_position(deck_dir:
 @pytest.mark.parametrize(
     ("text", "position", "words"),
     [
-        pytest.param('{"slides": {},}', "Line 1, column 14", "comma", id="trailing-comma"),
+        pytest.param('{"slides": {},}', "Line 1, column 14", "comma after the last entry of an object", id="trailing-comma"),
+        pytest.param('{"slides": {}, }', "Line 1, column 14", "comma after the last entry of an object", id="trailing-comma-space"),
+        pytest.param('{"slides": {},\n}', "Line 1, column 14", "comma after the last entry of an object", id="trailing-comma-line"),
+        pytest.param(
+            '{\n  "slides": {\n    "a": {"topic": "x"},\n  }\n}',
+            "Line 3, column 24",
+            "comma after the last entry of an object",
+            id="trailing-comma-nested",
+        ),
+        pytest.param(
+            '{"slides": {}, "vocabulary": ["a",]}', "Line 1, column 34", "comma after the last item of a list", id="trailing-comma-list"
+        ),
+        pytest.param(
+            '{"slides": {}, "vocabulary": [\n  "a",\n  "b" ,\n\n]}',
+            "Line 3, column 7",
+            "comma after the last item of a list",
+            id="trailing-comma-list-lines",
+        ),
+        pytest.param('{,}', "Line 1, column 2", "a key in double quotes is expected", id="only-a-comma"),
+        pytest.param('{"slides": {},,}', "Line 1, column 15", "a key in double quotes is expected", id="two-commas"),
+        pytest.param('{"slides": {}, "vocabulary": [1,,]}', "Line 1, column 33", "one comma too many", id="two-commas-list"),
+        pytest.param('{"slides": {},', "Line 1, column 15", "a key in double quotes is expected", id="comma-then-nothing"),
         pytest.param("{'slides': {}}", "Line 1, column 2", "double quotes", id="single-quotes"),
         pytest.param('{\n// the slides\n"slides": {}}', "Line 2, column 1", "comment", id="comment"),
         pytest.param('{"slides": {}, "fixes": None}', "Line 1, column 25", "lower case", id="python-none"),
