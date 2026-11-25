@@ -364,15 +364,17 @@ add("fanout-live", "", f'''
      + '<div class="tray">' + thumb("next in script", "Security", 0.91, True) + thumb("on screen now", "Guardrails", 0.18) + thumb("skip ahead", "Breakdown", 0.07) + '</div>'
      + '<p class="verdict">rule: next &ge; 0.7 on 2 ticks &rarr; swap</p>', i=1, tight=True, live="tick")}
 </div>''',
-    "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code moves when two ticks in a row agree, or when every must-say point of the slide is covered and the next one has started. Staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [On the stage page this window shows the live tick. In the published deck its numbers are illustrative. Add the measured latency and cost per tick once they are measured.]",
+    "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two signals to agree before it changes the slide: two ticks in a row that say the next slide has started, or one tick together with a spoken hand-off, or one tick once every must-say point of the slide is covered. Staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [On the stage page this window shows the live tick. In the published deck its numbers are illustrative. Add the measured latency and cost per tick once they are measured.]",
     foot_l="Sources: TypeSafe docs, speculative fan-out and the Intelliprompter cookbook", foot_r="Putting it together")
 
+# The word is kept on one line: a line that ends in "hand-" reads badly from the back of a room.
+HAND_OFF = '<span style="white-space:nowrap">hand-off</span>'
 patterns = [
     ("Speculative fan-out", "One yes/no question per slide in every request. Most answers are never used."),
-    ("Screen with a Noul first", "Still on this topic? A yes ends the tick before any switch is considered."),
+    ("Screen with a Noul first", f"Still on this topic? A yes keeps the slide. Only a spoken {HAND_OFF} gets past it."),
     ("Companion Noul", "A Choice always picks something. A yes/no beside it asks if any option fits."),
-    ("Confidence-gated routing", "At 0.7 or above act, at 0.3 or below don't. In between, the slide stays."),
-    ("Routing by probability", "One confident answer is not enough. The next tick has to agree."),
+    ("Confidence-gated routing", "The bar follows the risk: 0.5 once a slide is finished, 0.7 before that, 0.85 to jump."),
+    ("Routing by probability", f"One answer never moves a slide. A second tick, a {HAND_OFF} or the checklist has to agree."),
     ("Composite scoring", "Each talking point gets a score. Code weighs must-say against nice-to-have."),
 ]
 add("patterns", "", '''
@@ -384,7 +386,7 @@ add("patterns", "", '''
     f'<div class="rule-label in" style="--i:{i}"><p class="label">{name}</p><p class="claim">{use}</p></div>'
     for i, (name, use) in enumerate(patterns)) + '''</div>
 <p class="note">Nothing here is new. Each part of the loop is a pattern from TypeSafe's docs, used once.</p>''',
-    "For the engineers who read the docs: every part of the loop that drives this deck is one of TypeSafe's six documented patterns. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic. The companion Noul guards the two Choices used for composed slides in the Q and A. Confidence gating is the 0.7 and 0.3 band: unsettled means stay. Probability routing is why one confident answer never moves a slide on its own. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook. Point at one pattern, not all six, and move on.",
+    "For the engineers who read the docs: every part of the loop that drives this deck is one of TypeSafe's six documented patterns. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. The companion Noul guards the two Choices used for composed slides in the Q and A. Confidence gating means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. Probability routing is why one confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
     foot_l="Source: TypeSafe docs, patterns", foot_r="Putting it together")
 
 add("demo", "dark", f'''

@@ -443,8 +443,8 @@
           "text": "On every tick the last few seconds of speech go to Jev with one yes or no question per slide, in one request."
         },
         {
-          "id": "fanout-live.two-ticks",
-          "text": "Code wants two agreeing ticks before it changes the slide, and staying put is the default."
+          "id": "fanout-live.two-signals",
+          "text": "Code wants two signals to agree before it changes the slide, and staying put is the default."
         },
         {
           "id": "fanout-live.waste",
@@ -467,12 +467,12 @@
         },
         {
           "id": "patterns.confidence-gating",
-          "text": "Confidence gating means the slide stays when an answer falls between 0.3 and 0.7.",
+          "text": "Confidence gating means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
           "must": false
         },
         {
-          "id": "patterns.next-tick-agrees",
-          "text": "One confident answer never moves a slide on its own, because the next tick has to agree.",
+          "id": "patterns.second-signal",
+          "text": "One confident answer never moves a slide on its own, because a second tick, a spoken hand-off or the checklist has to agree.",
           "must": false
         }
       ]

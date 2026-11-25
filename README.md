@@ -22,7 +22,7 @@ The loop starts from TypeSafe's [Intelliprompter cookbook](https://docs.typesafe
 | | |
 | --- | --- |
 | Built | The director (speech window, questions, rules, loop, server, recorder), the stage page, the replay, the rehearsal, a command that speaks the run-through to the open page, two speech-to-text adapters (Chrome's built-in recognition and a local Whisper server), and a benchmark that compares the two |
-| Tested | About 4,500 Python tests and 255 browser tests. All of them run against stand-ins for Jev and for the speech engines. Seventeen of the browser tests drive the real director and the real stage page together |
+| Tested | About 4,700 Python tests and 257 browser tests. All of them run against stand-ins for Jev and for the speech engines. Eighteen of the browser tests drive the real director, most of them together with the real stage page |
 | Not done yet | No request has been sent to the real Jev so far. Every number below about how well the deck follows a talk comes from the simulated client, which matches words and says nothing about Jev's judgment. The latency measurement has not been run. The benchmark has not heard a real voice yet: neither Chrome's recognition nor a Whisper server has been run with it |
 
 ## Try it without an API key
@@ -51,9 +51,9 @@ On the page, `m` turns the microphone on (Chrome asks for permission once) and `
 
 The key stays in the director. The page in the browser never sees it.
 
-**What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the most recent words said on the current slide (at most 220), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
+**What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. While a talking point of the slide is still open, the most recent words said on that slide (at most 220) go too, because only those questions read them. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
 
-**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 34 questions and about 3,500 input tokens, which comes to about $0.40 for 45 minutes at one tick a second. In Q&A mode it is 64 questions and about $0.56. The token counts are estimates until `measure` has been run.
+**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 34 questions and about 3,500 input tokens, which comes to about $0.40 for 45 minutes at one tick a second. In Q&A mode it is 64 questions, about 4,600 input tokens and about $0.53. The token counts are estimates until `measure` has been run.
 
 ## How one tick works
 
@@ -86,7 +86,7 @@ flowchart LR
 ```
 
 1. The stage page turns speech into text and sends every interim and final transcript to the director.
-2. The director keeps two windows: `just_said` (the last 12 seconds) and `on_this_slide` (what has been said since the slide came up).
+2. The director keeps two windows: `just_said` (the last 12 seconds) and `on_this_slide` (what has been said since the slide came up). Both start again when the slide changes, when the presenter resumes after a pause, and when the mode changes, so an aside said during a pause never moves the deck afterwards.
 3. When there is new speech, and at least 0.4 seconds after the last request, it sends one request with a small state and all questions.
 4. A request that takes longer than 2 seconds is dropped: a late answer is about speech that is no longer current.
 5. The rules read the numbers and change the slide at most once per tick.
@@ -127,6 +127,10 @@ The rules are tried in this order and the first match decides. The numbers are t
 
 A request that failed or timed out is not a tick. The deck stays and every count of "ticks in a row" starts again. A missing answer is never evidence.
 
+A talking point counts as covered when its Score reaches a coverage of 0.375, which is an expected level of 1.5 on the scale from 0 to 4 and the reading TypeSafe's Intelliprompter cookbook uses. One guard is added: a point is not marked covered while Jev gives the lowest level, "Not mentioned at all", half the probability or more, because an expected level can pass the bar on a smaller chance of a high level. A covered point stays covered and is not asked about again.
+
+A composed slide takes the blocks that matched best, at most four. A layout that only takes figures is used when the best matches are all figures, and no layout ever leaves out a block that matched better than the ones it shows.
+
 Three things only the presenter does:
 
 - **Going back.** In talk mode no rule moves the deck to an earlier slide. A recap repeats the words of earlier slides, and that must not turn the deck back.
@@ -165,7 +169,7 @@ Every command takes `--deck` and `--settings`, and `--help` lists the rest.
 | f | Full screen on or off |
 | ? | Show or hide the list of keys |
 
-The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. Speaker notes are cut out before anything is served, because the room sees this page.
+The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. A page that loses its connection in the middle of a sentence goes on with that sentence when it is back, so nothing is heard twice. Speaker notes are cut out before anything is served, because the room sees this page.
 
 Speech-to-text has two engines behind one adapter (`stage/stt/`):
 
@@ -203,7 +207,7 @@ This is built and tested against stand-ins only. It has not been run with a real
 ```
 SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.
 
-Rehearsal: 29 parts, 17 min 26 s of talk at 150 words a minute. Model: simulated.
+Rehearsal: 29 parts, 17 min 31 s of talk at 150 words a minute. Model: simulated.
 
     #   start  slide               lag  cause              ticks    wrong
     1    0:00  cover            +0.0 s  start                 53    0.0 s
@@ -213,7 +217,7 @@ Rehearsal: 29 parts, 17 min 26 s of talk at 150 words a minute. Model: simulated
 Followed by rule: 28 of 28 transitions.
 No slide was missed.
 No change by rule went to a slide that was neither being spoken nor next.
-Lag of the slides a rule reached: median +5.2 s, worst +9.0 s.
+Lag of the slides a rule reached: median +5.4 s, worst +9.0 s.
 ```
 
 These numbers show that the plumbing and the rules work on a script. They are not a measurement of Jev. The same command without `--simulate` asks Jev, and its recording can then be replayed with other thresholds:
@@ -223,22 +227,24 @@ These numbers show that the plumbing and the rules work on a script. They are no
 .venv/bin/python -m director replay recordings/rehearsal.jsonl --settings tighter.toml
 ```
 
+`tighter.toml` stands for a settings file of your own: a copy of `settings.toml` with the values you want to try. It may hold only the lines that differ, under their section headings, because every line that is left out keeps its default.
+
 A replay answers one question honestly: what is the first decision these settings would change? It stops there and says so, because every later answer in the recording is about a slide that would no longer be on screen.
 
 Recordings hold what was said, so the `recordings/` folder is git-ignored.
 
 ## Settings
 
-`settings.toml` lists every threshold and timer with its default and a comment. Deleting a line changes nothing, and a name the loader does not know is an error, so a typo cannot silently fall back to a default. The yes and no thresholds of 0.7 and 0.3 are TypeSafe's suggested starting points.
+`settings.toml` lists every threshold and timer with its default and a comment. Deleting a line changes nothing, and a name the loader does not know is an error, so a typo cannot silently fall back to a default. The yes and no thresholds of 0.7 and 0.3 are TypeSafe's suggested starting points. No rule acts on a no: the lower threshold only decides how an answer is labelled in the overlay and in the measurement report. The model is the alias `jev-latest`, which TypeSafe moves to newer models, so put the model name a rehearsal reports into the settings before the talk.
 
 ## Tests
 
 ```bash
 .venv/bin/python -m pytest tests/unit tests/integration -q   # about a minute and a half
-cd tests/e2e && npm install && npm test                      # browser tests, about two minutes
+cd tests/e2e && npm install && npx playwright install chromium && npm test   # browser tests, about two minutes
 ```
 
-The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay, the rehearsal, the benchmark and the command line. The browser tests come in three kinds. Most drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. Seventeen (`real_test_*.mjs`) start the real director with the simulated client and drive the real page the way a presenter would: speech at speaking pace, keys while speech is flowing, a reload in the middle of a talk, a director that stops and comes back. Twelve test the benchmark page, one of them against the real benchmark server. They need [Playwright](https://playwright.dev) with Chromium, which is not listed in `tests/e2e/package.json`.
+The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay, the rehearsal, the benchmark and the command line. The browser tests come in three kinds. Most drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. Eighteen (`real_test_*.mjs`) start the real director with the simulated client and drive it the way a presenter's page would: speech at speaking pace, keys while speech is flowing, a reload in the middle of a talk, a connection lost in the middle of a sentence, a director that stops and comes back. Twelve test the benchmark page, one of them against the real benchmark server. They run on [Playwright](https://playwright.dev) with Chromium: `npm install` brings Playwright, and `npx playwright install chromium` downloads the browser it drives, once.
 
 No test calls TypeSafe. The stand-ins for the API read request bodies the way the server would, including the compression the SDK applies to larger bodies.
 
@@ -257,11 +263,11 @@ No test calls TypeSafe. The stand-ins for the API read request bodies the way th
 ```bash
 python3 tools/build_slides.py deck > order.json   # writes deck/project/slides/*.html and deck/slides.json, updates the order in deck.json
 python3 tools/preview.py                          # writes preview.html
-mkdir -p shots && node tools/shot.js              # needs Playwright; writes shots/<slide>.png
-node tools/stage_shot.cjs docs/stage-simulated.png   # retakes the picture at the top of this page
+mkdir -p shots && NODE_PATH=tests/e2e/node_modules node tools/shot.js   # writes shots/<slide>.png
+NODE_PATH=tests/e2e/node_modules node tools/stage_shot.cjs docs/stage-simulated.png   # retakes the picture at the top of this page
 ```
 
-The generator is the source of truth: it rewrites every slide file, sets the slide order in `deck.json`, and removes slide files it no longer produces. The published deck loads its three images as artifact assets (`/_blob/...` ids in `build_slides.py`), and `preview.py` maps them back to `deck/assets/`.
+The two picture scripts use the Playwright that the browser tests install, which is what `NODE_PATH` points them to. The generator is the source of truth: it rewrites every slide file, sets the slide order in `deck.json`, and removes slide files it no longer produces. The published deck loads its three images as artifact assets (`/_blob/...` ids in `build_slides.py`), and `preview.py` maps them back to `deck/assets/`.
 
 ## Where things are
 

@@ -244,7 +244,7 @@ export async function stopAll() {
  * `next(predicate, ms, what)` resolves with the first message from now on (or already kept since
  * `mark()`) that matches.
  */
-export async function openSocket(director, { page = "stage" } = {}) {
+export async function openSocket(director, { page = "stage", load = "" } = {}) {
   const ws = new WebSocket(`ws://127.0.0.1:${director.port}/ws`, { origin: director.url });
   await new Promise((resolve, reject) => {
     ws.once("open", resolve);
@@ -265,7 +265,8 @@ export async function openSocket(director, { page = "stage" } = {}) {
     for (const waiter of [...waiters]) waiter(message);
   });
   ws.on("error", () => {});
-  ws.send(JSON.stringify({ type: "hello", page }));
+  // `load` is the id a stage page gives itself when it loads and repeats on every reconnect.
+  ws.send(JSON.stringify(load ? { type: "hello", page, load } : { type: "hello", page }));
   let from = 0;
   return {
     ws,

@@ -243,7 +243,7 @@
         "And here's the reveal: that's how this deck works, right now. It asks about slides it may never show.",
         "On every tick, the last few seconds of what I said go to Jev, with one yes or no question per slide, all in one request.",
         "The leading options are rendered before they're needed, so a switch is instant.",
-        "Code wants two agreeing ticks before it changes the slide, and staying put is the default.",
+        "Code wants two signals to agree before it changes the slide, and staying put is the default.",
         "Most of the answers get thrown away, and at this price that waste is the design.",
         "Credit where it's due: the loop builds on TypeSafe's Intelliprompter cookbook, which ticks off talking points from a live transcript.",
         "It's what I told you at the very start, when I said Jev was picking these slides."
@@ -254,9 +254,9 @@
       "say": [
         "For the engineers who read the docs: nothing here is new.",
         "Every part of the loop that drives this deck is one of the six patterns that TypeSafe documents.",
-        "Take confidence gating. At 0.7 or above act, at 0.3 or below don't, and in between the slide stays.",
+        "Take confidence gating. The bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
         "Or the companion Noul. A Choice always picks something, so a yes or no beside it asks whether any option fits.",
-        "One confident answer never moves a slide on its own, because the next tick has to agree.",
+        "One confident answer never moves a slide on its own, because a second tick, a spoken hand-off or the checklist has to agree.",
         "And composite scoring is my talking-point checklist. Six patterns from the docs, one loop."
       ]
     },

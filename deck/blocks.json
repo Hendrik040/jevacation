@@ -216,7 +216,7 @@
       "topic": "what stops this deck from jumping to a wrong slide",
       "label": "Agreement over ticks",
       "text": "The next slide needs two agreeing ticks, any other slide three.",
-      "detail": "A clear spoken hand-off needs only one. Staying put is the default.",
+      "detail": "A spoken hand-off or a finished checklist needs only one. Staying put is the default.",
       "source": "This talk"
     },
     {

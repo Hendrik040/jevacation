@@ -124,6 +124,62 @@ test("after a reload, speech from the new page session is followed as it grows, 
   });
 });
 
+test("a page that loses its connection in the middle of a sentence is heard once, not twice", { timeout: 60000 }, async () => {
+  // A stage page gives itself an id when it loads and says it in every hello (stage/stage.js, LOAD_ID).
+  // This speaks the way such a page does when its connection drops in the middle of a sentence: the
+  // first half as interim text on one connection, the rest on a new connection with the same id.
+  await withOutput(async () => {
+    await sleep(FAST_TIMERS.timers.manual_hold_s * 1000 + 500);
+    const watcher = await openSocket(director);
+    const slideChanges = () => watcher.messages.filter((m) => m.type === "show" && m.cause !== "sync").length;
+
+    const speak = async (utterance, marker, firstLoad, secondLoad) => {
+      // Words that are about no slide, so that no rule changes the slide and starts the window again.
+      // The marker comes first, so the half that is said before the connection drops holds it.
+      const sentence = `${marker} minutes was how late the train ran this morning so we all walked the last part`;
+      const words = sentence.split(" ");
+      const half = Math.floor(words.length / 2);
+      const send = (socket, n, final = false) =>
+        socket.send({ type: "transcript", text: words.slice(0, n).join(" "), final, utterance, source: "chrome" });
+
+      const first = await openSocket(director, { load: firstLoad });
+      for (let n = 2; n <= half; n += 2) {
+        send(first, n);
+        await sleep(200);
+      }
+      first.close();
+      await sleep(500);
+
+      const second = await openSocket(director, { load: secondLoad });
+      try {
+        for (let n = half + 2; n < words.length; n += 2) {
+          send(second, n);
+          await sleep(200);
+        }
+        send(second, words.length, true);
+        // The whole sentence, at the end of what was just said: the sentence of the run before is still in the window.
+        const heardTheEnd = (m) => m.type === "tick" && m.just_said.endsWith(sentence);
+        const tick = await second.next(heardTheEnd, 15000, "a tick that heard the end of the sentence");
+        return tick.just_said.split(marker).length - 1;
+      } finally {
+        second.close();
+      }
+    };
+
+    const samePage = await speak(71, "Forty two", "page-that-reconnects", "page-that-reconnects");
+    const otherPage = await speak(72, "Ninety nine", "page-one", "page-two");
+    assert.equal(slideChanges(), 0, "A slide change started the window again, so this test proves nothing.");
+
+    assert.ok(
+      otherPage >= 2,
+      `Two different pages said the same words and they were heard ${otherPage} time(s), ` +
+        "so this test cannot tell a sentence heard twice from one heard once.",
+    );
+    assert.equal(samePage, 1, `The sentence of a page that reconnected was heard ${samePage} times.`);
+    watcher.close();
+  });
+});
+
 test("two pages: a key in one moves the other, and both show the same ticks", { timeout: 60000 }, async () => {
   await withOutput(async () => {
     const a = await open();
