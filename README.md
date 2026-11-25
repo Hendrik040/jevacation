@@ -21,9 +21,9 @@ The loop starts from TypeSafe's [Intelliprompter cookbook](https://docs.typesafe
 
 | | |
 | --- | --- |
-| Built | The director (speech window, questions, rules, loop, server, recorder), the stage page, the replay, the rehearsal, and two speech-to-text adapters (Chrome's built-in recognition and a local Whisper server) |
-| Tested | About 4,200 Python tests and 226 browser tests. All of them run against stand-ins for Jev and for the speech engines |
-| Not done yet | No request has been sent to the real Jev so far. Every number below about how well the deck follows a talk comes from the simulated client, which matches words and says nothing about Jev's judgment. The latency measurement and the comparison of the two speech engines have not been run yet |
+| Built | The director (speech window, questions, rules, loop, server, recorder), the stage page, the replay, the rehearsal, a command that speaks the run-through to the open page, two speech-to-text adapters (Chrome's built-in recognition and a local Whisper server), and a benchmark that compares the two |
+| Tested | About 4,500 Python tests and 255 browser tests. All of them run against stand-ins for Jev and for the speech engines. Seventeen of the browser tests drive the real director and the real stage page together |
+| Not done yet | No request has been sent to the real Jev so far. Every number below about how well the deck follows a talk comes from the simulated client, which matches words and says nothing about Jev's judgment. The latency measurement has not been run. The benchmark has not heard a real voice yet: neither Chrome's recognition nor a Whisper server has been run with it |
 
 ## Try it without an API key
 
@@ -36,7 +36,10 @@ python3 -m venv .venv
 .venv/bin/python -m director check                 # is the deck valid, and how big is one tick?
 .venv/bin/python -m director rehearse --simulate   # play the written run-through, report how the deck followed
 .venv/bin/python -m director serve --simulate      # then open http://localhost:8765 in Chrome
+.venv/bin/python -m director speak --to why        # in a second terminal: says the first three parts to that page
 ```
+
+The last command needs no microphone. It says the written run-through to the running director at speaking pace, the way a speech recognizer would deliver it, and prints it like a teleprompter while the deck on the page follows. Without `--to` it speaks the whole talk, which takes about 17 minutes.
 
 On the page, `m` turns the microphone on (Chrome asks for permission once) and `?` lists every key. Without a key the answers come from `SimulatedJev`, which matches words. The page, the terminal, the recording and the rehearsal report all say so, and its numbers are never shown as Jev's. It follows best when you say the words that are on the slides.
 
@@ -138,7 +141,9 @@ Three things only the presenter does:
 | `python -m director check` | Validates the deck and the settings, and prints the size and estimated cost of one tick |
 | `python -m director replay <recording>` | Runs the recorded answers through the rules again. With `--settings other.toml` it shows the first decision those settings would change |
 | `python -m director rehearse` | Plays the written run-through in `deck/rehearsal.json` to the director and reports, slide by slide, how the deck followed. `--qa` also asks the audience questions in the script. Without `--simulate` it sends real requests and asks first |
+| `python -m director speak` | Says the same run-through to a director that is already running, in real time, so the deck can be watched following it on the page. `--from` and `--to` pick a range of slides, `--qa` also asks the audience questions. Turn the page's microphone off while it speaks |
 | `python -m director measure` | Times real requests to Jev: latency against the number of questions, how repeatable the answers are, and the cost of the real tick. Needs a key and asks before it sends anything |
+| `python -m director.bench` | Compares the two speech engines on your own voice. See [Which speech engine](#which-speech-engine) |
 
 Every command takes `--deck` and `--settings`, and `--help` lists the rest.
 
@@ -160,12 +165,28 @@ Every command takes `--deck` and `--settings`, and `--help` lists the rest.
 | f | Full screen on or off |
 | ? | Show or hide the list of keys |
 
-The slide keys act on the page directly, so they keep working when the director or the network is down. Speaker notes are cut out before anything is served, because the room sees this page.
+The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. Speaker notes are cut out before anything is served, because the room sees this page.
 
 Speech-to-text has two engines behind one adapter (`stage/stt/`):
 
 - `http://localhost:8765/` uses Chrome's built-in recognition. The deck's vocabulary is handed to it as phrases to expect, and `deck/talk.json` lists fixes for words it mishears, such as "Jeff" for Jev.
 - `http://localhost:8765/?stt=whisper` uses a local [WhisperLiveKit](https://github.com/QuentinFuxa/WhisperLiveKit) server at `ws://localhost:8000/asr`, started with `wlk --model base.en --language en --pcm-input --port 8000`. On its first start that server downloads its model files. `?whisper=ws://host:port/asr` points the page at another address.
+
+### Which speech engine
+
+The two engines make different mistakes, and the names in this talk (Jev, TypeSafe, Noul) are exactly the words a recognizer has never heard. `python -m director.bench` measures both on the presenter's own voice instead of guessing:
+
+```bash
+.venv/bin/python -m director.bench passage         # prints the text to read: about 300 words that use every term of the talk
+.venv/bin/python -m director.bench serve           # then open http://localhost:8766 in Chrome, press Start, read, press Stop
+.venv/bin/python -m director.bench score bench-results/*.json
+```
+
+The page runs both engines on the same microphone at the same time and stores what each one reported, with times. `score` prints the word error rate, which of the talk's terms each engine got, how often it revised a word, and how much later one engine showed each word than the other. `whisper --wav FILE` and `chrome --wav FILE` repeat a run from a recording.
+
+The Whisper column needs a WhisperLiveKit server that you start yourself (the command is above and on the page). No command here starts a server or downloads a model. Without a server the page says so and measures Chrome alone.
+
+This is built and tested against stand-ins only. It has not been run with a real voice, a real Chrome recognizer or a real Whisper server yet, and `chrome --wav`, which plays a recording into Chrome's fake microphone, could not be tried against a real Chrome at all.
 
 ## Rehearse, record, replay
 
@@ -205,11 +226,11 @@ Recordings hold what was said, so the `recordings/` folder is git-ignored.
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest tests/unit tests/integration -q   # about a minute
-cd tests/e2e && npm install && npm test                      # browser tests, under a minute
+.venv/bin/python -m pytest tests/unit tests/integration -q   # about a minute and a half
+cd tests/e2e && npm install && npm test                      # browser tests, about two minutes
 ```
 
-The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay and the command line. The browser tests drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. They need [Playwright](https://playwright.dev) with Chromium, which is not listed in `tests/e2e/package.json`.
+The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay, the rehearsal, the benchmark and the command line. The browser tests come in three kinds. Most drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. Seventeen (`real_test_*.mjs`) start the real director with the simulated client and drive the real page the way a presenter would: speech at speaking pace, keys while speech is flowing, a reload in the middle of a talk, a director that stops and comes back. Twelve test the benchmark page, one of them against the real benchmark server. They need [Playwright](https://playwright.dev) with Chromium, which is not listed in `tests/e2e/package.json`.
 
 No test calls TypeSafe. The stand-ins for the API read request bodies the way the server would, including the compression the SDK applies to larger bodies.
 
@@ -221,6 +242,7 @@ No test calls TypeSafe. The stand-ins for the API read request bodies the way th
 | `deck/talk.json` | What the director listens for: the topic and the talking points of every slide, the vocabulary, and fixes for misheard words |
 | `deck/blocks.json` | The prepared blocks, headlines and layouts that composed slides are made of |
 | `deck/rehearsal.json` | The written run-through and the audience questions |
+| `deck/bench_passage.txt` | The text to read aloud for the speech engine benchmark |
 | `deck/assets/` | Textures used by the deck |
 | `tools/build_slides.py` | Generates every slide file from one script. Edit this, not the HTML |
 
@@ -237,8 +259,9 @@ The generator is the source of truth: it rewrites every slide file, sets the sli
 
 | Path | What it is |
 | --- | --- |
-| `director/` | The local server: `window.py`, `questions.py`, `rules.py`, `loop.py`, `server.py`, `jev.py`, `composer.py`, `recorder.py`, `replay.py`, `rehearse.py`, `measure.py` |
-| `stage/` | The page the room sees: the slide, the overlay, the tray, and the speech-to-text adapters in `stage/stt/` |
+| `director/` | The local server: `window.py`, `questions.py`, `rules.py`, `loop.py`, `server.py`, `jev.py`, `composer.py`, `recorder.py`, `replay.py`, `rehearse.py`, `speak.py`, `measure.py` |
+| `director/bench/` | The speech-to-text benchmark: its server, a Whisper client, the Chrome launcher and the scoring |
+| `stage/` | The page the room sees: the slide, the overlay, the tray, and the speech-to-text adapters in `stage/stt/`. `bench.html` is the benchmark page |
 | `tests/` | `unit/` and `integration/` in Python, `e2e/` in the browser |
 | `settings.toml` | Every threshold and timer |
 | `brand-kit/` | Visual tokens and components inspired by TypeSafe's public site |
