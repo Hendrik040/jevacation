@@ -1,0 +1,18 @@
+{
+  "blocks": [
+    {"id": "b-price", "kind": "stat", "topic": "the price of a call", "label": "Price", "text": "$0.04", "detail": "per million input tokens", "source": "Docs", "flag": "vendor claim"},
+    {"id": "b-speed", "kind": "stat", "topic": "how fast a call is", "label": "Speed", "text": "100 ms", "detail": "most calls", "source": "Docs", "flag": "vendor claim"},
+    {"id": "b-limit", "kind": "stat", "topic": "how much text fits in one request", "label": "Limit", "text": "64k", "detail": "tokens per request", "source": "Docs"},
+    {"id": "b-maths", "kind": "caveat", "topic": "whether the model can do arithmetic", "label": "Maths", "text": "Keep arithmetic in code.", "source": "Docs"},
+    {"id": "b-count", "kind": "caveat", "topic": "whether the model can count", "label": "Counting", "text": "It does not count reliably.", "detail": "", "source": "Docs", "flag": ""},
+    {"id": "b-step", "kind": "step", "topic": "how to start using the model", "label": "First step", "text": "Find one decision.", "source": "Talk"}
+  ],
+  "headlines": [
+    {"id": "h-numbers", "text": "The Numbers", "when": "the question asks for figures such as price, speed or limits"},
+    {"id": "h-careful", "text": "Where To Be Careful", "when": "the question asks about weak spots or risks"}
+  ],
+  "layouts": [
+    {"id": "numbers", "when": "the answer is two or three figures", "kinds": ["stat"], "min_blocks": 2, "max_blocks": 3},
+    {"id": "rows", "when": "the answer is a short list of facts, steps or warnings", "kinds": [], "min_blocks": 2, "max_blocks": 4}
+  ]
+}

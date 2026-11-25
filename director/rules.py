@@ -91,7 +91,14 @@ RULES: tuple[Rule, ...] = (
 NO_ANSWER = Rule("no_answer", ("talk", "qa"), "The request to Jev failed or timed out: stay and start counting again.")
 """Not part of the order above: it applies when there are no answers to try the rules on."""
 
-RULE_IDS: tuple[str, ...] = tuple(rule.id for rule in RULES) + (NO_ANSWER.id,)
+STALE = Rule(
+    "stale",
+    ("talk", "qa"),
+    "The presenter changed the slide, the mode or paused while Jev was answering: the answer is dropped.",
+)
+"""Not part of the order above either: the answers are about a situation that is gone, so they are never read."""
+
+RULE_IDS: tuple[str, ...] = tuple(rule.id for rule in RULES) + (NO_ANSWER.id, STALE.id)
 
 
 def offer_title(deck: Deck, offer: ComposedOffer) -> str:
@@ -296,6 +303,11 @@ class Rules:
         self._streak.clear()
         self._block_streak.clear()
         return Decision("stay", NO_ANSWER.id, "No answer from Jev on this tick, so nothing changes.")
+
+    def stale(self) -> Decision:
+        """Answers arrived for a situation that is gone (the presenter changed the slide, the mode
+        or paused while Jev was answering). They are not evidence: nothing is counted and nothing changes."""
+        return Decision("stay", STALE.id, "You changed something while Jev was answering, so that answer was dropped.")
 
     def tick(self, answers: TickAnswers, now: float) -> Decision:
         """Read one set of answers and decide. The decision is already applied when this returns."""

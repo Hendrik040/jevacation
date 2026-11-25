@@ -1,0 +1,12 @@
+{
+  "name": "jevacation-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the stage page and the speech-to-text adapters. Playwright itself is expected to be installed already.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "ws": "^8.18.0"
+  }
+}

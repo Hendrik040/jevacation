@@ -1,0 +1,34 @@
+{
+  "vocabulary": ["Jev", "Noul"],
+  "fixes": {"jeff": "Jev"},
+  "slides": {
+    "intro": {
+      "topic": "the title of the talk and who is speaking",
+      "listen": false
+    },
+    "price": {
+      "topic": "what a call to the model costs",
+      "points": [
+        {"id": "price.per_million", "text": "The price is quoted per million input tokens."},
+        {"id": "price.output_free", "text": "Output tokens are free.", "must": true},
+        {"id": "price.compare", "text": "A language model call costs far more.", "must": false}
+      ]
+    },
+    "types": {
+      "topic": "the three types of answer the model returns",
+      "listen": true,
+      "points": [
+        {"id": "types.three", "text": "There are three answer types: yes or no, a choice, and a score."}
+      ]
+    },
+    "limits": {
+      "topic": "the tasks the model is bad at"
+    },
+    "end": {
+      "topic": "the closing line and the invitation to ask questions",
+      "points": [
+        {"id": "end.ask", "text": "Ask the room for questions."}
+      ]
+    }
+  }
+}

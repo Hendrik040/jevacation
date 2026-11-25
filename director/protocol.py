@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any, Collection, Literal, Mapping, Union
 
 from .config import Settings, settings_to_dict
-from .rules import COMPOSED, NO_ANSWER, RULES
+from .rules import COMPOSED, NO_ANSWER, RULES, STALE
 from .types import ChoiceRead, ComposedOffer, Deck, Mode, ShowCause, TickAnswers, TickRecord
 
 VERSION = 1
@@ -217,13 +217,20 @@ def hello(
         ],
         "vocabulary": list(deck.vocabulary),
         "settings": settings_to_dict(settings),
-        "rules": [{"id": rule.id, "modes": list(rule.modes), "summary": rule.summary} for rule in (*RULES, NO_ANSWER)],
+        "rules": [{"id": rule.id, "modes": list(rule.modes), "summary": rule.summary} for rule in (*RULES, NO_ANSWER, STALE)],
     }
 
 
-def show(*, slide: str, cause: ShowCause, t: float, rule: str = "", reason: str = "") -> dict[str, Any]:
-    """Put `slide` on screen. `slide` is a deck slide id or "composed"."""
-    return {"type": "show", "slide": slide, "cause": cause, "rule": rule, "reason": reason, "t": round(t, 3)}
+def show(*, slide: str, cause: ShowCause, t: float, rule: str = "", reason: str = "", html: str = "") -> dict[str, Any]:
+    """Put `slide` on screen. `slide` is a deck slide id or "composed".
+
+    For a composed slide `html` carries its one `<section id="composed">` element, so a page
+    that connected after the slide was offered can still draw it.
+    """
+    message = {"type": "show", "slide": slide, "cause": cause, "rule": rule, "reason": reason, "t": round(t, 3)}
+    if html:
+        message["html"] = html
+    return message
 
 
 def _choice(read: ChoiceRead | None) -> dict[str, Any] | None:

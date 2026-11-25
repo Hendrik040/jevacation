@@ -10,3 +10,4 @@ recordings/
 models/
 *.egg-info/
 bench-results/
+tests/e2e/shots/
