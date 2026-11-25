@@ -62,10 +62,12 @@ Score, has this probability or more.
 
 Coverage is the mean of the Score's levels, the reading TypeSafe's Intelliprompter cookbook uses.
 A mean can be carried past `covered_at` by a smaller chance of a high level: 0.6 on "Not mentioned
-at all" and 0.4 on the top level give a mean of 1.6 of 4. TypeSafe's documentation says that Jev's
-score levels "are weak in numerical calibration", so the mean is not trusted against an answer
-that is at least as likely as all the others together. One half is that point by definition. It is
-not a threshold to tune, so it is not in the settings."""
+at all" and 0.4 on the top level give a mean of 1.6 of 4. This is the case of TypeSafe's pattern
+"Routing by confidence" (docs.typesafe.ai/patterns/confidence-routing.md, read 2026-11-25): before
+code routes on a Score, it looks at how the probability is spread over the levels, and it adds up
+the levels on the side that matters. Here that side is the one lowest level. The mean is not
+trusted against an answer that is at least as likely as all the others together, and one half is
+that point by definition. It is not a threshold to tune, so it is not in the settings."""
 
 _NEVER = float("-inf")
 

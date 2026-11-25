@@ -348,8 +348,9 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     - a Noul gives its `noul`, a probability from 0 to 1;
     - a Score gives coverage: its `score` divided by the top level, kept within 0 to 1. Its
       `probabilities` give `not_mentioned`, the probability of the lowest level, when they can be
-      read. The score is a mean over the levels, and TypeSafe's documentation calls the levels
-      weak in numerical calibration, so the rules also look at this one probability;
+      read. The score is a mean over the levels, and a mean can be high while "not mentioned" is
+      the likeliest level, so the rules also look at this one probability (TypeSafe's pattern
+      "Routing by confidence", see `director.rules.NOT_MENTIONED_WINS`);
     - a Choice gives a `ChoiceRead`: the chosen option, that option's probability taken from
       `probabilities` (not `confidence`), and the companion Noul as `fits`, or None without one.
 

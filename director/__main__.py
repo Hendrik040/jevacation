@@ -332,7 +332,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
 def cmd_check(args: argparse.Namespace) -> int:
     from .composer import check_library
     from .deck import DeckError, load_deck
+    from .measure import SESSION_MINUTES, tick_cost
     from .questions import build_questions, build_state
+    from .rehearse import TYPICAL_LATENCY_S
 
     try:
         settings = _settings(args.settings)
@@ -360,11 +362,27 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
         size = len(json.dumps({"state": state, "questions": questions}))
         tokens = size / 4  # a rough rule of thumb; the API reports the real number on every answer
-        per_talk = tokens * 45 * 60 * price / 1_000_000
+        # The same arithmetic as the table of `measure`, with a typical latency in place of a measured one.
+        cost = tick_cost(
+            latency_ms=TYPICAL_LATENCY_S * 1000.0,
+            input_tokens=tokens,
+            price_per_million_usd=price,
+            floor_s=settings.tick.floor_s,
+        )
         print(
             f"One tick, {mode:4} mode: {len(questions):3} questions, about {tokens:,.0f} input tokens "
-            f"(estimated), about ${per_talk:.2f} for 45 minutes at one tick a second"
+            f"(estimated), about ${cost['session_cost_usd']:.2f} for {SESSION_MINUTES:g} minutes of speech without a pause"
         )
+    floor = settings.tick.floor_s
+    requests = f"{cost['ticks_in_session']:,.0f} requests in {SESSION_MINUTES:g} minutes"
+    if floor >= TYPICAL_LATENCY_S:
+        pace = f"at most one request every {floor:g} s (tick.floor_s), so at most {requests}"
+    else:
+        pace = (
+            f"one request after the other, about one every {TYPICAL_LATENCY_S:g} s, which is what an answer "
+            f"typically takes (tick.floor_s is {floor:g} s), so about {requests}"
+        )
+    print(f"Pace:            while someone speaks, {pace}. Silence sends nothing, so a real session costs less.")
 
     problems = check_library(deck)
     without_points = [s.id for s in deck.slides if s.listen and not any(p.must for p in s.points)]

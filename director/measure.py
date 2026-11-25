@@ -343,17 +343,19 @@ def tick_cost(
     floor_s: float,
     minutes: float = SESSION_MINUTES,
 ) -> dict[str, float]:
-    """The cost of one tick, and of a session at one tick per (latency + `floor_s`).
+    """The cost of one tick, and of a session at the fastest pace the loop keeps.
 
     `cost_per_tick_usd` is input tokens times the price per million, divided by a million:
-    output tokens are free. `tick_every_s` is the latency in seconds plus `floor_s`.
-    `ticks_in_session` is the session length divided by that, not rounded, and
-    `session_cost_usd` is the two multiplied. It is an upper estimate: the live loop only asks
-    when the transcript has changed.
+    output tokens are free. `tick_every_s` is the larger of `floor_s` and the latency in
+    seconds: the loop starts a request `floor_s` after the last one started, or when that one
+    has been answered, whichever comes later (`Director.run`). `ticks_in_session` is the
+    session length divided by that, not rounded, and `session_cost_usd` is the two multiplied.
+    It is an upper estimate: the live loop only asks when the transcript has changed, so a
+    session costs this much only when someone speaks all the time.
     """
     if latency_ms < 0 or input_tokens < 0 or price_per_million_usd < 0 or floor_s < 0 or minutes < 0:
         raise ValueError("The cost of a tick is computed from numbers that are zero or more.")
-    every_s = latency_ms / 1000.0 + floor_s
+    every_s = max(latency_ms / 1000.0, floor_s)
     if every_s <= 0:
         raise ValueError("One tick must take some time: the latency and the floor cannot both be zero.")
     per_tick = input_tokens * price_per_million_usd / 1_000_000.0
@@ -1333,8 +1335,9 @@ def format_table(report: Mapping[str, Any]) -> str:
     floor_s = report["settings"]["tick"]["floor_s"]
     price = report["settings"]["jev"]["price_per_million_input_tokens_usd"]
     lines.append(
-        f"  One tick every (median latency + {floor_s:g} s, tick.floor_s), at ${price:g} per million input tokens. "
-        f"This is the most a session can cost: the loop only asks when the transcript has changed."
+        f"  One tick every {floor_s:g} s (tick.floor_s), or every median latency where that is longer, "
+        f"at ${price:g} per million input tokens. This is the most a session can cost: "
+        f"the loop only asks when the transcript has changed, so silence costs nothing."
     )
 
     lines += ["", "4. Rate limits"]

@@ -8,7 +8,7 @@
 
 ## The idea
 
-About once a second the director sends Jev what the presenter just said, together with one typed question for everything that could happen next. Is the presenter still on this slide's topic? Has the presenter started on that slide? How completely is this talking point covered? This is TypeSafe's [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md) pattern: ask about slides the deck may never show, because one more question in the same request costs almost nothing.
+While the presenter speaks, the director sends Jev what was just said, together with one typed question for everything that could happen next. It asks again whenever the words have changed, at most every 0.4 seconds. Is the presenter still on this slide's topic? Has the presenter started on that slide? How completely is this talking point covered? This is TypeSafe's [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md) pattern: ask about slides the deck may never show, because one more question in the same request costs almost nothing.
 
 - **Jev answers and never acts.** It returns probabilities. A short list of rules in plain code decides whether the slide changes, and staying is the default.
 - **The presenter always wins.** A key press changes the slide at once, with the director or the network down too, and holds the rules back for ten seconds.
@@ -53,7 +53,7 @@ The key stays in the director. The page in the browser never sees it.
 
 **What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. While a talking point of the slide is still open, the most recent words said on that slide (at most 220) go too, because only those questions read them. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
 
-**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 34 questions and about 3,500 input tokens, which comes to about $0.40 for 45 minutes at one tick a second. In Q&A mode it is 64 questions, about 4,600 input tokens and about $0.53. The token counts are estimates until `measure` has been run.
+**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 34 questions and about 3,500 input tokens, and in Q&A mode 64 questions and about 4,600. While someone speaks, the director asks at most every 0.4 seconds (`tick.floor_s` in `settings.toml`), so 45 minutes of speech without a single pause are 6,750 requests: about $1.00 in talk mode and about $1.31 in Q&A mode. Silence sends nothing, so a real session costs less. A larger `tick.floor_s` is cheaper and follows more slowly: at 1.0 the same 45 minutes are about $0.40. The token counts are estimates until `measure` has been run, which prints the same table from the token counts and latencies the API reported.
 
 ## How one tick works
 
@@ -149,7 +149,7 @@ Three things only the presenter does:
 | `python -m director measure` | Times real requests to Jev: latency against the number of questions, how repeatable the answers are, and the cost of the real tick. Needs a key and asks before it sends anything |
 | `python -m director.bench` | Compares the two speech engines on your own voice. See [Which speech engine](#which-speech-engine) |
 
-Every command takes `--deck` and `--settings`, and `--help` lists the rest.
+Every `python -m director` command takes `--deck` and `--settings`. The benchmark has commands of its own (`passage`, `serve`, `whisper`, `chrome`, `score`) and reads no settings file. `--help` after any command lists its options.
 
 ## The stage page
 

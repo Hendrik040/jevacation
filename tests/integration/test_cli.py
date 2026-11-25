@@ -193,6 +193,64 @@ def test_check_asks_more_in_qa_mode_than_in_talk_mode() -> None:
     assert counts["qa"] > counts["talk"]
 
 
+def _check_estimate(out: str) -> tuple[dict[str, tuple[float, float]], str]:
+    """What `check` printed about cost: for each mode the input tokens and the dollars, and the pace line."""
+    found: dict[str, tuple[float, float]] = {}
+    for line in out.splitlines():
+        if line.startswith("One tick,"):
+            words = line.split()
+            tokens = float(words[words.index("input") - 1].replace(",", ""))
+            dollars = next(float(word[1:]) for word in words if word.startswith("$"))
+            found[words[2]] = (tokens, dollars)
+    (pace,) = [line for line in out.splitlines() if line.startswith("Pace:")]
+    return found, pace
+
+
+@pytest.mark.parametrize(
+    ("floor_s", "requests", "pace"),
+    [
+        # The setting of the repository: 45 minutes are 2,700 seconds, and 2,700 / 0.4 is 6,750.
+        (0.4, 6750, "at most one request every 0.4 s (tick.floor_s), so at most 6,750 requests in 45 minutes"),
+        (1.0, 2700, "at most one request every 1 s (tick.floor_s), so at most 2,700 requests in 45 minutes"),
+        # Without a floor the answers set the pace. `check` has not measured one and takes 0.15 s.
+        (0.0, 18000, "about one every 0.15 s, which is what an answer typically takes (tick.floor_s is 0 s), "
+                     "so about 18,000 requests in 45 minutes"),
+    ],
+)
+def test_check_estimates_the_cost_at_the_pace_the_loop_keeps(
+    tmp_path: Path, floor_s: float, requests: int, pace: str
+) -> None:
+    """The loop asks whenever the words changed, `tick.floor_s` after the last request at the earliest.
+
+    An earlier estimate assumed one request a second and came out at 40 cents, where the settings
+    of the repository allow two and a half requests a second.
+    """
+    settings = tmp_path / "pace.toml"
+    settings.write_text(f"[tick]\nfloor_s = {floor_s}\n", encoding="utf-8")
+    done = run_cli(["check", "--settings", str(settings)])
+    assert done.code == 0, done.text
+    found, line = _check_estimate(done.out)
+    assert pace in line, line
+    assert "Silence sends nothing" in line
+    assert set(found) == {"talk", "qa"}
+    for mode, (tokens, dollars) in found.items():
+        # The tokens are printed without decimals, so the expected amount is known to within a cent.
+        expected = tokens * requests * 0.042 / 1_000_000
+        assert dollars == pytest.approx(expected, abs=0.011), f"{mode}: {dollars} printed, {expected:.4f} expected"
+    assert "one tick a second" not in done.out
+    assert done.out.count("of speech without a pause") == 2
+
+
+def test_check_estimate_for_the_settings_of_the_repository_is_about_a_dollar() -> None:
+    """The numbers the README gives: about $1.00 in talk mode and about $1.31 in Q&A mode."""
+    done = run_cli(["check"])
+    assert done.code == 0, done.text
+    found, line = _check_estimate(done.out)
+    assert "6,750 requests in 45 minutes" in line
+    assert 0.90 <= found["talk"][1] <= 1.10, found
+    assert 1.20 <= found["qa"][1] <= 1.45, found
+
+
 def test_check_does_not_need_a_key_and_does_not_show_one() -> None:
     done = run_cli(["check"], env=clean_env(TYPESAFE_API_KEY=DUMMY_KEY))
     assert done.code == 0

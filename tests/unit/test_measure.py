@@ -470,16 +470,23 @@ def test_repeatability_reads_choice_options_as_separate_answers() -> None:
 
 
 def test_tick_cost_arithmetic() -> None:
+    # An answer that takes longer than the floor sets the pace: the next request waits for it.
     cost = tick_cost(latency_ms=600.0, input_tokens=1000, price_per_million_usd=0.042, floor_s=0.4)
-    assert cost["tick_every_s"] == pytest.approx(1.0)
-    assert cost["ticks_in_session"] == pytest.approx(2700.0)
+    assert cost["tick_every_s"] == pytest.approx(0.6)
+    assert cost["ticks_in_session"] == pytest.approx(4500.0)
     assert cost["cost_per_tick_usd"] == pytest.approx(0.000042)
-    assert cost["session_cost_usd"] == pytest.approx(0.1134)
+    assert cost["session_cost_usd"] == pytest.approx(0.189)
     assert cost["session_minutes"] == 45.0
 
+    # A fast answer does not: the floor counts from the start of the last request, as in `Director.run`.
     fast = tick_cost(latency_ms=100.0, input_tokens=2500, price_per_million_usd=0.042, floor_s=0.4, minutes=30)
-    assert fast["ticks_in_session"] == pytest.approx(3600.0)
-    assert fast["session_cost_usd"] == pytest.approx(3600 * 2500 * 0.042 / 1_000_000)
+    assert fast["tick_every_s"] == pytest.approx(0.4)
+    assert fast["ticks_in_session"] == pytest.approx(4500.0)
+    assert fast["session_cost_usd"] == pytest.approx(4500 * 2500 * 0.042 / 1_000_000)
+
+    # Exactly as long as the floor: one tick every floor.
+    even = tick_cost(latency_ms=400.0, input_tokens=1000, price_per_million_usd=0.042, floor_s=0.4)
+    assert even["tick_every_s"] == pytest.approx(0.4) and even["ticks_in_session"] == pytest.approx(6750.0)
 
 
 def test_tick_cost_boundaries() -> None:
@@ -929,11 +936,11 @@ async def test_report_numbers_from_a_scripted_run() -> None:
     assert talk_row["mode"] == "talk" and talk_row["questions"] == 9
     assert talk_row["median_ms"] == 600.0 and talk_row["input_tokens"] == 1000
     assert talk_row["cost_per_tick_usd"] == pytest.approx(0.000042)
-    assert talk_row["tick_every_s"] == pytest.approx(1.0)
-    assert talk_row["ticks_in_session"] == pytest.approx(2700.0)
-    assert talk_row["session_cost_usd"] == pytest.approx(0.1134)
-    assert qa_row["tick_every_s"] == pytest.approx(1.5)
-    assert qa_row["session_cost_usd"] == pytest.approx(1800 * 2000 * 0.042 / 1_000_000)
+    assert talk_row["tick_every_s"] == pytest.approx(0.6)
+    assert talk_row["ticks_in_session"] == pytest.approx(4500.0)
+    assert talk_row["session_cost_usd"] == pytest.approx(0.189)
+    assert qa_row["tick_every_s"] == pytest.approx(1.1)
+    assert qa_row["session_cost_usd"] == pytest.approx(2700 / 1.1 * 2000 * 0.042 / 1_000_000)
 
     talk_repeat, qa_repeat = report["repeatability"]
     assert talk_repeat["compared"] == 3
@@ -961,9 +968,11 @@ async def test_report_numbers_from_a_scripted_run() -> None:
         "12 sent, 12 answered, 0 failed",
         "linear interpolation between the two nearest values",
         "$0.000042",
-        "$0.11",
-        "2,700",
-        "1.00 s",
+        "$0.19",
+        "4,500",
+        "0.60 s",
+        "One tick every 0.4 s (tick.floor_s), or every median latency where that is longer,",
+        "so silence costs nothing",
         "No answer moved between repeats in Q&A mode.",
         "No rate limit or overload answer was seen in 12 requests",
         "3 questions were: 3 from the talk-mode tick for this slide (3 yes/no).",
@@ -990,8 +999,8 @@ async def test_report_uses_the_thresholds_and_prices_of_the_settings() -> None:
         jev={"price_per_million_input_tokens_usd": 1.0},
     )
     assert tuned["repeatability"][0]["crossed_yes_above"] == 1
-    assert tuned["real_tick"][0]["tick_every_s"] == pytest.approx(2.0)
-    assert tuned["real_tick"][0]["session_cost_usd"] == pytest.approx(1350 * 1000 / 1_000_000)
+    assert tuned["real_tick"][0]["tick_every_s"] == pytest.approx(1.4), "the floor of the settings, above the latency"
+    assert tuned["real_tick"][0]["session_cost_usd"] == pytest.approx(2700 / 1.4 * 1000 / 1_000_000)
     assert "crossed 0.6" in format_table(tuned)
 
 
@@ -1122,7 +1131,7 @@ async def test_statistics_end_to_end_through_the_real_client_with_a_known_delay(
         assert row["slower_than_tick_timeout"] == sum(1 for ms in latencies if ms > 2000.0)
     talk = report["real_tick"][0]
     assert talk["cost_per_tick_usd"] == pytest.approx(190 * 0.042 / 1_000_000)
-    assert talk["tick_every_s"] == pytest.approx(talk["median_ms"] / 1000 + 0.4)
+    assert talk["tick_every_s"] == pytest.approx(max(talk["median_ms"] / 1000, 0.4))
     assert talk["session_cost_usd"] == pytest.approx(talk["cost_per_tick_usd"] * 2700 / talk["tick_every_s"])
     assert report["models_reported"] == ["jev-1.13.0"], "the model is the one the API reported, not the alias"
     assert report["input_tokens_total"] == 4 * (130 + 220 + 190 + 100 + 10 * qa_size)
@@ -1534,7 +1543,7 @@ def test_command_uses_the_settings_file_it_is_given(stage: Stage) -> None:
     report = json.loads(path.read_text(encoding="utf-8"))
     assert report["settings"]["tick"]["floor_s"] == 1.0 and report["model_asked"] == "jev-preview"
     talk = report["real_tick"][0]
-    assert talk["tick_every_s"] == pytest.approx(talk["median_ms"] / 1000 + 1.0)
+    assert talk["tick_every_s"] == pytest.approx(max(talk["median_ms"] / 1000, 1.0))
     assert talk["cost_per_tick_usd"] == pytest.approx(talk["input_tokens"] * 1.5 / 1_000_000)
 
 
