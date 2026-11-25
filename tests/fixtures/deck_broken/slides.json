@@ -1,0 +1,31 @@
+{
+ "assets": {
+  "/_blob/aaaa1111": "assets/gone.png"
+ },
+ "slides": [
+  {
+   "id": "start",
+   "title": "Where We Start",
+   "section": "Opening",
+   "text": "Where We Start",
+   "notes": "Open the talk.",
+   "index": 0
+  },
+  {
+   "id": "middle",
+   "title": "The Middle Part",
+   "section": "Main",
+   "text": "The Middle Part",
+   "notes": "Make the main point.",
+   "index": 1
+  },
+  {
+   "id": "finish",
+   "title": "Where We End",
+   "section": "Closer",
+   "text": "Where We End",
+   "notes": "Close the talk.",
+   "index": 2
+  }
+ ]
+}

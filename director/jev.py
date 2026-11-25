@@ -110,8 +110,7 @@ class SdkJev:
         except TypeSafeError as error:
             # At this point the SDK has checked nothing but the key, and its message never holds the key.
             raise JevError(
-                f"The TypeSafe API key is missing or is not a usable key. Set {API_KEY_ENV} to a valid key.",
-                kind="auth",
+                f"The TypeSafe API key ({API_KEY_ENV}) is missing or is not a usable key.", kind="auth"
             ) from error
 
     async def ask(self, state: Mapping[str, Any], questions: Questions, *, timeout: float) -> JevResult:
@@ -125,13 +124,20 @@ class SdkJev:
         Raises `JevError` for every failure, with a `kind`: `timeout` when no answer arrived in
         `timeout` seconds (plus `DEADLINE_MARGIN_S` at most), `rate_limit` and `overloaded` with
         a `backoff_s` above zero, `auth`, `http`, `connection`, `bad_response`, and `error` for a
-        request that could not be sent at all. Nothing else is raised, except a cancellation,
-        which passes through untouched.
+        request that could not be sent at all. Nothing else is raised, except the cancellation of
+        the task that is asking, which passes through untouched.
         """
         try:
             return await self._ask(state, questions, timeout)
         except JevError:
             raise
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if task is None or task.cancelling() > 0:
+                raise
+            # Nobody asked this task to stop, so the cancellation leaked out of the network layer.
+            # Passing it on would end the director's loop in the middle of a talk.
+            raise JevError("The request to Jev was cut off before an answer arrived.", kind="connection") from None
         except Exception as error:  # noqa: BLE001 - the loop is promised JevError and nothing else
             # A message from outside the SDK has not been checked for the key, so only its type is passed on.
             raise JevError(f"The request to Jev failed in an unexpected way ({type(error).__name__}).") from None
@@ -336,7 +342,7 @@ _WORD = re.compile("[^\\W_]+(?:['’‘ʼ`´][^\\W_]+)*")
 _STOP = frozenset(
     """
     a an the and or but nor so yet if then than as of to in on at by for with from into onto over under about
-    above below between through during before after up down out off again now here there
+    above below between through during before after up down out off again now here there whether
     i me my mine we us our ours you your yours he him his she her hers it its they them their theirs
     this that these those who whom whose which what when where why how
     am is are was were be been being do does did doing done have has had having
@@ -695,7 +701,8 @@ class SimulatedJev:
             self._by_title.setdefault(tuple(_words(slide.title)), []).append(slide)
         self._slide_rarity = _rarity(list(slide_words.values()))
         self._slides = {
-            slide_id: _target(words, topic_words[slide_id], self._slide_rarity) for slide_id, words in slide_words.items()
+            slide_id: _target(words, topic_words[slide_id], self._slide_rarity)
+            for slide_id, words in slide_words.items()
         }
 
         block_words: dict[str, tuple[str, ...]] = {}
@@ -712,7 +719,8 @@ class SimulatedJev:
             self._block_names[block.id] = _unique(topic + label)
         self._block_rarity = _rarity(list(block_words.values()))
         self._blocks = {
-            block_id: _target(words, block_topics[block_id], self._block_rarity) for block_id, words in block_words.items()
+            block_id: _target(words, block_topics[block_id], self._block_rarity)
+            for block_id, words in block_words.items()
         }
 
         self._layouts: dict[str, Layout] = {}
@@ -812,9 +820,8 @@ class SimulatedJev:
         """What `still_on_topic` is measured against: the deck slide on screen, or the title and topic in the state."""
         screen = _text(state, "on_screen")
         title, topic = _text(screen, "title"), _text(screen, "topic")
-        named = self._by_title.get(tuple(_words(title)), []) if isinstance(title, str) else []
-        topic_words = _words(topic)
-        for slide in named:
+        title_words, topic_words = tuple(_words(title)), _words(topic)
+        for slide in self._by_title.get(title_words, []) if title_words else []:
             # A composed slide can carry the title of a deck slide, so the topic has to agree when there is one.
             if not topic_words or _words(slide.topic) == topic_words:
                 return self._slides[slide.id]
@@ -836,7 +843,7 @@ class SimulatedJev:
         return [name for name in criteria if isinstance(name, str)], criteria
 
     def _layout(self, question: Any, matching: Sequence[str]) -> dict[str, Any] | None:
-        """The Choice answer for `layout`: the layout that accepts every well matching block and the fewest other kinds."""
+        """The Choice answer for `layout`: the layout that takes every well matching block and few other kinds."""
         options, _ = self._options(question)
         if not options:
             return None
@@ -850,7 +857,7 @@ class SimulatedJev:
         return _choice_answer(options, {option for option, breadth in fitting.items() if breadth == narrowest})
 
     def _headline(self, question: Any, said: Mapping[str, float], matching: Sequence[str]) -> dict[str, Any] | None:
-        """The Choice answer for `headline`: the headline that shares the most words with the speech and the matching blocks."""
+        """The Choice answer for `headline`: the headline that shares the most words with the speech and its blocks."""
         options, criteria = self._options(question)
         if not options:
             return None

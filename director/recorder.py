@@ -542,8 +542,9 @@ class Recorder:
         try:
             data = _encode(make())
         except Exception as error:  # noqa: BLE001 - whatever is wrong with one line, the talk goes on
-            self.dropped += 1
-            self._complain(kind, error)
+            with self._lock:
+                self.dropped += 1
+                self._complain(kind, error)
             return
         with self._lock:
             handle = self._file

@@ -130,12 +130,18 @@ class _Problems:
         self.lines.append(_UNPRINTABLE.sub(lambda match: _code(match.group()), line))
 
     def hint(self, word: str, known: Iterable[str]) -> str:
-        """` Did you mean "x"?` when one of the known words is close to `word`, otherwise nothing."""
-        if self._hints_left <= 0 or len(word) > _HINT_LENGTH:
+        """` Did you mean "x"?` when a known word is nearly `word`, or the only one that starts like it. Else nothing.
+
+        A wrong guess is worse than none, so the bar is high: "topik" suggests "topic", "extra" suggests nothing.
+        """
+        if self._hints_left <= 0 or len(word) < 3 or len(word) > _HINT_LENGTH:
             return ""
         self._hints_left -= 1
-        options = [option for option in known if len(option) <= _HINT_LENGTH][:_HINT_OPTIONS]
-        close = difflib.get_close_matches(word, options, n=1, cutoff=0.6)
+        options = [option for option in known if 3 <= len(option) <= _HINT_LENGTH][:_HINT_OPTIONS]
+        close = difflib.get_close_matches(word, options, n=1, cutoff=0.75)
+        if not close:
+            alike = [option for option in options if option.startswith(word) or word.startswith(option)]
+            close = alike if len(alike) == 1 else []
         return f" Did you mean {_quote(close[0])}?" if close else ""
 
     def raise_if_any(self) -> None:
@@ -290,8 +296,7 @@ def _load_json(file: Path, problems: _Problems, *, how: str, optional: bool = Fa
     try:
         data = json.loads(text, object_pairs_hook=_object, parse_constant=_refuse_constant)
     except json.JSONDecodeError as error:
-        words = _PARSER_WORDS.get(error.msg, f'the JSON reader reports "{error.msg}"')
-        problems.add(f"{file} is not valid JSON. Line {error.lineno}, column {error.colno}: {words}.")
+        problems.add(f"{file} is not valid JSON. Line {error.lineno}, column {error.colno}: {_parser_words(error)}.")
         return _NOTHING
     except _NotANumber as error:
         problems.add(f"{file} is not valid JSON. It holds {error}, which is not a number JSON allows.")
@@ -305,6 +310,18 @@ def _load_json(file: Path, problems: _Problems, *, how: str, optional: bool = Fa
         return _NOTHING
     _scan(file, data, problems)
     return data
+
+
+def _parser_words(error: json.JSONDecodeError) -> str:
+    """What the JSON reader tripped over, in plain words. The habits of other languages are named as such."""
+    here = error.doc[error.pos : error.pos + 5]
+    if here.startswith("'"):
+        return "single quotes are used here, and JSON needs double quotes"
+    if here.startswith(("//", "/*", "#")):
+        return "a comment starts here, and JSON cannot hold comments"
+    if here.startswith(("True", "False", "None")):
+        return "JSON writes true, false and null, in lower case"
+    return _PARSER_WORDS.get(error.msg, f'the JSON reader reports "{error.msg}"')
 
 
 def _scan(file: Path, data: Any, problems: _Problems) -> None:

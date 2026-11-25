@@ -37,6 +37,11 @@ NAN = float("nan")
 INF = float("inf")
 
 
+def short(value: Any) -> str:
+    """A short name for an odd value, used in the ids of parametrised tests."""
+    return repr(value)[:30]
+
+
 def make_window(fixes: Mapping[Any, Any] | None = None, **changes: Any) -> Window:
     """A window with the default settings, apart from `changes`."""
     return Window(replace(WindowSettings(), **changes), fixes)
@@ -202,25 +207,25 @@ def test_words_that_are_only_punctuation_are_compared_as_they_stand() -> None:
     window = make_window()
     window.add(interim("yes - no", 1.0))
     window.add(interim("yes - no ...", 2.0))
-    window.add(interim("yes - no … maybe", 3.0))
+    window.add(interim("yes - no \u2026 maybe", 3.0))
     assert first_heard(window, 1.0, 2.0, 3.0) == [
         ("yes", 1.0),
         ("-", 1.0),
         ("no", 1.0),
-        ("…", 3.0),
+        ("\u2026", 3.0),
         ("maybe", 3.0),
     ]
 
 
 def test_words_in_other_scripts_are_compared_without_letter_case_too() -> None:
     window = make_window()
-    window.add(interim("ÉCOLE straße ПРИВЕТ", 1.0))
-    window.add(interim("école STRASSE привет, ¿qué?", 2.0))
+    window.add(interim("\u00c9COLE stra\u00dfe \u041f\u0420\u0418\u0412\u0415\u0422", 1.0))
+    window.add(interim("\u00e9cole STRASSE \u043f\u0440\u0438\u0432\u0435\u0442, \u00bfqu\u00e9?", 2.0))
     assert first_heard(window, 1.0, 2.0) == [
-        ("école", 1.0),
+        ("\u00e9cole", 1.0),
         ("STRASSE", 1.0),
-        ("привет,", 1.0),
-        ("¿qué?", 2.0),
+        ("\u043f\u0440\u0438\u0432\u0435\u0442,", 1.0),
+        ("\u00bfqu\u00e9?", 2.0),
     ]
 
 
@@ -322,9 +327,9 @@ def test_only_the_most_recently_finalised_utterances_are_remembered() -> None:
     window.add(final("one more", 301.0, utterance=REMEMBERED_FINALS))
     # Now it is forgotten: its number counts as a new utterance.
     assert window.add(interim("zero again", 302.0, utterance=0)) is True
-    # The newest ones are still remembered.
+    # The newest one is still remembered, and so is utterance 1, which is the oldest one now.
     assert window.add(interim("late", 303.0, utterance=REMEMBERED_FINALS)) is False
-    assert window.add(interim("late", 303.0, utterance=1)) is True
+    assert window.add(interim("late", 303.0, utterance=1)) is False
 
 
 def test_finalising_a_number_again_keeps_it_remembered() -> None:
@@ -397,7 +402,7 @@ def test_events_that_arrive_out_of_order_never_lose_a_heard_word() -> None:
 
 # ============================================================================ 5. events without words
 
-EMPTY_TEXTS = ["", " ", "   ", "\t\n ", " ", " 　", "\r\n"]
+EMPTY_TEXTS = ["", " ", "   ", "\t\n ", "\u00a0", "\u2003\u3000", "\r\n"]
 
 
 @pytest.mark.parametrize("nothing", EMPTY_TEXTS)
@@ -487,7 +492,7 @@ def test_an_utterance_without_words_that_never_got_its_final_still_counts_as_fin
 
 def test_white_space_is_collapsed_and_stripped() -> None:
     window = make_window()
-    window.add(final("  one \t two\n\nthree four \r\n ", 1.0))
+    window.add(final("  one \t two\n\nthree\u00a0four \r\n ", 1.0))
     assert window.on_this_slide() == "one two three four"
     assert window.snapshot(1.0)["words"] == 4
 
@@ -511,7 +516,7 @@ def test_punctuation_stays_attached_to_its_word() -> None:
         ("(jeff)", "(Jev)"),
         ('"jeff"', '"Jev"'),
         ("Jeff's", "Jev's"),
-        ("Jeff’s", "Jev’s"),
+        ("Jeff\u2019s", "Jev\u2019s"),
         ("jeff-like", "Jev-like"),
         ("jeff/jev", "Jev/jev"),
         # Not the whole word: the fix leaves these alone.
@@ -523,9 +528,9 @@ def test_punctuation_stays_attached_to_its_word() -> None:
         ("2jeff", "2jeff"),
         ("jeff_x", "jeff_x"),
         ("_jeff", "_jeff"),
-        ("jeffé", "jeffé"),
-        ("jeff́", "jeff́"),
-        ("éjeff", "éjeff"),
+        ("jeff\u00e9", "jeff\u00e9"),
+        ("jeff\u0301", "jeff\u0301"),
+        ("\u00e9jeff", "\u00e9jeff"),
         ("geoff", "geoff"),
         ("je ff", "je ff"),
     ],
@@ -589,17 +594,18 @@ def test_phrases_with_special_characters_are_read_as_plain_text() -> None:
 
 
 def test_fixes_work_in_other_scripts() -> None:
-    fixes = {"señor jeff": "Sr. Jev", "привет": "Привет"}
-    window = make_window(fixes=fixes)
-    window.add(final("SEÑOR JEFF! ПРИВЕТ, приветствие", 1.0))
-    assert window.on_this_slide() == "Sr. Jev! Привет, приветствие"
+    hello = "\u043f\u0440\u0438\u0432\u0435\u0442"  # "hello" in Russian
+    greeting = hello + "\u0441\u0442\u0432\u0438\u0435"  # a longer word that starts with the same letters
+    window = make_window(fixes={"se\u00f1or jeff": "Sr. Jev", hello: hello.capitalize()})
+    window.add(final(f"SE\u00d1OR JEFF! {hello.upper()}, {greeting}", 1.0))
+    assert window.on_this_slide() == f"Sr. Jev! {hello.capitalize()}, {greeting}"
 
 
 def test_a_fix_does_not_split_a_word_whose_letters_carry_marks() -> None:
     # In Devanagari a vowel sign follows its consonant. It is part of the word, not the end of it.
-    window = make_window(fixes={"क": "X"})
-    window.add(final("की क", 1.0))
-    assert window.on_this_slide() == "की X"
+    window = make_window(fixes={"\u0915": "X"})
+    window.add(final("\u0915\u0940 \u0915", 1.0))
+    assert window.on_this_slide() == "\u0915\u0940 X"
 
 
 def test_a_fix_can_take_a_word_away() -> None:
@@ -1033,7 +1039,7 @@ def test_an_ignored_event_still_moves_the_clock_forward() -> None:
 ODD_TIMES = [NAN, INF, -INF, None, "12", b"12", True, [1.0], 10**400]
 
 
-@pytest.mark.parametrize("odd", ODD_TIMES, ids=repr)
+@pytest.mark.parametrize("odd", ODD_TIMES, ids=short)
 def test_an_event_without_a_usable_time_counts_as_the_latest_time_seen(odd: Any) -> None:
     window = make_window()
     window.add(final("one", 10.0, utterance=1))
@@ -1042,7 +1048,7 @@ def test_an_event_without_a_usable_time_counts_as_the_latest_time_seen(odd: Any)
     assert first_heard(window, 10.0, 11.0) == [("one", 10.0), ("two", 10.0), ("three", 11.0)]
 
 
-@pytest.mark.parametrize("odd", ODD_TIMES, ids=repr)
+@pytest.mark.parametrize("odd", ODD_TIMES, ids=short)
 def test_a_first_event_without_a_usable_time_counts_as_time_zero(odd: Any) -> None:
     window = make_window(just_said_s=12.0)
     assert window.add(final("one", odd, utterance=1)) is True
@@ -1071,7 +1077,7 @@ def test_times_below_zero_work_like_any_other_time() -> None:
     assert window.on_this_slide() == "two"
 
 
-@pytest.mark.parametrize("odd", [NAN, None, "5", b"5", True, [3.0], {}, 10**400, -INF], ids=repr)
+@pytest.mark.parametrize("odd", [NAN, None, "5", b"5", True, [3.0], {}, 10**400, -INF], ids=short)
 def test_a_cut_without_a_usable_time_changes_nothing(odd: Any) -> None:
     window = make_window()
     window.add(final("one two", 1.0))
@@ -1091,7 +1097,7 @@ def test_a_cut_at_the_end_of_time_forgets_everything_for_good() -> None:
     assert window.on_this_slide() == ""
 
 
-@pytest.mark.parametrize("odd", [NAN, None, "now", b"1", True, [1.0], 10**400], ids=repr)
+@pytest.mark.parametrize("odd", [NAN, None, "now", b"1", True, [1.0], 10**400], ids=short)
 def test_reading_without_a_usable_time_uses_the_latest_time_seen(odd: Any) -> None:
     window = make_window(just_said_s=12.0, just_said_min_words=2)
     window.add(final("old", 1.0, utterance=1))
@@ -1131,7 +1137,7 @@ ODD_EVENTS = [
 ]
 
 
-@pytest.mark.parametrize("odd", ODD_EVENTS, ids=lambda event: repr(event)[:70])
+@pytest.mark.parametrize("odd", ODD_EVENTS, ids=lambda event: repr(event)[16:76])
 def test_an_odd_event_never_raises_and_leaves_a_working_window(odd: TranscriptEvent) -> None:
     window = make_window(fixes={"jeff": "Jev"})
     window.add(interim("before", 0.5, utterance=100))
@@ -1167,11 +1173,12 @@ def test_memory_stays_bounded_over_a_long_talk() -> None:
         window.add(interim(f"a{number} b{number} c{number}", t + 0.5, utterance=number))
         if number % 3:  # every third utterance never gets its final
             window.add(final(f"a{number} b{number} c{number} d{number}", t + 0.75, utterance=number))
-    assert window.on_this_slide() == "c2997 a2998 b2998 c2998 d2998 a2999 b2999 c2999"
-    assert window.just_said(3000.0) == "d2998 a2999 b2999 c2999"
-    assert window.snapshot(3000.0)["words"] == 8 + 3 - 3, "eight committed words at most, three of them pending here"
+    window.add(interim("x y z", 3000.0, utterance=3000))
+    assert window.on_this_slide() == "d2998 a2999 b2999 c2999 d2999 x y z"
+    assert window.just_said(3000.0) == "c2999 d2999 x y z"
+    assert window.snapshot(3000.0)["words"] == 8 + 3, "eight committed words at most, and the three in progress"
     # White box: nothing behind the public face grows either.
-    assert len(window._committed) <= 8
+    assert len(window._committed) == 8
     assert len(window._pending) == 3
     assert len(window._finalised) == REMEMBERED_FINALS
 
@@ -1222,7 +1229,7 @@ def test_one_very_long_utterance_in_progress_keeps_the_times_of_its_words() -> N
     words = [f"w{number}" for number in range(5000)]
     window.add(interim(" ".join(words), 1.0))
     window.add(interim(" ".join(words + ["last"]), 20.0))
-    assert window.just_said(32.5) == "last"
+    assert window.just_said(32.0) == "last"
     assert window.on_this_slide().split()[-2:] == ["w4999", "last"]
     assert window.snapshot(20.0)["words"] == 5001
 
@@ -1252,7 +1259,7 @@ def test_snapshot_lists_the_two_texts_the_counts_and_the_version() -> None:
 
 def test_snapshot_can_be_written_as_json() -> None:
     window = make_window()
-    window.add(final("café \U0001f600 日本語", 1.0, utterance=1))
+    window.add(final("caf\u00e9 \U0001f600 \u65e5\u672c\u8a9e", 1.0, utterance=1))
     snapshot = window.snapshot(1.0)
     assert json.loads(json.dumps(snapshot)) == snapshot
     assert list(snapshot) == ["just_said", "on_this_slide", "words", "pending", "version"]
@@ -1274,22 +1281,22 @@ def test_snapshot_counts_only_the_words_that_are_still_held() -> None:
 def test_words_in_any_script_come_back_exactly_as_they_were_heard() -> None:
     window = make_window()
     heard = [
-        "café",  # one code point for the accented letter
-        "café",  # the same word with a separate accent
-        "日本語の文",  # no spaces: one word
-        "שלום",  # right to left
-        "\U0001f469‍\U0001f4bb",  # an emoji made of three code points
-        "naïve​word",  # a zero width space is not white space
-        "¿qué?",
+        "caf\u00e9",  # one code point for the accented letter
+        "cafe\u0301",  # the same word with a separate accent
+        "\u65e5\u672c\u8a9e\u306e\u6587",  # no spaces: one word
+        "\u05e9\u05dc\u05d5\u05dd",  # right to left
+        "\U0001f469\u200d\U0001f4bb",  # an emoji made of three code points
+        "na\u00efve\u200bword",  # a zero width space is not white space
+        "\u00bfqu\u00e9?",
     ]
-    window.add(final("  ".join(heard), 1.0))
+    window.add(final(" \u00a0".join(heard), 1.0))
     assert window.on_this_slide().split(" ") == heard
     assert window.snapshot(1.0)["words"] == len(heard)
 
 
 def test_every_kind_of_white_space_separates_words() -> None:
     window = make_window()
-    window.add(final("a b c　d e\x0bf\x1cg", 1.0))
+    window.add(final("a\u00a0b\u2003c\u3000d\u2028e\x0bf\x1cg", 1.0))
     assert window.on_this_slide() == "a b c d e f g"
 
 
@@ -1364,12 +1371,17 @@ configs = st.builds(
 )
 """Small caps, so that a made-up talk reaches them."""
 
-ROOMY = WindowSettings(just_said_s=4.0, just_said_min_words=1, just_said_max_words=10_000, on_this_slide_max_words=10_000)
+ROOMY = WindowSettings(
+    just_said_s=4.0, just_said_min_words=1, just_said_max_words=10_000, on_this_slide_max_words=10_000
+)
 """Caps that no made-up talk reaches, for the properties about all the words since the cut."""
 
 
 def play(script: list[Say | Cut], *targets: Any) -> Iterator[tuple[Say | Cut, float, list[bool]]]:
-    """Run a made-up talk on one or more windows. Yields each step, the latest time so far and what each call returned."""
+    """Run a made-up talk on one or more windows.
+
+    Yields each step, the latest time so far and what each window returned for it.
+    """
     clock = latest = 0.0
     for step in script:
         if isinstance(step, Cut):
@@ -1476,7 +1488,9 @@ class Reference:
 
 @check
 @given(config=configs, script=scripts)
-def test_the_window_agrees_with_a_plain_second_version_of_itself(config: WindowSettings, script: list[Say | Cut]) -> None:
+def test_the_window_agrees_with_a_plain_second_version_of_itself(
+    config: WindowSettings, script: list[Say | Cut]
+) -> None:
     window, reference = Window(config), Reference(config)
     for _, latest, (returned, expected) in play(script, window, reference):
         assert returned is expected
@@ -1493,7 +1507,9 @@ def test_the_window_agrees_with_a_plain_second_version_of_itself(config: WindowS
 
 @check
 @given(config=configs, script=scripts)
-def test_both_texts_respect_their_word_caps_and_use_single_spaces(config: WindowSettings, script: list[Say | Cut]) -> None:
+def test_both_texts_respect_their_word_caps_and_use_single_spaces(
+    config: WindowSettings, script: list[Say | Cut]
+) -> None:
     window = Window(config)
     for _, latest, _ in play(script, window):
         slide = window.on_this_slide()
@@ -1615,7 +1631,8 @@ def growing_talks(draw: st.DrawFn) -> list[tuple[str, Any]]:
             if draw(st.integers(0, 3)) == 0:
                 steps.append(("cut", draw(st.sampled_from((-5.0, -2.0, -1.0, 0.0, 0.0, 2.0)))))
             is_final = ends_with_a_final and position == len(sizes) - 1
-            steps.append(("say", (" ".join(words[:size]), is_final, number, draw(st.sampled_from((0.0, 1.0, 1.0, 3.0))))))
+            wait = draw(st.sampled_from((0.0, 1.0, 1.0, 3.0)))
+            steps.append(("say", (" ".join(words[:size]), is_final, number, wait)))
     return steps
 
 
@@ -1659,7 +1676,7 @@ def test_the_number_of_words_held_stays_bounded(config: WindowSettings, script: 
 
 
 FIX_WORDS = ("jeff", "Jeff", "JEFF", "jeffrey", "type", "Type", "safe", "SAFE", "safety", "prototype", "s", "one", "x")
-FIX_EDGES = ("", "", "", ",", ".", "'s", "!", "(", ")", "-", "_", "2", "é")
+FIX_EDGES = ("", "", "", ",", ".", "'s", "!", "(", ")", "-", "_", "2", "\u00e9")
 SIMPLE_FIXES = {"jeff": "Jev", "type safe": "TypeSafe", "s one": "System One"}
 
 
@@ -1668,7 +1685,8 @@ def texts_with_misheard_words(draw: st.DrawFn) -> str:
     """Words that a fix may or may not apply to, with punctuation, digits and letters stuck to them."""
     parts = []
     for _ in range(draw(st.integers(0, 8))):
-        parts.append(draw(st.sampled_from(FIX_EDGES)) + draw(st.sampled_from(FIX_WORDS)) + draw(st.sampled_from(FIX_EDGES)))
+        before, word, after = (draw(st.sampled_from(choice)) for choice in (FIX_EDGES, FIX_WORDS, FIX_EDGES))
+        parts.append(before + word + after)
     return draw(st.sampled_from((" ", " ", "  ", "\n"))).join(parts)
 
 

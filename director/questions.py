@@ -71,12 +71,12 @@ ASK_ABOUT = 'Is the latest question or remark in `just_said` about this: "{topic
 """Noul `about__<block id>`, Q&A mode only. `{topic}` is the block's topic."""
 
 ASK_LAYOUT = "Which layout suits a slide that answers the latest question in `just_said`?"
-"""Choice `layout`, Q&A mode only. Its options are the deck's layouts: the id is the name, `when` the description."""
+"""Choice `layout`, Q&A mode only. The options are the deck's layouts: id as the name, `when` as the description."""
 ASK_LAYOUT_FITS = "Does any of these layouts suit a slide that answers the latest question in `just_said`?"
 """Noul `layout_fits`, the companion of `layout`. It is sent with the same layouts, under `LAYOUT_OPTIONS`."""
 
 ASK_HEADLINE = "Which headline suits a slide that answers the latest question in `just_said`?"
-"""Choice `headline`, Q&A mode only. Its options are the deck's headlines: the id is the name, `when` the description."""
+"""Choice `headline`, Q&A mode only. The options are the deck's headlines: id as the name, `when` as the description."""
 ASK_HEADLINE_FITS = "Does any of these headlines suit a slide that answers the latest question in `just_said`?"
 """Noul `headline_fits`, the companion of `headline`. It is sent with the same headlines, under `HEADLINE_OPTIONS`."""
 
