@@ -1110,6 +1110,72 @@ def test_in_talk_mode_an_earlier_slide_still_counts_as_a_rival_of_a_later_one() 
     assert dict(clear.evidence)["runner_up"] == 0.75
 
 
+@pytest.mark.parametrize(
+    "reach, target, jumps",
+    [
+        (3, "types", True),
+        (3, "limits", True),
+        (3, "end", False),
+        (2, "types", True),
+        (2, "limits", False),
+        (1, "types", False),
+        (1, "end", False),
+        (4, "end", True),
+        (40, "end", True),
+    ],
+)
+def test_in_talk_mode_a_jump_reaches_at_most_other_reach_slides_ahead(reach: int, target: str, jumps: bool) -> None:
+    """An opening that says what the talk will cover names later slides. A rule only skips a few slides."""
+    r = new("intro", "talk", thresholds={"other_reach": reach})
+    decisions = repeat(r, answers(started={target: 1.0}), 8)
+    if jumps:
+        assert [outcome(d) for d in decisions[:3]] == [("stay", "stay", None)] * 2 + [("jump", "other_started", target)]
+        assert r.on_screen == target
+    else:
+        assert [outcome(d) for d in decisions] == [("stay", "stay", None)] * 8
+        assert r.on_screen == "intro"
+        assert r.streak(target) == 8, "The evidence is still counted. It is only not acted on."
+
+
+def test_the_default_reach_is_three_slides() -> None:
+    assert make_settings().thresholds.other_reach == 3
+    near, far = new("intro", "talk"), new("intro", "talk")
+    assert outcome(repeat(near, answers(started={"limits": 0.9}), 3)[-1]) == ("jump", "other_started", "limits")
+    assert outcome(repeat(far, answers(started={"end": 0.9}), 3)[-1]) == ("stay", "stay", None)
+
+
+@pytest.mark.parametrize("reach", [1, 2, 3])
+def test_in_qa_mode_the_reach_does_not_limit_a_jump(reach: int) -> None:
+    r = new("intro", "qa", thresholds={"other_reach": reach})
+    assert outcome(repeat(r, answers(started={"end": 0.9}), 3)[-1]) == ("jump", "other_started", "end")
+
+
+def test_with_a_reach_of_one_talk_mode_only_ever_advances() -> None:
+    r = new("intro", "talk", thresholds={"other_reach": 1})
+    everything = answers(started={"price": 0.6, "types": 1.0, "limits": 1.0, "end": 1.0})
+    assert [outcome(d) for d in repeat(r, everything, 6)] == [("stay", "stay", None)] * 6
+    advance = repeat(r, answers(started={"price": 0.9}), 2, end=T0 + 2)
+    assert outcome(advance[-1]) == ("advance", "next_started", "price")
+
+
+def test_a_slide_out_of_reach_still_counts_as_a_rival_of_one_in_reach() -> None:
+    """While the words fit a far slide almost as well, nothing is clear enough to jump to a near one."""
+    r = new("intro", "talk", thresholds={"other_lead": 0.25})
+    # `types` leads `end` by an eighth only. `end` is four slides ahead and cannot be the target, but it is a rival.
+    close = repeat(r, answers(started={"types": 1.0, "end": 0.875}), 4)
+    assert [outcome(d) for d in close] == [("stay", "stay", None)] * 4
+    clear = r.tick(answers(started={"types": 1.0, "end": 0.75}), T0 + 1)
+    assert outcome(clear) == ("jump", "other_started", "types")
+    assert dict(clear.evidence)["runner_up"] == 0.75
+
+
+def test_the_tray_in_talk_mode_may_still_list_a_slide_out_of_reach() -> None:
+    r = new("intro", "talk")
+    repeat(r, answers(started={"end": 0.9}), 3)
+    assert r.on_screen == "intro"
+    assert "end" in [item.slide for item in r.tray(answers(started={"end": 0.9}))]
+
+
 def test_the_tray_in_talk_mode_may_still_list_an_earlier_slide() -> None:
     """The tray shows where the talk seems to be. Pressing its key is the presenter's choice."""
     r = new("limits", "talk")

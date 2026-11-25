@@ -223,10 +223,13 @@ class Director:
         self._changed.set()
 
     async def dismiss_composed(self) -> None:
-        """The presenter dismissed the composed slide that was waiting in the tray."""
+        """The presenter dismissed the composed slide that was waiting in the tray.
+
+        The rules keep that slide, and one much like it, out of the tray for `compose.dismiss_quiet_s`.
+        """
         now = self.clock.now()
         offer = self.rules.offer
-        if self.rules.dismiss_offer():
+        if self.rules.dismiss_offer(now):
             self.recorder.composed(t=now, event="dismissed", offer=offer)
         await self._sync_offer(now)
 
@@ -500,9 +503,10 @@ class Director:
             try:
                 message = self._composed_message(offer, now)
             except ValueError:
-                # A block library problem must not stop the talk: drop the offer and carry on.
+                # A block library problem must not stop the talk: drop the offer and carry on. Dropping it
+                # as a dismissal keeps it out for the quiet time, so it does not fail again on every tick.
                 log.exception("a composed slide could not be drawn and was dropped")
-                self.rules.dismiss_offer()
+                self.rules.dismiss_offer(now)
                 offer = None
                 message = protocol.composed(None)
                 if self._offer_sent is None:

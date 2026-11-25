@@ -22,6 +22,7 @@ from hypothesis import HealthCheck, given, settings as hypothesis_settings, stra
 from director import keys, protocol
 from director.questions import build_questions
 from director.recorder import tick_from_dict
+from director.replay import replay_rules
 from director.rules import COMPOSED
 from director.types import JevError, Layout
 from tests.helpers import SLIDE_IDS, make_deck, make_settings
@@ -1064,6 +1065,107 @@ async def test_dismissing_empties_the_tray_slot(make: Callable[..., Kit]) -> Non
     await kit.director.dismiss_composed()
     await kit.director.accept_composed()
     assert len(kit.outbox.messages) == 1 and kit.director.rules.on_screen == "price"
+
+
+async def test_a_dismissed_slide_stays_out_of_the_tray_until_the_quiet_time_is_over(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(compose={"dismiss_quiet_s": 20.0}))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.director.dismiss_composed()
+    dismissed_at = kit.clock.now()
+    kit.outbox.clear()
+    same_blocks = about("b-price", "b-speed", layout="numbers", headline="h-numbers")
+
+    # One second later the same blocks still match, and the slide stays away. The page is told why.
+    record = await kit.spoken_tick(same_blocks)
+    assert (record.decision.action, record.decision.rule) == ("stay", "stay")
+    assert "you dismissed that composed slide" in record.decision.reason
+    assert kit.outbox.last("tick")["decision"]["reason"] == record.decision.reason
+    assert kit.director.rules.offer is None and kit.outbox.of("composed") == []
+
+    # Exactly at the end of the quiet time it is still away. Half a second later it is offered again.
+    record = await kit.spoken_tick(same_blocks, step=19.0)
+    assert kit.clock.now() - dismissed_at == 20.0
+    assert record.decision.action == "stay" and kit.outbox.of("composed") == []
+    record = await kit.spoken_tick(same_blocks, step=0.5)
+    assert record.decision.action == "offer_composed"
+    assert kit.outbox.last("composed")["offer"] is not None
+
+    recorded = kit.lines("composed")
+    assert [line["event"] for line in recorded] == ["offered", "dismissed", "offered"]
+    assert recorded[1]["t"] == dismissed_at, "the replay needs the time of the dismissal for the quiet time"
+
+
+async def test_after_a_dismissal_a_different_composed_slide_is_offered_at_once(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.director.dismiss_composed()
+    kit.outbox.clear()
+
+    # A slide that takes half of its blocks from the dismissed one is too much like it.
+    record = await kit.spoken_tick(about("b-price", "b-limit"))
+    assert (record.decision.action, record.decision.rule) == ("stay", "stay")
+    assert kit.director.rules.offer is None
+
+    # A slide built from other blocks is a new answer, and goes into the tray.
+    record = await kit.spoken_tick(about("b-maths", "b-count"))
+    assert record.decision.action == "offer_composed"
+    offer = kit.director.rules.offer
+    assert offer is not None and set(offer.blocks) == {"b-maths", "b-count"}
+    assert kit.outbox.last("composed")["offer"] is not None
+
+
+async def test_a_recording_with_a_dismissal_replays_without_a_difference(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(compose={"dismiss_quiet_s": 20.0}))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.director.dismiss_composed()
+    same_blocks = about("b-price", "b-speed", layout="numbers", headline="h-numbers")
+    await kit.spoken_tick(same_blocks)
+    await kit.spoken_tick(same_blocks, step=19.0)
+    await kit.spoken_tick(same_blocks, step=0.5)
+    await kit.director.accept_composed()
+
+    result = replay_rules(kit.lines(), kit.deck, kit.settings)
+    assert (result.diverged_at, result.decisions_changed) == (None, 0)
+    assert result.replayed == result.recorded and result.replayed[-1].slide == "composed"
+    # With a longer quiet time the slide the presenter accepted would not have been in the tray.
+    longer = replay_rules(kit.lines(), kit.deck, fast_settings(compose={"dismiss_quiet_s": 60.0}))
+    assert longer.diverged_at is not None and "compose.dismiss_quiet_s" in longer.divergence
+
+
+async def test_in_talk_mode_the_deck_does_not_go_back_or_far_ahead_by_itself(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "limits")
+    # A recap: the words of an earlier slide, tick after tick.
+    for _ in range(4):
+        record = await kit.spoken_tick(started("price"))
+        assert (record.decision.action, record.decision.rule) == ("stay", "stay")
+    assert kit.director.rules.on_screen == "limits" and kit.outbox.of("show") == []
+    assert kit.lines("show")[-1]["cause"] == "key", "the only slide change so far was the presenter's key"
+
+    # The presenter's own key still goes back. From the first slide the last one is four slides ahead,
+    # which is out of reach, and the one before it is in reach.
+    await kit.director.on_key("goto", "intro")
+    kit.outbox.clear()
+    for _ in range(4):
+        record = await kit.spoken_tick(started("end"))
+        assert (record.decision.action, record.decision.rule) == ("stay", "stay")
+    assert kit.director.rules.on_screen == "intro" and kit.outbox.of("show") == []
+    record = await kit.spoken_tick(started("limits"))
+    assert (record.decision.action, record.decision.rule, record.decision.target) == ("jump", "other_started", "limits")
+    assert [(m["slide"], m["cause"]) for m in kit.outbox.of("show")] == [("limits", "rule")]
+
+    # In Q&A mode a question about an earlier slide does bring it back.
+    await kit.director.set_mode("qa")
+    kit.outbox.clear()
+    record = await kit.spoken_tick(started("price"))
+    assert (record.decision.action, record.decision.target) == ("jump", "price")
+    assert [(m["slide"], m["cause"]) for m in kit.outbox.of("show")] == [("price", "rule")]
 
 
 async def test_an_offer_expires_under_run_and_a_new_page_sees_it_meanwhile(make: Callable[..., Kit]) -> None:

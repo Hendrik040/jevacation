@@ -27,6 +27,9 @@ finished_next_started = 0.5
 other_started = 0.85
 other_ticks = 3
 other_lead = 0.2
+# In talk mode a rule jumps at most this many slides ahead and never back. 1 turns jumps off in
+# talk mode. Q&A mode may jump to any slide.
+other_reach = 3
 
 # A talking point counts as covered at this coverage, from 0 to 1.
 # 0.375 is 2.5 on the 1 to 5 scale used by TypeSafe's Intelliprompter cookbook.

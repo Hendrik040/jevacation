@@ -47,6 +47,7 @@ DOCUMENTED_DEFAULTS: dict[str, dict[str, Any]] = {
         "other_started": 0.85,
         "other_ticks": 3,
         "other_lead": 0.2,
+        "other_reach": 3,
         "covered_at": 0.375,
         "no_slide_above": 0.5,
         "block_about": 0.7,
@@ -80,6 +81,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "other_started": 0.9,
         "other_ticks": 4,
         "other_lead": 0.1,
+        "other_reach": 2,
         "covered_at": 0.5,
         "no_slide_above": 0.4,
         "block_about": 0.6,
@@ -257,7 +259,7 @@ def test_every_setting_the_rules_name_is_in_the_settings_file() -> None:
     for expected in (
         "covered_at", "next_started", "other_started", "still_on_topic", "block_about", "manual_hold_s",
         "cooldown_s", "handoff", "min_on_screen_s", "next_ticks", "finished_next_started", "other_ticks",
-        "other_lead", "no_slide_above", "blocks_min", "block_ticks",
+        "other_lead", "other_reach", "no_slide_above", "blocks_min", "block_ticks", "dismiss_quiet_s",
     ):
         assert re.search(rf"\b{expected}\b", text), f"the rules documentation no longer names {expected}"
         assert expected in in_file, f"settings.toml has no {expected}"

@@ -45,6 +45,10 @@ class Thresholds:
     """... on this many ticks in a row ..."""
     other_lead: float = 0.2
     """... and this far ahead of every other slide on this tick, the next slide in the script included."""
+    other_reach: int = 3
+    """In talk mode a rule jumps at most this many slides ahead of the slide on screen, and never back.
+    1 turns jumps off in talk mode: one slide ahead is the next slide, and going there is an advance.
+    Q&A mode has no such limit."""
 
     covered_at: float = 0.375
     """A talking point counts as covered at this coverage (0 to 1). 0.375 is an expected score of 1.5

@@ -32,8 +32,9 @@ R5. "Only previewing" means `only_previewing` at or above `yes_above`.
 R6. Accepting a composed slide may start the manual hold, as a key press does.
 
 Two promises are checked from more than one side. In talk mode no rule goes back to an earlier
-slide: the observer checks every jump, the reference model only allows later slides, and one test
-watches whole sessions in which no key is pressed. A composed slide the presenter dismissed stays
+slide or jumps more than `other_reach` slides ahead: the observer checks every jump, the reference
+model only allows slides in reach, and one test watches whole sessions in which no key is pressed.
+A composed slide the presenter dismissed stays
 out of the tray for `dismiss_quiet_s`, and so does one that takes half or more of its blocks from
 it: the observer checks every offer, and a boundary test hits the end of the quiet time exactly.
 
@@ -275,6 +276,7 @@ def overrides(draw: st.DrawFn) -> dict[str, dict[str, Any]]:
         "other_started": draw(st.sampled_from([x for x in THRESHOLDS if x >= next_started])),
         "other_ticks": draw(st.integers(1, 4)),
         "other_lead": draw(threshold),
+        "other_reach": draw(st.sampled_from((3, 1, 2, 5, 40))),
         "covered_at": draw(threshold),
         "no_slide_above": draw(threshold),
         "block_about": draw(threshold),
@@ -734,9 +736,11 @@ class Session:
         if d.action == "jump":
             expect(nxt is None or d.target != nxt.id, "A jump went to the next slide in the script. That is an advance.")
             if mode == "talk":
+                ahead = self.slide_ids.index(d.target) - self.slide_ids.index(before)
+                expect(ahead > 0, "In talk mode a rule moved back to an earlier slide. Going back is the presenter's key.")
                 expect(
-                    self.slide_ids.index(d.target) > self.slide_ids.index(before),
-                    "In talk mode a rule moved back to an earlier slide. Going back is the presenter's key.",
+                    ahead <= t.other_reach,
+                    f"In talk mode a rule jumped {ahead} slides ahead. other_reach allows {t.other_reach}.",
                 )
 
         # Still on topic: every slide's count goes back to zero, and only a hand-off may change the slide.
@@ -1280,8 +1284,9 @@ def test_every_step_of_a_random_session_keeps_the_promises_of_the_specification(
     Among them: a tick changes the slide at most once and only by advancing or jumping. Nothing changes
     while paused, during the manual hold or the cooldown, and only a hand-off changes a slide that has
     been up for less than min_on_screen_s. An advance goes to the next slide in talk mode, a jump never
-    goes to the slide on screen or the next one, in talk mode never to an earlier one, and the target
-    was asked about on this tick and meets the bar of the rule that fired. Covered points only grow.
+    goes to the slide on screen or the next one, in talk mode never to an earlier one or to one more
+    than other_reach slides ahead, and the target was asked about on this tick and meets the bar of
+    the rule that fired. Covered points only grow.
     A composed slide waits only in Q&A mode, is built from blocks of the deck within both caps and its
     layout, and is never offered while half or more of its blocks belong to a slide the presenter
     dismissed less than dismiss_quiet_s ago.
@@ -1317,19 +1322,21 @@ NO_KEY_KINDS = ("tick",) * 16 + ("pause",) * 2 + ("no_answer", "stale", "accept"
 @_profile(250)
 @given(scenario=scenarios(decks=("helpers", "odd", "long"), kinds=NO_KEY_KINDS, modes=("talk",)))
 def test_a_talk_that_is_left_alone_only_moves_forward(scenario: Scenario) -> None:
-    """With no slide key pressed, the slide on screen in talk mode is never an earlier one than before.
+    """With no slide key pressed, the slide on screen in talk mode never goes back and never skips out of reach.
 
-    A presenter who recaps says the words of earlier slides again. Whatever Jev answers then, and
-    however often, only the presenter's own key takes the deck back.
+    A presenter who recaps says the words of earlier slides again, and one who opens with the plan
+    of the talk names later ones. Whatever Jev answers then, and however often, only the presenter's
+    own key takes the deck back or far ahead.
     """
     session = Session(scenario)
-    order = session.slide_ids
+    order, reach = session.slide_ids, session.cfg.thresholds.other_reach
     at = order.index(session.rules.on_screen)
     for step in scenario.steps:
         session.play((step,))
         now_at = order.index(session.rules.on_screen)
-        back = f'The deck went back from "{_short(order[at])}" to "{_short(order[now_at])}" with no key pressed.'
-        session.expect(now_at >= at, back)
+        moved = f'The deck went from "{_short(order[at])}" to "{_short(order[now_at])}" with no key pressed'
+        session.expect(now_at >= at, f"{moved}. That is back.")
+        session.expect(now_at - at <= max(1, reach), f"{moved}. That is more than other_reach = {reach} slides ahead.")
         at = now_at
 
 
@@ -1392,15 +1399,18 @@ class ReferenceTalk:
         must = [point.id for point in self.deck.slide(self.on_screen).points if point.must]
         return bool(must) and all(point in self.covered for point in must)
 
-    def later(self, slide_id: str) -> bool:
-        """The slide comes after the one on screen in the script. In talk mode no rule goes back to an earlier one."""
+    def in_reach(self, slide_id: str) -> bool:
+        """The slide comes after the one on screen in the script, at most `other_reach` slides ahead.
+
+        In talk mode no rule goes back to an earlier slide, and none skips further ahead than that.
+        """
         order = [slide.id for slide in self.deck.slides]
-        return order.index(slide_id) > order.index(self.on_screen)
+        return 0 < order.index(slide_id) - order.index(self.on_screen) <= self.t.other_reach
 
     def leads(self, slide_id: str, a: TickAnswers) -> bool:
         """The slide is `other_lead` ahead of every other slide asked about on this tick (readings R2 and R4).
 
-        An earlier slide is a rival like any other, although no rule can move to it.
+        A slide no rule can move to, an earlier one or one out of reach, is a rival like any other.
         """
         rivals = [p for other, p in a.started.items() if self.deck.has_slide(other) and other not in (slide_id, self.on_screen)]
         return a.started[slide_id] - max(rivals, default=0.0) >= self.t.other_lead
@@ -1435,7 +1445,7 @@ class ReferenceTalk:
                 slide.id
                 for slide in self.deck.slides
                 if slide.id not in (self.on_screen, nxt)
-                and self.later(slide.id)
+                and self.in_reach(slide.id)
                 and self.count(slide.id) >= t.other_ticks
                 and self.leads(slide.id, a)
             )

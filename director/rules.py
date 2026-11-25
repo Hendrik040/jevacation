@@ -25,12 +25,16 @@ sets every count back to zero, because "in a row" has to mean answers in a row.
 Every slide change, whoever caused it, sets the counts back to zero and removes a composed
 slide that was waiting in the tray.
 
-Two things only the presenter does
-----------------------------------
+Three things only the presenter does
+------------------------------------
 - Going back. In talk mode a rule never moves the deck to an earlier slide. A presenter who
   recaps says the words of earlier slides again, and that must not turn the deck back: the
-  arrow key does that. An earlier slide still counts as a rival when another slide wants to
-  lead. In Q&A mode a rule may go to any slide.
+  arrow key does that.
+- Skipping far ahead. In talk mode a rule jumps at most `other_reach` slides ahead. An opening
+  that says what the talk will cover names many later slides, and a jump across half the deck
+  is the worst mistake the deck can make, because no rule takes it back.
+  A slide no rule can go to still counts as a rival when another slide wants to lead. In Q&A
+  mode a rule may go to any slide.
 - Saying no. A composed slide the presenter dismissed is not offered again for
   `dismiss_quiet_s`, and neither is one that takes half or more of its blocks from it:
   otherwise it would be back in the tray on the next tick, because the same blocks still match.
@@ -87,7 +91,7 @@ RULES: tuple[Rule, ...] = (
         ("talk", "qa"),
         "Another slide's started was at or above other_started on other_ticks ticks in a row, it is "
         "other_lead ahead of every other slide, and the presenter is not only previewing: jump. "
-        "In talk mode only to a later slide.",
+        "In talk mode only to a later slide, at most other_reach slides ahead.",
     ),
     Rule(
         "compose",
@@ -516,13 +520,18 @@ class Rules:
             for slide in self.deck.slides
             if slide.id != self.on_screen and slide.id in a.started
         ]
-        # Going back is the presenter's key. An earlier slide stays in `asked`, so it still counts as a rival.
-        here = self.deck.slide(self.on_screen).index if self.mode == "talk" and self.on_screen != COMPOSED else -1
+        # Going back and skipping far ahead are the presenter's keys. A slide out of reach stays in
+        # `asked`, so it still counts as a rival.
+        if self.mode == "talk" and self.on_screen != COMPOSED:
+            here = self.deck.slide(self.on_screen).index
+            farthest = here + t.other_reach
+        else:
+            here, farthest = -1, len(self.deck.slides)
         candidates = [
             (p, slide)
             for p, slide in asked
             if (nxt is None or slide.id != nxt.id)
-            and slide.index > here
+            and here < slide.index <= farthest
             and p >= t.other_started
             and self.streak(slide.id) >= t.other_ticks
         ]
