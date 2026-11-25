@@ -31,6 +31,19 @@ const SEND_BACKLOG_BYTES = 1_000_000;
 
 const WRONG_INPUT_MODE = "Start the Whisper server with --pcm-input.";
 
+/** Shown while a session has heard no words yet. */
+const NO_WORDS_YET = "Connected. The Whisper server has not heard any words yet.";
+
+/** Shown while listening when the server's model refused the phrase hints and listens without them. */
+const NO_PHRASE_HINTS =
+  "This Whisper server's model does not take phrase hints, so it listens without them and may mishear names.";
+
+/**
+ * WhisperLiveKit 0.2.28 refuses a session whose context its backend cannot use, with an
+ * error message that names the context, before it sends its config.
+ */
+const CONTEXT_REFUSED = /context/i;
+
 /** Tell whether this browser has everything the adapter needs. */
 function browserSupported() {
   return (
@@ -103,6 +116,8 @@ export class WhisperAdapter {
   #tracker = createUpdateTracker(pageUtterances.claim);
   /** What the server said about phrase hints, or null before it said anything. */
   #contextSupported = null;
+  /** The detail shown while listening and nothing else needs saying. */
+  #listeningDetail = "";
 
   /** @param {object} [options] see createAdapter in index.js */
   constructor(options) {
@@ -279,7 +294,8 @@ export class WhisperAdapter {
     if (this.#run !== run || !this.#wanted) return;
     let socket;
     try {
-      socket = new WebSocket(whisperUrl(this.#options.url, this.#options.lang, this.#options.phrases));
+      const phrases = this.#contextSupported === false ? [] : this.#options.phrases;
+      socket = new WebSocket(whisperUrl(this.#options.url, this.#options.lang, phrases));
     } catch {
       this.#fail(run, `The browser refused to connect to the Whisper server at ${shownAddress(this.#options.url)}.`);
       return;
@@ -321,15 +337,16 @@ export class WhisperAdapter {
         return;
       }
       clearTimeout(run.connectTimer);
-      if (message.context && typeof message.context.supported === "boolean")
+      if (message.context && typeof message.context.supported === "boolean") {
         this.#contextSupported = message.context.supported;
+      }
       run.ready = true;
       run.everReady = true;
       run.readySince = performance.now();
       const waiting = run.queue;
       run.queue = [];
       for (const frame of waiting) this.#sendFrame(run, frame);
-      if (this.#wanted) this.#setStatus("listening", "");
+      if (this.#wanted) this.#setStatus("listening", this.#listeningDetail);
       run.started.resolve();
       return;
     }
@@ -338,6 +355,15 @@ export class WhisperAdapter {
       return;
     }
     if (message.type === "error") {
+      const sentContext = this.#contextSupported !== false && this.#options.phrases.length > 0;
+      if (!run.ready && sentContext && typeof message.error === "string" && CONTEXT_REFUSED.test(message.error)) {
+        // Phrase hints help, but listening matters more: ask again without them, at once.
+        this.#contextSupported = false;
+        this.#listeningDetail = NO_PHRASE_HINTS;
+        this.#dropSocket(run);
+        this.#connect(run);
+        return;
+      }
       this.#fail(run, serverError(message.error));
       return;
     }
@@ -348,8 +374,10 @@ export class WhisperAdapter {
     if (message.status === "error") {
       this.#fail(run, serverError(message.error));
     } else if (this.#wanted && run.ready) {
-      const silent = message.status === "no_audio_detected";
-      this.#setStatus("listening", silent ? "The Whisper server hears no sound from the microphone." : "");
+      // WhisperLiveKit says "no_audio_detected" while it has no line and no guess yet, which is
+      // every session's start, so it means "no words yet", not "no sound".
+      const nothingYet = message.status === "no_audio_detected";
+      this.#setStatus("listening", nothingYet ? NO_WORDS_YET : this.#listeningDetail);
     }
   }
 
@@ -378,10 +406,15 @@ export class WhisperAdapter {
       return;
     }
     if (!run.everReady) {
+      // WhisperLiveKit turns away a missing token and a full server before the connection is
+      // open, so the browser cannot tell those apart from a server that is not running.
+      const tokenHint = /[?&]token=/.test(this.#options.url)
+        ? "If it was started with --api-token, check the token in the server address. "
+        : "If it was started with --api-token, add ?token= and the token to the server address. ";
       this.#fail(
         run,
-        `The Whisper server at ${address} cannot be reached. ` +
-          "Start WhisperLiveKit with --pcm-input, then start listening again.",
+        `The Whisper server at ${address} cannot be reached or refused the connection. ` +
+          `Start WhisperLiveKit with --pcm-input on that port. ${tokenHint}Then start listening again.`,
       );
       return;
     }

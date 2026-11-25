@@ -549,6 +549,11 @@ describe("context string and URL", () => {
     assert.equal(contextString(["Jev", "Noul", "TypeSafe"]), "Jev, Noul, TypeSafe");
   });
 
+  test("control characters are dropped, because WhisperLiveKit refuses a context with a NUL in it", () => {
+    assert.equal(contextString(["Je\u0000v", "No\u0007ul", "\u0000"]), "Jev, Noul");
+    assert.deepEqual(cleanPhrases(["a\u007fb", "\u001f"]), ["ab"]);
+  });
+
   test("no phrases, or nothing usable, gives an empty string", () => {
     assert.equal(contextString([]), "");
     assert.equal(contextString(undefined), "");

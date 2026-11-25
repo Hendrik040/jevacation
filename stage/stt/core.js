@@ -38,7 +38,7 @@ export function normalizeOptions(options) {
 }
 
 /**
- * Keep the usable phrases of a list: text only, trimmed, not empty, each one once.
+ * Keep the usable phrases of a list: text only, trimmed, without control characters, not empty, each one once.
  *
  * @param {unknown} phrases
  * @returns {string[]}
@@ -49,7 +49,10 @@ export function cleanPhrases(phrases) {
   const kept = [];
   for (const phrase of phrases) {
     if (typeof phrase !== "string") continue;
-    const text = phrase.replace(/\s+/g, " ").trim();
+    // WhisperLiveKit refuses a whole session whose context holds a NUL character, so control
+    // characters, which no phrase needs, are dropped.
+    // eslint-disable-next-line no-control-regex
+    const text = phrase.replace(/\s+/g, " ").replace(/[\u0000-\u001f\u007f]/g, "").trim();
     if (!text || seen.has(text)) continue;
     seen.add(text);
     kept.push(text);

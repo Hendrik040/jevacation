@@ -41,6 +41,8 @@ const speechSetup = speechOptions(window.location.search);
  * Everything the page knows, in one plain object, readable by tests through `window.__stage.state`.
  * `slide` is the id on screen ("composed" for a composed slide), `deckSlide` the last deck slide shown
  * and `received` the number of messages taken from the director on the current connection.
+ * `keysPending` counts slide keys the director has not answered yet (see keyWins), and
+ * `ignoredShows` the shows that gave way to such a key.
  */
 const state = {
   ready: false,

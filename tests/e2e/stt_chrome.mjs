@@ -280,7 +280,7 @@ describe("chrome adapter: results", () => {
     });
   });
 
-  test("every result from resultIndex on is reported, with its own number", async () => {
+  test("every final from resultIndex on has its own number, and the trailing guesses form one interim", async () => {
     await withAdapter({}, {}, async (d) => {
       await d.start();
       await d.result(0, [
@@ -294,12 +294,103 @@ describe("chrome adapter: results", () => {
         ["two.", true],
         ["three four", false],
       ]);
+      // The director keeps one utterance in progress, so only one interim may be open at a time.
       assert.deepEqual(await d.events(), [
         { text: "one", final: true, utterance: 1 },
-        { text: "two", final: false, utterance: 2 },
-        { text: "three", final: false, utterance: 3 },
+        { text: "two three", final: false, utterance: 2 },
         { text: "two.", final: true, utterance: 2 },
         { text: "three four", final: false, utterance: 3 },
+      ]);
+    });
+  });
+
+  test("a guess Chrome splits into a steady and a shaky piece and merges again is never said twice", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      // Real Chrome: the unsure words come as two results, then as one, then final.
+      await d.result(0, [
+        ["the next", false],
+        [" slide", false],
+      ]);
+      await d.result(0, [["the next slide please", false]]);
+      await d.result(0, [["The next slide, please.", true]]);
+      await d.fire("end");
+      assert.deepEqual(await d.events(), [
+        { text: "the next slide", final: false, utterance: 1 },
+        { text: "the next slide please", final: false, utterance: 1 },
+        { text: "The next slide, please.", final: true, utterance: 1 },
+      ]);
+    });
+  });
+
+  test("a revised guess that gets shorter replaces the longer one", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [["recognise speech on a beach", false]]);
+      await d.result(0, [["recognise speech", false]]);
+      await d.result(0, [["Recognise speech.", true]]);
+      assert.deepEqual(await d.events(), [
+        { text: "recognise speech on a beach", final: false, utterance: 1 },
+        { text: "recognise speech", final: false, utterance: 1 },
+        { text: "Recognise speech.", final: true, utterance: 1 },
+      ]);
+    });
+  });
+
+  test("a final with an empty transcript freezes a guess as nothing and is skipped when there was none", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [["hmm", false]]);
+      await d.result(0, [["", true]]);
+      await d.result(1, [
+        ["", true],
+        ["", true],
+      ]);
+      await d.result(2, [
+        ["", true],
+        ["", true],
+        ["real words", true],
+      ]);
+      assert.deepEqual(await d.events(), [
+        { text: "hmm", final: false, utterance: 1 },
+        { text: "", final: true, utterance: 1 },
+        { text: "real words", final: true, utterance: 3 },
+      ]);
+    });
+  });
+
+  test("a guess that vanishes from the list is withdrawn, so the end of the session does not freeze it", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [
+        ["first.", true],
+        ["noise", false],
+      ]);
+      // Chrome drops the unsure result without making it final.
+      await d.result(0, [["first.", true]]);
+      await d.fire("end");
+      assert.deepEqual(await d.events(), [
+        { text: "first.", final: true, utterance: 1 },
+        { text: "noise", final: false, utterance: 2 },
+        { text: "", final: false, utterance: 2 },
+      ]);
+    });
+  });
+
+  test("several finals and a guess in one event come out in order, finals first", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [
+        ["a.", true],
+        ["b.", true],
+        ["c.", true],
+        ["d", false],
+      ]);
+      assert.deepEqual(await d.events(), [
+        { text: "a.", final: true, utterance: 1 },
+        { text: "b.", final: true, utterance: 2 },
+        { text: "c.", final: true, utterance: 3 },
+        { text: "d", final: false, utterance: 4 },
       ]);
     });
   });
@@ -938,6 +1029,204 @@ describe("chrome adapter: stopping", () => {
         statuses.map((s) => s.state),
         ["starting", "listening", "starting", "listening", "starting", "listening"],
       );
+    });
+  });
+});
+
+/** Make the page look hidden or shown, the way switching tabs does, and tell it so. */
+function setHidden(d, hidden) {
+  return d.page.evaluate((value) => {
+    const state = value ? "hidden" : "visible";
+    Object.defineProperty(document, "visibilityState", { get: () => state, configurable: true });
+    Object.defineProperty(document, "hidden", { get: () => value, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+describe("chrome adapter: what a real Chrome does", () => {
+  test("a session that ends by itself after its last final restarts without losing or repeating words", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [["we start", false]]);
+      await d.result(0, [["We start.", true]]);
+      // A minute later Chrome closes the session: no error, only "end".
+      await d.tick(60_000);
+      await d.fire("end");
+      assert.equal((await d.lastStatus()).state, "starting");
+      await d.tick(249);
+      assert.equal(await d.startCount(), 1, "not before the 250 ms pause");
+      await d.tick(1);
+      assert.equal(await d.startCount(), 2);
+      await d.fire("start");
+      // The new session counts its results from 0 again.
+      await d.result(0, [["and go on", false]]);
+      await d.result(0, [["And go on.", true]]);
+      assert.deepEqual(await d.events(), [
+        { text: "we start", final: false, utterance: 1 },
+        { text: "We start.", final: true, utterance: 1 },
+        { text: "and go on", final: false, utterance: 2 },
+        { text: "And go on.", final: true, utterance: 2 },
+      ]);
+    });
+  });
+
+  test("silence: no-speech and end every few seconds restart with the short pause each time", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      for (let round = 0; round < 4; round++) {
+        await d.tick(8_000);
+        await d.fire("error", { error: "no-speech" });
+        await d.fire("end");
+        await d.tick(250);
+        await d.fire("start");
+      }
+      assert.equal(await d.startCount(), 5);
+      assert.deepEqual(await d.lastStatus(), { state: "listening", detail: "" });
+      assert.deepEqual(await d.events(), []);
+    });
+  });
+
+  test("end before the error: the error still explains the restart that is waiting", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [["half a sent", false]]);
+      await d.fire("end");
+      await d.fire("error", { error: "network" });
+      const status = await d.lastStatus();
+      assert.equal(status.state, "starting");
+      assert.match(status.detail, /could not reach its speech service/);
+      await d.tick(250);
+      assert.equal(await d.startCount(), 2);
+      await d.fire("start");
+      await d.result(0, [["rest", true]]);
+      assert.deepEqual(await d.events(), [
+        { text: "half a sent", final: false, utterance: 1 },
+        { text: "half a sent", final: true, utterance: 1 },
+        { text: "rest", final: true, utterance: 2 },
+      ]);
+    });
+  });
+
+  test("end before a fatal error: the waiting restart is cancelled", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.fire("end");
+      await d.fire("error", { error: "not-allowed" });
+      await d.tick(10_000);
+      assert.equal(await d.startCount(), 1);
+      assert.equal((await d.lastStatus()).state, "error");
+    });
+  });
+
+  test("a fatal error releases the microphone even when Chrome sends no end", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.fire("error", { error: "audio-capture" });
+      await d.fire("error", { error: "language-not-supported" });
+      assert.equal(await d.fake("fake.aborts"), 1);
+      assert.equal(await d.fake("fake.last().active"), false);
+      assert.equal((await d.lastStatus()).state, "error");
+    });
+  });
+
+  test("the tab hidden: Chrome refuses the microphone, and showing the tab starts listening at once", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await d.result(0, [["before the switch", true]]);
+      await setHidden(d, true);
+      await d.fire("error", { error: "not-allowed" });
+      await d.fire("end");
+      const waiting = await d.lastStatus();
+      assert.equal(waiting.state, "starting", "a hidden tab is not a permission problem");
+      assert.match(waiting.detail, /tab is shown/);
+      await d.tick(30_000);
+      assert.equal(await d.startCount(), 1, "no session is started while the tab is hidden");
+      await setHidden(d, false);
+      assert.equal(await d.startCount(), 2, "showing the tab starts the session without a pause");
+      await d.fire("start");
+      await d.result(0, [["after the switch", true]]);
+      assert.deepEqual(
+        (await d.events()).map((e) => [e.text, e.utterance]),
+        [
+          ["before the switch", 1],
+          ["after the switch", 2],
+        ],
+      );
+      assert.deepEqual(await d.lastStatus(), { state: "listening", detail: "" });
+    });
+  });
+
+  test("the tab hidden while Chrome keeps listening changes nothing", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await setHidden(d, true);
+      await d.result(0, [["still heard", true]]);
+      await d.fire("end");
+      await d.tick(250);
+      assert.equal(await d.startCount(), 2, "an ordinary end restarts as usual, hidden or not");
+      await setHidden(d, false);
+      assert.equal(await d.startCount(), 2, "showing the tab does not open a second session");
+      assert.equal((await d.events()).length, 1);
+    });
+  });
+
+  test('"not-allowed" in a hidden tab before Chrome ever listened is still a permission problem', async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start({ fireStart: false });
+      await setHidden(d, true);
+      await d.fire("error", { error: "not-allowed" });
+      await d.fire("end");
+      assert.equal((await d.lastStatus()).state, "error");
+      assert.match(await d.startOutcome(), /^rejected: .*microphone/);
+    });
+  });
+
+  test("stop() while the session waits for the tab ends listening, and showing the tab starts nothing", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start();
+      await setHidden(d, true);
+      await d.fire("error", { error: "not-allowed" });
+      await d.fire("end");
+      await d.page.evaluate(() => window.adapter.stop());
+      await setHidden(d, false);
+      await d.tick(5_000);
+      assert.equal(await d.startCount(), 1);
+      assert.deepEqual(await d.lastStatus(), { state: "stopped", detail: "" });
+    });
+  });
+
+  test("start() called twice while Chrome is asked about on-device recognition opens one session", async () => {
+    await withAdapter({ available: "available" }, { onDevice: true }, async (d) => {
+      await d.page.evaluate(() => {
+        window.both = "pending";
+        Promise.all([window.adapter.start(), window.adapter.start()]).then(() => (window.both = "resolved"));
+      });
+      // Let the availability answer and the promise chain inside start() run up to recognition.start().
+      for (let i = 0; i < 5; i++) await d.page.evaluate(() => new Promise((resolve) => queueMicrotask(resolve)));
+      assert.equal(await d.startCount(), 1);
+      await d.fire("start");
+      assert.equal(await d.page.evaluate(() => window.both), "resolved");
+      assert.equal(await d.startCount(), 1);
+    });
+  });
+
+  test("stop() while Chrome is still starting releases everything and rejects start()", async () => {
+    await withAdapter({}, {}, async (d) => {
+      await d.start({ fireStart: false });
+      // Real Chrome answers stop() before "start" with an "aborted" error and then "end".
+      await d.page.evaluate(() => {
+        window.__fake.endOnStop = false;
+        window.stopped = "pending";
+        window.adapter.stop().then(() => (window.stopped = "done"));
+      });
+      await d.fire("error", { error: "aborted" });
+      await d.fire("end");
+      await d.page.evaluate(() => new Promise((resolve) => queueMicrotask(resolve)));
+      assert.equal(await d.page.evaluate(() => window.stopped), "done");
+      assert.equal(await d.startOutcome(), "rejected: Listening was stopped before it had started.");
+      assert.deepEqual(await d.lastStatus(), { state: "stopped", detail: "" });
+      await d.tick(5_000);
+      assert.equal(await d.startCount(), 1);
     });
   });
 });

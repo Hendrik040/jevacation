@@ -30,13 +30,26 @@ const GOOD_CONFIG = {
  * the server then answers "ready_to_stop", like the real one.
  */
 async function startFakeWhisper(options = {}) {
-  const wss = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+  const wss = new WebSocketServer({
+    port: 0,
+    host: "127.0.0.1",
+    // WhisperLiveKit 0.2.28 closes before accepting when the token is wrong or the server is
+    // full, which a browser sees as a failed handshake (HTTP 403), never as a close code.
+    verifyClient: (_info, done) => (server.refuse ? done(false, 403) : done(true)),
+  });
   await new Promise((resolve) => wss.once("listening", resolve));
   const server = {
     url: `ws://localhost:${wss.address().port}/asr`,
     connections: [],
     config: options.config === undefined ? GOOD_CONFIG : options.config,
-    onEnd: options.onEnd || ((connection) => connection.send({ type: "ready_to_stop" })),
+    refuse: false,
+    // Like the real server: the rest of the transcript, then ready_to_stop, then a normal close.
+    onEnd:
+      options.onEnd ||
+      ((connection) => {
+        connection.send({ type: "ready_to_stop" });
+        connection.close(1000);
+      }),
     last: () => server.connections.at(-1),
     close: () =>
       new Promise((resolve) => {
@@ -226,7 +239,7 @@ describe("whisper adapter: connecting", () => {
         // Raw PCM must never reach a server that would decode it as something else.
         await new Promise((resolve) => setTimeout(resolve, 700));
         assert.equal(server.last().frames.length, 0);
-        assert.equal(server.connections.length, 1, "there is no reconnect after this error");
+        assert.equal(server.connections.length, 1, "no reconnect follows this error");
       });
     }
   });
@@ -239,9 +252,11 @@ describe("whisper adapter: connecting", () => {
       const outcome = await start(page);
       assert.match(
         outcome,
-        /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached\. Start WhisperLiveKit with --pcm/,
+        /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached or refused the connection\. /,
       );
-      assert.doesNotMatch(outcome, /TOP-SECRET-TOKEN|token=/);
+      // The address is shown without its query, and the token itself never appears.
+      assert.doesNotMatch(outcome, /TOP-SECRET-TOKEN|asr\?/);
+      assert.match(outcome, /check the token in the server address/);
       const status = await lastStatus(page);
       assert.equal(status.state, "error");
       assert.doesNotMatch(status.detail, /TOP-SECRET-TOKEN/);
@@ -304,6 +319,104 @@ describe("whisper adapter: connecting", () => {
       });
       assert.equal(remote[0].onDevice, "unavailable");
       assert.equal(remote[1].onDevice, "unknown");
+    });
+  });
+});
+
+describe("whisper adapter: WhisperLiveKit 0.2.28", () => {
+  test("a token refusal before the handshake says the server refused and how to pass a token", async () => {
+    const server = await startFakeWhisper();
+    server.refuse = true;
+    await withAdapter(server, {}, async (page) => {
+      const outcome = await start(page);
+      assert.match(outcome, /^rejected: .* cannot be reached or refused the connection\./);
+      assert.match(outcome, /--api-token/);
+      assert.match(outcome, /\?token=/);
+      assert.equal((await lastStatus(page)).state, "error");
+    });
+  });
+
+  test("a backend that takes no context refuses it, and the adapter asks again without phrases", async () => {
+    const server = await startFakeWhisper({ config: null });
+    await withAdapter(server, { phrases: ["Jev", "Noul"] }, async (page) => {
+      await beginStart(page);
+      await waitFor(() => server.last(), "the first connection");
+      const first = server.last();
+      assert.equal(first.query.get("context"), "Jev, Noul");
+      // What 0.2.28 does for a backend such as voxtral-mlx: an error before the config, then 4400.
+      server.config = { ...GOOD_CONFIG, context: { supported: false, maxCharacters: 1000, backend: "voxtral-mlx" } };
+      first.send({
+        type: "error",
+        error:
+          "Session context is not supported by backend 'voxtral-mlx'. " +
+          "Use Whisper, Faster-Whisper, MLX Whisper, OpenAI API, or SimulStreaming.",
+      });
+      first.close(4400);
+      await waitFor(() => server.connections.length === 2, "the second connection");
+      assert.equal(server.last().query.get("context"), null, "the second attempt sends no context");
+      assert.equal(
+        await waitFor(async () => (await startOutcome(page)) !== "pending" && startOutcome(page), "start()"),
+        "resolved",
+      );
+      assert.deepEqual(await lastStatus(page), {
+        state: "listening",
+        detail:
+          "This Whisper server's model does not take phrase hints, so it listens without them and may mishear names.",
+      });
+      server.last().send(update(["It still works."]));
+      assert.deepEqual(await eventsAtLeast(page, 1), [{ text: "It still works.", final: true, utterance: 1 }]);
+      assert.equal((await page.evaluate(() => window.adapter.capabilities())).phrases, false);
+    });
+  });
+
+  test("a refusal about something else than the context still ends listening", async () => {
+    const server = await startFakeWhisper({ config: null });
+    await withAdapter(server, { phrases: ["Jev"] }, async (page) => {
+      await beginStart(page);
+      await waitFor(() => server.last(), "the connection");
+      server.last().send({ type: "error", error: "Unable to process audio." });
+      server.last().close(1011);
+      const outcome = await waitFor(
+        async () => (await startOutcome(page)) !== "pending" && startOutcome(page),
+        "start() to settle",
+      );
+      assert.equal(outcome, "rejected: The Whisper server reported an error: Unable to process audio.");
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      assert.equal(server.connections.length, 1);
+    });
+  });
+
+  test("every session starts with no_audio_detected, which is shown as no words yet and cleared by words", async () => {
+    const server = await startFakeWhisper();
+    await withAdapter(server, {}, async (page) => {
+      assert.equal(await start(page), "resolved");
+      // 0.2.28 sends this while it has no line and no guess, which is right after connecting.
+      server.last().send({ ...update([], ""), status: "no_audio_detected" });
+      await waitFor(async () => (await lastStatus(page)).detail !== "", "the notice");
+      assert.match((await lastStatus(page)).detail, /not heard any words yet/);
+      assert.doesNotMatch((await lastStatus(page)).detail, /microphone/);
+      server.last().send(update([], "hello"));
+      await eventsAtLeast(page, 1);
+      assert.deepEqual(await lastStatus(page), { state: "listening", detail: "" });
+    });
+  });
+
+  test("the server closing an idle session (1001) is followed by a reconnect, not an error", async () => {
+    const server = await startFakeWhisper();
+    await withAdapter(server, {}, async (page) => {
+      assert.equal(await start(page), "resolved");
+      server.last().close(1001);
+      await waitFor(() => server.connections.length === 2, "the reconnect");
+      await waitFor(async () => (await lastStatus(page)).state === "listening", "listening again");
+      assert.ok(!(await statuses(page)).some((s) => s.state === "error"));
+    });
+  });
+
+  test("phrases with control characters reach the server without them", async () => {
+    const server = await startFakeWhisper();
+    await withAdapter(server, { phrases: ["Je\u0000v", "No\u0007ul"] }, async (page) => {
+      assert.equal(await start(page), "resolved");
+      assert.equal(server.last().query.get("context"), "Jev, Noul");
     });
   });
 });
@@ -394,7 +507,7 @@ describe("whisper adapter: updates", () => {
       await waitFor(async () => (await lastStatus(page)).detail !== "", "the silence notice");
       assert.deepEqual(await lastStatus(page), {
         state: "listening",
-        detail: "The Whisper server hears no sound from the microphone.",
+        detail: "Connected. The Whisper server has not heard any words yet.",
       });
       server.last().send(update(["Sound."], ""));
       await eventsAtLeast(page, 1);
@@ -406,7 +519,9 @@ describe("whisper adapter: updates", () => {
     const server = await startFakeWhisper();
     await withAdapter(server, {}, async (page) => {
       assert.equal(await start(page), "resolved");
+      // The real server sends the error update and closes with 1011 straight after.
       server.last().send(update(["Said before it broke."], "half a", { status: "error", error: "CUDA out of memory" }));
+      server.last().close(1011);
       await waitFor(async () => (await lastStatus(page)).state === "error", "the error status");
       assert.deepEqual(await lastStatus(page), {
         state: "error",

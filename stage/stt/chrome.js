@@ -64,6 +64,14 @@ const RESTART_DETAILS = {
   "phrases-not-supported": "This recognizer does not take phrase hints. Listening goes on without them.",
 };
 
+/** What the status says while listening waits for the tab to be shown again. */
+const TAB_HIDDEN = "Chrome stopped listening while this tab was hidden. Listening starts again when the tab is shown.";
+
+/** Tell whether the page is in a tab that cannot be seen. */
+function pageHidden() {
+  return globalThis.document?.visibilityState === "hidden";
+}
+
 /** Find the recognition class of this browser, or null when it has none. */
 function recognitionClass() {
   return globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
@@ -141,10 +149,15 @@ export class ChromeAdapter {
   #listeningDetail = "";
   #pendingStart = null;
   #pendingStop = null;
+  /** The number of the utterance whose interim is on the table in this session, or null. */
+  #openInterim = null;
+  /** True when Chrome stopped listening because the tab was hidden: the next session waits until it is shown. */
+  #waitForVisible = false;
 
   /** @param {object} [options] see createAdapter in index.js */
   constructor(options) {
     this.#options = normalizeOptions(options);
+    globalThis.document?.addEventListener?.("visibilitychange", () => this.#onVisibilityChange());
   }
 
   /** The language the adapter listens for, as a BCP 47 tag such as "en-US". */
@@ -176,6 +189,7 @@ export class ChromeAdapter {
     }
 
     this.#wanted = true;
+    this.#waitForVisible = false;
     this.#pause = FIRST_PAUSE_MS;
     this.#restartDetail = "";
     this.#hasListened = false;
@@ -218,6 +232,7 @@ export class ChromeAdapter {
       return;
     }
     this.#wanted = false;
+    this.#waitForVisible = false;
     clearTimeout(this.#timer);
     this.#timer = null;
     this.#rejectStart("Listening was stopped before it had started.");
@@ -308,8 +323,15 @@ export class ChromeAdapter {
   #open() {
     this.#timer = null;
     if (!this.#wanted || !this.#recognition) return;
+    if (this.#waitForVisible && pageHidden()) {
+      // Starting while hidden would only be refused again. The tab being shown starts the session.
+      this.#setStatus("starting", TAB_HIDDEN);
+      return;
+    }
+    this.#waitForVisible = false;
     this.#base = pageUtterances.firstFree();
     this.#sent = new Map();
+    this.#openInterim = null;
     this.#sessionStartedAt = null;
     try {
       this.#recognition.start();
@@ -331,15 +353,41 @@ export class ChromeAdapter {
     }
   }
 
+  /**
+   * Turn one result event into transcript events.
+   *
+   * Every final result from event.resultIndex on is its own utterance, numbered base + index.
+   * Chrome keeps the words it is still unsure of at the end of the list, and often splits them
+   * into a steady and a shaky piece that it merges again in the next event. Those trailing
+   * results are joined into ONE interim, numbered by the index of the first of them, which is
+   * the index the words get once they are final. The director holds a single utterance in
+   * progress and commits it when an interim for another number arrives, so two open interims
+   * would make it say the same words twice.
+   */
   #onResult(event) {
     const results = event.results;
-    if (!results) return;
+    if (!results || !Number.isInteger(results.length)) return;
     const from = Number.isInteger(event.resultIndex) && event.resultIndex >= 0 ? event.resultIndex : 0;
-    for (let index = from; index < results.length; index++) {
-      const result = results[index];
-      const transcript = result && result[0] && typeof result[0].transcript === "string" ? result[0].transcript : "";
-      this.#emit(this.#base + index, transcript.replace(/\s+/g, " ").trim(), Boolean(result && result.isFinal));
+    let tail = results.length;
+    while (tail > 0 && !isFinalResult(results[tail - 1])) tail--;
+
+    for (let index = from; index < tail; index++) {
+      // A result that is not final before a final one is left until Chrome makes it final, so that
+      // only one interim is ever open.
+      if (isFinalResult(results[index])) this.#emit(this.#base + index, transcriptOf(results[index]), true);
     }
+
+    const pieces = [];
+    for (let index = tail; index < results.length; index++) pieces.push(transcriptOf(results[index]));
+    const interim = pieces.join(" ").replace(/\s+/g, " ").trim();
+    const number = interim ? this.#base + tail : null;
+    const open = this.#openInterim;
+    if (open !== null && open !== number && !this.#sent.get(open)?.final) {
+      // Chrome dropped the words it had guessed: the guess is withdrawn, not left to be frozen later.
+      this.#emit(open, "", false);
+    }
+    if (tail < results.length) this.#emit(this.#base + tail, interim, false);
+    this.#openInterim = number;
   }
 
   /** Send one transcript event, unless it says nothing new about its utterance. */
@@ -359,17 +407,43 @@ export class ChromeAdapter {
   }
 
   #onError(event) {
+    if (!this.#wanted) return;
     const code = event && typeof event.error === "string" ? event.error : "";
-    const fatal = FATAL_ERRORS[code];
-    if (fatal) {
-      this.#giveUp(fatal(this));
+    let detail;
+    if (code === "not-allowed" && this.#hasListened && pageHidden()) {
+      // Permission was given and worked: Chrome refuses the microphone to a hidden tab. Showing
+      // the tab again is enough, so this is not the end of listening.
+      this.#waitForVisible = true;
+      detail = TAB_HIDDEN;
+    } else if (FATAL_ERRORS[code]) {
+      this.#giveUp(FATAL_ERRORS[code](this));
       return;
+    } else {
+      detail =
+        RESTART_DETAILS[code] ||
+        `Chrome reported a problem with speech recognition (${code || "no code"}). Trying again.`;
     }
     this.#lastErrorCode = code;
     if (code === "phrases-not-supported" && this.#recognition) this.#clearPhrases(this.#recognition);
-    this.#restartDetail =
-      RESTART_DETAILS[code] ||
-      `Chrome reported a problem with speech recognition (${code || "no code"}). Trying again.`;
+    if (this.#sessionOpen) {
+      // The usual order: the error, then "end", which shows this detail while it restarts.
+      this.#restartDetail = detail;
+    } else {
+      // Chrome sent "end" first and the restart is already waiting: say why now.
+      this.#setStatus("starting", this.#waitForVisible && pageHidden() ? TAB_HIDDEN : detail);
+      if (this.#waitForVisible && pageHidden()) {
+        clearTimeout(this.#timer);
+        this.#timer = null;
+      }
+    }
+  }
+
+  /** A tab shown again restarts a session that waits for it at once, without the pause. */
+  #onVisibilityChange() {
+    if (pageHidden() || !this.#wanted || this.#sessionOpen || !this.#waitForVisible) return;
+    clearTimeout(this.#timer);
+    this.#pause = FIRST_PAUSE_MS;
+    this.#open();
   }
 
   #onEnd() {
@@ -390,16 +464,27 @@ export class ChromeAdapter {
   /** End listening because of a problem that starting again by itself cannot solve. */
   #giveUp(message) {
     this.#wanted = false;
+    this.#waitForVisible = false;
     clearTimeout(this.#timer);
     this.#timer = null;
     this.#setStatus("error", message);
     this.#rejectStart(message);
+    if (this.#sessionOpen && this.#recognition) {
+      // Chrome normally ends the session after such an error by itself. Aborting makes sure the
+      // microphone is released even when it does not.
+      try {
+        this.#recognition.abort();
+      } catch {
+        this.#closeSession();
+      }
+    }
   }
 
   /** Mark the session as over and freeze what it left open. */
   #closeSession() {
     this.#sessionOpen = false;
     this.#sessionStartedAt = null;
+    this.#openInterim = null;
     // A guess Chrome never confirmed is frozen as it is, so the words that were heard
     // are not lost and the next session starts from clean numbers.
     for (const [utterance, last] of this.#sent) {
@@ -413,6 +498,13 @@ export class ChromeAdapter {
 
   /** Start a new session after the current pause, and make the next pause longer. */
   #scheduleRestart() {
+    if (this.#waitForVisible && pageHidden()) {
+      this.#restartDetail = "";
+      this.#setStatus("starting", TAB_HIDDEN);
+      clearTimeout(this.#timer);
+      this.#timer = null;
+      return;
+    }
     const wait = this.#pause;
     this.#pause = Math.min(this.#pause * 2, LONGEST_PAUSE_MS);
     this.#setStatus("starting", this.#restartDetail || "Chrome paused listening. Listening starts again by itself.");
@@ -444,6 +536,18 @@ export class ChromeAdapter {
       console.error("A speech-to-text listener of the page failed.", error);
     }
   }
+}
+
+/** Tell whether a SpeechRecognitionResult is final. */
+function isFinalResult(result) {
+  return Boolean(result && result.isFinal);
+}
+
+/** The best transcript of a SpeechRecognitionResult, with white space tidied, or "" when it has none. */
+function transcriptOf(result) {
+  const best = result && result[0];
+  const text = best && typeof best.transcript === "string" ? best.transcript : "";
+  return text.replace(/\s+/g, " ").trim();
 }
 
 /** Make a promise together with the two functions that settle it. */
