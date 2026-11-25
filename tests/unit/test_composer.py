@@ -17,11 +17,21 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from director.composer import LAYOUTS, ComposeError, check_library, render_offer
+from director.composer import (
+    LAYOUTS,
+    ROWS_ROOM_PX,
+    ComposeError,
+    check_library,
+    head_height,
+    render_offer,
+    row_height,
+)
 from director.types import Block, ComposedOffer, Deck, Headline, Layout
 from tests.helpers import make_deck
 
 BLOCKS_FILE = Path(__file__).resolve().parents[2] / "deck" / "blocks.json"
+STAGE_STYLE_FILE = Path(__file__).resolve().parents[2] / "stage" / "ui-style.js"
+DECK_STYLE_FILE = Path(__file__).resolve().parents[2] / "deck" / "project" / "deck.css"
 NOTICE = "Composed from prepared blocks"
 KINDS = ("stat", "fact", "caveat", "step", "code")
 VOID_TAGS = ("br",)
@@ -215,12 +225,24 @@ def test_numbers_slide_with_two_blocks() -> None:
 
 
 def test_numbers_what_keeps_label_and_detail_apart() -> None:
-    """The label and the detail are two lines, so "Price" never runs into "per million input tokens"."""
-    section = parse(render_offer(offer(("b-price", "b-speed"), "numbers"), make_deck()))
+    """The label and the detail are two lines, so "Limit" never runs into "tokens per request"."""
+    section = parse(render_offer(offer(("b-limit", "b-price"), "numbers"), make_deck()))
     what = section.all("what")[0]
     assert [child.tag for child in what.elements] == ["span", "br"]
-    assert what.elements[0].text == "Price"
+    assert what.elements[0].text == "Limit"
+    assert what.own_text == "tokens per request"
+
+
+def test_numbers_what_ends_with_the_flag_of_its_block() -> None:
+    """A flagged number carries its flag on a third line: label, detail, flag."""
+    section = parse(render_offer(offer(("b-limit", "b-price"), "numbers"), make_deck()))
+    what = section.all("what")[1]
+    assert [(child.tag, child.classes) for child in what.elements] == [
+        ("span", ["label"]), ("br", []), ("br", []), ("span", ["label"]),
+    ]
+    assert what.elements[0].text == "Price" and what.elements[-1].text == "vendor claim"
     assert what.own_text == "per million input tokens"
+    assert what.text == "Priceper million input tokensvendor claim", "the order on the slide: label, detail, flag"
 
 
 def test_numbers_without_detail_shows_the_label_only() -> None:
@@ -359,7 +381,8 @@ def test_rows_escape_every_text() -> None:
     assert section.tags("script") == [] and section.tags("b") == []
     assert section.tags("h2")[0].text == f"H {NASTY}"
     row = section.all("row")[0]
-    assert row.tags("h3")[0].text == f"L {NASTY}"
+    assert row.tags("h3")[0].own_text == f"L {NASTY}"
+    assert [span.text for span in row.tags("h3")[0].all("label")] == [f"F {NASTY}"]
     assert [p.text for p in row.elements[2].elements] == [f"T {NASTY}", f"D {NASTY}"]
     assert foot_spans(section) == (f"Sources: S {NASTY}", f"F {NASTY}")
 
@@ -402,7 +425,8 @@ def test_half_an_emoji_is_replaced_so_the_slide_can_be_sent() -> None:
     markup.encode("utf-8")  # raises when a lone surrogate is left
     section = parse(markup)
     assert section.all("row")[0].elements[2].elements[0].text == "cut � here"
-    assert section.tags("h3")[0].text == "half �"
+    assert section.tags("h3")[0].own_text == "half �"
+    assert [span.text for span in section.tags("h3")[0].all("label")] == ["f�"]
     assert foot_spans(section) == ("Sources: s�", "f�")
 
 
@@ -430,10 +454,13 @@ def test_any_text_comes_back_out_of_the_markup(
     deck = deck_with(blocks=blocks, headlines=(Headline("h", title, "always"),))
     section = parse(render_offer(offer(("a", "b"), "rows", "h"), deck))
 
-    assert {node.tag for node in section.walk()} <= {"section", "div", "p", "h2", "h3", "span"}
+    # A line break stands between a label and the flag under it, and nowhere else on a rows slide.
+    assert {node.tag for node in section.walk()} <= {"section", "div", "p", "h2", "h3", "span", "br"}
+    assert len(section.tags("br")) == (1 if flag.strip() else 0)
     assert section.tags("h2")[0].text == title
     row = section.all("row")[0]
-    assert row.tags("h3")[0].text == label
+    assert row.tags("h3")[0].own_text == label
+    assert [span.text for span in row.tags("h3")[0].all("label")] == ([flag.strip()] if flag.strip() else [])
     assert row.elements[2].elements[0].text == text
     assert [node.text for node in row.all("fix")] == ([detail] if detail.strip() else [])
     left, right = foot_spans(section)
@@ -468,6 +495,48 @@ def test_every_flag_of_every_block_is_visible() -> None:
 def test_a_flag_follows_its_block_onto_a_rows_slide() -> None:
     section = parse(render_offer(offer(("b-maths", "b-price"), "rows"), make_deck()))
     assert foot_spans(section) == ("Sources: Docs", "vendor claim")
+    maths, price = section.all("row")
+    assert [child.tag for child in maths.tags("h3")[0].elements] == [], "a block without a flag has its label alone"
+    heading = price.tags("h3")[0]
+    assert heading.own_text == "Price"
+    assert [(child.tag, child.classes, child.text) for child in heading.elements] == [
+        ("br", [], ""), ("span", ["label"], "vendor claim"),
+    ], "the flag stands under the label of its own block, on a line of its own"
+    assert [node.text for node in price.all("fix")] == ["per million input tokens"]
+    for row in (maths, price):
+        assert [child.tag for child in row.elements] == ["p", "h3", "div"], "a flag does not change the three columns"
+
+
+def body_flags(section: Node) -> list[list[str]]:
+    """For each block on the slide, in order, the flags that stand in the body beside it."""
+    if section.all("stat"):
+        # Under a big number the first caption is the block's label. A flag is a caption after it.
+        return [[span.text for span in stat.one("what").all("label")[1:]] for stat in section.all("stat")]
+    return [[span.text for span in row.all("label")] for row in section.all("row")]
+
+
+@pytest.mark.parametrize("layout", ["numbers", "rows"])
+def test_a_flag_stands_beside_its_own_block_and_not_only_in_the_footer(layout: str) -> None:
+    """On the stage page the tray covers the footer line, so a flag that is only there is never seen.
+
+    Beside the block it also says which block it is about: here the first and the third, not the second.
+    """
+    blocks = (
+        stat("a", "1", flag="vendor claim"),
+        stat("b", "2", flag="  "),
+        stat("c", "3", flag=" measured once "),
+    )
+    section = parse(render_offer(offer(("a", "b", "c"), layout), deck_with(blocks=blocks)))
+    assert body_flags(section) == [["vendor claim"], [], ["measured once"]]
+    assert foot_spans(section)[1] == "vendor claim; measured once", "the footer still lists them, once each"
+
+
+def test_a_flag_in_the_body_is_escaped_like_every_other_text() -> None:
+    blocks = (stat("a", "1", flag='<b>"&'), stat("b", "2"))
+    for layout in ("numbers", "rows"):
+        markup = render_offer(offer(("a", "b"), layout), deck_with(blocks=blocks))
+        assert "<b>" not in markup
+        assert body_flags(parse(markup)) == [['<b>"&'], []]
 
 
 def test_a_slide_without_flags_shows_none() -> None:
@@ -744,6 +813,45 @@ def test_rows_that_are_too_tall_together_are_reported() -> None:
     assert problems_for(blocks=tall[:3]) == []
 
 
+def test_rows_must_end_above_the_band_at_the_bottom_of_the_stage_page() -> None:
+    """Rows that end above the footer line can still run under the tray, which begins 45 pixels higher.
+
+    Four rows with one line of text and two of detail need about 846 pixels. The check used to allow
+    856, the room down to the footer line, and on the stage page the last 35 pixels were under the band.
+    """
+    detail = ("word " * 30)[:89] + "."
+    blocks = tuple(fact(name, "One line of text.", detail=detail) for name in ("a", "b", "c", "d"))
+    needed = head_height("Label") + 48.0 + sum(row_height(block) for block in blocks)
+    assert ROWS_ROOM_PX < needed <= 856.0, needed
+    problems = problems_for(blocks=blocks)
+    assert len(problems) == 1
+    assert "too tall" in problems[0] and f"a slide has {ROWS_ROOM_PX:.0f}" in problems[0]
+    assert problems_for(blocks=blocks[:3]) == []
+
+
+def test_the_room_for_rows_ends_where_the_stage_pages_band_begins() -> None:
+    """The number in the composer is worked out from two style sheets. If one of them moves, this fails."""
+    band = re.search(r"\.bottom \{\s*position: absolute; left: 0; top: (\d+)px", STAGE_STYLE_FILE.read_text(encoding="utf-8"))
+    padding = re.search(r"^section \{\s*padding: (\d+)px", DECK_STYLE_FILE.read_text(encoding="utf-8"), re.MULTILINE)
+    assert band and padding, "the band of the stage page or the padding of a slide is no longer where this test looks"
+    assert ROWS_ROOM_PX == int(band.group(1)) - int(padding.group(1))
+
+
+def test_a_flag_under_the_label_counts_towards_the_height_of_its_row() -> None:
+    """A label and a flag are two lines of 44 pixels. Without a detail that is taller than the text beside them."""
+    plain = fact("a", "One line of text.")
+    flagged = fact("a", "One line of text.", flag="vendor claim")
+    assert row_height(plain) == pytest.approx(46.0 + 44.0)
+    assert row_height(flagged) == pytest.approx(46.0 + 88.0)
+    # Beside a text with a detail the flag is almost free: the two columns are nearly the same height.
+    detailed = fact("a", "One line of text.", detail="One line of detail.")
+    assert row_height(replace(detailed, flag="vendor claim")) - row_height(detailed) == pytest.approx(88.0 - 86.1)
+    # A flag too long for one line under the label takes two. 33 capitals fit, and the flag is set in capitals.
+    assert row_height(fact("a", "T.", flag="x" * 33)) == pytest.approx(46.0 + 88.0)
+    assert row_height(fact("a", "T.", flag="xxxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxxx")) == pytest.approx(46.0 + 132.0)
+    assert row_height(fact("a", "T.", flag="   ")) == pytest.approx(46.0 + 44.0)
+
+
 def test_check_library_does_not_change_the_deck() -> None:
     deck = make_deck()
     before = (deck.blocks, deck.headlines, deck.layouts)
@@ -923,7 +1031,8 @@ def test_library_every_block_can_be_shown(real: Deck) -> None:
         section = parse(render_offer(offer((block.id, partner.id), "rows"), real))
         row = section.all("row")[0]
         assert row.one("n").text == "1"
-        assert row.tags("h3")[0].text == block.label
+        assert row.tags("h3")[0].own_text == block.label
+        assert [span.text for span in row.tags("h3")[0].all("label")] == ([block.flag] if block.flag else [])
         assert row.elements[2].elements[0].text == block.text
         assert [node.text for node in row.all("fix")] == ([block.detail] if block.detail else [])
         left, right = foot_spans(section)
@@ -941,6 +1050,7 @@ def test_library_every_set_of_numbers_can_be_shown(real: Deck) -> None:
         assert [node.text for node in section.all("num")] == [block.text for block in chosen]
         flags = {block.flag for block in chosen if block.flag}
         assert set(filter(None, foot_spans(section)[1].split("; "))) == flags
+        assert body_flags(section) == [[block.flag] if block.flag else [] for block in chosen]
 
 
 def test_library_numbers_layout_refuses_every_other_kind(real: Deck) -> None:
@@ -969,7 +1079,8 @@ def test_library_any_offer_the_rules_could_make_is_drawn_with_its_flags(data: st
     section = parse(render_offer(offer(tuple(block.id for block in chosen), "rows"), deck))
 
     assert [row.one("n").text for row in section.all("row")] == [str(n) for n in range(1, count + 1)]
-    assert [node.text for node in section.tags("h3")] == [block.label for block in chosen]
+    assert [node.own_text for node in section.tags("h3")] == [block.label for block in chosen]
+    assert body_flags(section) == [[block.flag] if block.flag else [] for block in chosen]
     left, right = foot_spans(section)
     for block in chosen:
         assert block.source in left

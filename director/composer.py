@@ -92,12 +92,18 @@ def render_offer(offer: ComposedOffer, deck: Deck) -> str:
     The section carries `class="composed"` and `data-layout`, the id of the layout. Inside are a
     head (the label "Composed from prepared blocks" and the headline from `director.rules.offer_title`),
     the blocks, and a footer with the distinct sources of the blocks on the left and their distinct
-    flags on the right, so every flag of every block on the slide is visible on the slide.
+    flags on the right.
 
-    - `numbers` shows two or three stat blocks as big numbers: the block's text in `.num`, its
-      label and detail together in `.what`.
-    - `rows` shows two to four blocks of any kind as numbered rows: the label in an `h3`, the
-      text in a `p` and the detail, when there is one, in a `p.fix`.
+    A flag such as "vendor claim" also stands with its own block, as a small caption. The footer
+    alone is not enough: on the stage page the tray covers the footer line of every slide, and a
+    composed slide is only ever shown there. Beside the block the flag also says which of the
+    blocks it is about.
+
+    - `numbers` shows two or three stat blocks as big numbers: the block's text in `.num`, and its
+      label, detail and flag together in `.what`.
+    - `rows` shows two to four blocks of any kind as numbered rows: the label in an `h3`, with
+      the flag on a line of its own under it, the text in a `p` and the detail, when there is
+      one, in a `p.fix`.
 
     All text is HTML-escaped. Raises `ComposeError`, with a plain sentence, when the layout is not
     in the deck or cannot be drawn, when the offer has no blocks, names a block the deck does not
@@ -198,13 +204,20 @@ def _numbers(blocks: Sequence[Block]) -> str:
 
 
 def _what(block: Block) -> str:
-    """The lines under a big number: the block's label as a small caption, then its detail."""
+    """The lines under a big number: the block's label as a small caption, then its detail, then its flag."""
     parts = []
     if block.label.strip():
         parts.append(f'<span class="label">{_html(block.label)}</span>')
     if block.detail.strip():
         parts.append(_html(block.detail))
+    if block.flag.strip():
+        parts.append(_flag(block))
     return "<br>".join(parts)
+
+
+def _flag(block: Block) -> str:
+    """A block's flag as a small caption, to stand in the body of the slide with the block it is about."""
+    return f'<span class="label">{_html(block.flag.strip())}</span>'
 
 
 def _rows(blocks: Sequence[Block]) -> str:
@@ -214,8 +227,11 @@ def _rows(blocks: Sequence[Block]) -> str:
         # Code keeps its fixed-width type. Every other kind is set as plain text.
         text_class = ' class="mono"' if block.kind == "code" else ""
         detail = f'<p class="fix">{_html(block.detail)}</p>' if block.detail.strip() else ""
+        # The flag goes under the label, in the column that has room: a row is as tall as its text and
+        # detail, and a label is one line.
+        flag = f"<br>{_flag(block)}" if block.flag.strip() else ""
         rows.append(
-            f'<div class="row"><p class="n">{number}</p><h3>{_html(block.label)}</h3>'
+            f'<div class="row"><p class="n">{number}</p><h3>{_html(block.label)}{flag}</h3>'
             f"<div><p{text_class}>{_html(block.text)}</p>{detail}</div></div>"
         )
     return f'<div class="rows">{"".join(rows)}</div>'
@@ -287,12 +303,15 @@ _DETAIL_LINE_PX = 33.6
 
 _HEADLINE_LINE_CHARS = 44  # 1664 pixels of 84 pixel display type
 _LABEL_LINE_CHARS = 28  # 520 pixels of 40 pixel display type
+_FLAG_LINE_CHARS = 33  # 520 pixels of 24 pixel fixed-width capitals, spaced out by 0.04 em: exact
 _TEXT_LINE_CHARS = 66  # 968 pixels of 30 pixel text type
 _DETAIL_LINE_CHARS = 65  # 968 pixels of 24 pixel fixed-width type: exact, not an estimate
 
-ROWS_ROOM_PX = 856.0
-"""Height for a head and its rows before they run into the footer: from the top padding (128)
-down to the upper edge of a one-line footer (984). The deck's own padding ends 64 pixels higher."""
+ROWS_ROOM_PX = 811.0
+"""Height for a head and its rows: from the top padding (128) down to y 939, where the band with
+the talking points and the tray begins on the stage page (`.bottom` in stage/ui-style.js). A
+composed slide is only ever shown on that page, and the tray is how it is offered, so the band is
+up whenever one shows. The footer line begins 45 pixels lower, at 984, and lies under the band."""
 
 
 def check_library(deck: Deck) -> list[str]:
@@ -446,7 +465,9 @@ def row_height(block: Block) -> float:
     text = _lines(block.text, _TEXT_LINE_CHARS) * _TEXT_LINE_PX
     if _filled(block.detail):
         text += _DETAIL_GAP_PX + _lines(block.detail, _DETAIL_LINE_CHARS) * _DETAIL_LINE_PX
-    label = _lines(block.label, _LABEL_LINE_CHARS) * _LABEL_LINE_PX
+    # A flag stands under the label, in capitals. Each of its lines is as tall as a line of the label.
+    flag = _lines(block.flag.upper(), _FLAG_LINE_CHARS) if _filled(block.flag) else 0
+    label = (_lines(block.label, _LABEL_LINE_CHARS) + flag) * _LABEL_LINE_PX
     return _ROW_EDGES_PX + max(label, text)
 
 

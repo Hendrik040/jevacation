@@ -6,7 +6,7 @@ Every tick, the deck sends 12 seconds of speech to the API, with one question pe
 
 A guardrail is a gate with a threshold. Because the number is calibrated, a threshold of 0.7 means something, and the guardrail lives in your config. It sits next to sandboxing, never instead of sandboxing.
 
-A companion Noul checks a Choice, and composite scoring adds up small answers. With confidence-gated routing, an unsure answer means stay. Every System One model has jaggedness, and TypeSafe lists that jaggedness openly. Composite scoring, a companion Noul and confidence-gated routing all come from the docs.
+A companion Noul checks a Choice, and composite scoring adds up small answers. Routing by probability sets a higher bar for risky moves. Every System One model has jaggedness, and TypeSafe lists that jaggedness openly. Composite scoring, a companion Noul and routing by probability come from the docs.
 
 My pet Henni picks her next move this way, and krackedtools sorts its homepage with one SDK call. The Intelliprompter cookbook showed me the loop. At CodeRabbit, customers got stuck on the config page, so one text box now builds the config page for them. Henni, Hendrik, krackedtools, CodeRabbit and the Intelliprompter are my examples.
 

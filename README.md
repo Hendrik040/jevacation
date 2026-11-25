@@ -22,7 +22,7 @@ The loop starts from TypeSafe's [Intelliprompter cookbook](https://docs.typesafe
 | | |
 | --- | --- |
 | Built | The director (speech window, questions, rules, loop, server, recorder), the stage page, the replay, the rehearsal, a command that speaks the run-through to the open page, two speech-to-text adapters (Chrome's built-in recognition and a local Whisper server), and a benchmark that compares the two |
-| Tested | About 4,700 Python tests and 257 browser tests. All of them run against stand-ins for Jev and for the speech engines. Eighteen of the browser tests drive the real director, most of them together with the real stage page |
+| Tested | About 4,800 Python tests and 293 browser tests. All of them run against stand-ins for Jev and for the speech engines. Eighteen of the browser tests drive the real director, most of them together with the real stage page |
 | Not done yet | No request has been sent to the real Jev so far. Every number below about how well the deck follows a talk comes from the simulated client, which matches words and says nothing about Jev's judgment. The latency measurement has not been run. The benchmark has not heard a real voice yet: neither Chrome's recognition nor a Whisper server has been run with it |
 
 ## Try it without an API key
@@ -172,6 +172,8 @@ Every `python -m director` command takes `--deck` and `--settings`. The benchmar
 
 The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. That holds while a composed slide is up too: the page draws it again over the deck slide it was shown on, and the slide keys move from there. A slide change that arrives while the page is still loading the deck is kept and applied as soon as the slides are drawn. A page that loses its connection in the middle of a sentence goes on with that sentence when it is back, so nothing is heard twice. Speaker notes are cut out before anything is served, because the room sees this page.
 
+The band at the bottom, with the talking points and the tray, covers the footer line of every slide, which is where the deck names its sources. `t` takes the band away and shows the line. Nothing that the room must see is left to that line: the two numbers on the slide `why` say "per TypeSafe" beside them, and on a composed slide a flag such as "vendor claim" stands with the block it is about, under the big number or under the label of the row. `check` makes sure the rows of a composed slide end above the band.
+
 The badges at the top left say what the presenter has to know: the mode, a pause, the countdown after a slide key, the microphone, and "Manual mode: use the arrow keys" when Jev has stopped answering. The short ones are never cut. When many are up, the microphone badge is the one that is shortened (its whole message is at the bottom of the screen), and the session totals at the right shrink to the cost alone rather than be covered.
 
 If the director has to be started again in the middle of a talk, the page keeps the slide that is on screen and reports it, and the new director follows. The page does the same when a slide key was pressed while the director was away. The mode and the pause state are the new director's to say. It starts in talk mode and running, so press `q` again if the talk was in Q&A.
@@ -289,6 +291,25 @@ The two picture scripts use the Playwright that the browser tests install, which
 | `settings.toml` | Every threshold and timer |
 | `brand-kit/` | Visual tokens and components inspired by TypeSafe's public site |
 | `tools/` | The slide generator and the screenshot scripts |
+
+## Sources
+
+What the slides and this page say about Jev comes from the pages below, read on 24 and 25 November 2026. The numbers are TypeSafe's own: this project has measured nothing until `measure` has been run with a key.
+
+| Source | What is taken from it |
+| --- | --- |
+| [Models](https://docs.typesafe.ai/models.md) | The price of $0.042 per million input tokens, with output tokens free, and the limits: 64k tokens for a request, 32k for one question with the state, 255 options for a Choice, 10 levels for a Score |
+| [How to build with System One](https://docs.typesafe.ai/concepts/how-to-build-with-system-one.md) | "About 100 ms" for most calls, and that answers are there to drive `if` statements and thresholds in code |
+| [Confidence](https://docs.typesafe.ai/confidence.md) | 0.7 and 0.3 as starting thresholds, and that an action with worse consequences gets a stricter one |
+| The six pattern pages: [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md), [screen with a Noul first](https://docs.typesafe.ai/patterns/noul-screen.md), [companion Noul](https://docs.typesafe.ai/patterns/companion-noul.md), [routing by confidence](https://docs.typesafe.ai/patterns/confidence-routing.md), [routing by probability](https://docs.typesafe.ai/patterns/probability-routing.md), [composite scoring](https://docs.typesafe.ai/patterns/composite-scoring.md) | The slide `patterns` and the shape of the loop: every question in one request, `still_on_topic` read before anything else, a yes/no beside each Choice, the guard on a coverage Score, a higher bar for a riskier move, and a Score of its own for each talking point |
+| [Model jaggedness](https://docs.typesafe.ai/model-jaggedness.md) | What Jev is weak at, on the slide `not-for` and in the blocks about its limits |
+| [Intelliprompter cookbook](https://docs.typesafe.ai/cookbooks/intelliprompter.md) | The loop this one starts from: ask when the transcript has changed and no request is out, one Score with five levels per talking point, covered from 2.5 on its scale of 1 to 5 |
+| [LangChain's TypeSafe provider page](https://docs.langchain.com/oss/python/integrations/providers/typesafe) | That the integration named on the slide `flow` exists |
+| [OpenRouter's listing of Jev 1.14](https://openrouter.ai/models/typesafe/jev-1.14) | The same price from a second place, and median latencies of 0.08 and 0.13 s on the day it was read |
+| [eesel's review](https://www.eesel.ai/blog/jev-ultrafast) | The range of 70 to 500 ms end to end. The review gives it as TypeSafe's figure, not as a measurement of its own |
+| [CodeRabbit's post about "The Merge" episode with TypeSafe](https://coderabbit.ai/blog/the-merge-typesafe-jev-smart-if-statements) | "A smart if statement" as TypeSafe's way of putting it, and once more that the latency figures are the vendor's |
+
+`tests/unit/test_deck_facts.py` holds the sentences the deck says about its own rules against the rules and the settings, so a changed threshold cannot leave a false sentence on a slide. It cannot check the pages above: what they said on those two days is recorded here and in that file.
 
 ## Notes
 

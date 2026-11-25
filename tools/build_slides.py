@@ -116,12 +116,12 @@ add("why", "", '''
 <h2>A Decision Cheap Enough To Make On Every Event</h2>
 </div>
 <div class="stats">
-<div class="stat in" style="--i:0"><p class="num">~100 ms</p><p class="what">Most calls, per TypeSafe. Reviews quote 70 to 500 ms end to end.</p></div>
-<div class="stat in" style="--i:1"><p class="num">$0.042</p><p class="what">Per million input tokens. Output is free, because the output is an answer, not text.</p></div>
+<div class="stat in" style="--i:0"><p class="num">~100 ms</p><p class="what">Most calls, per TypeSafe. Their range end to end: 70 to 500 ms.</p></div>
+<div class="stat in" style="--i:1"><p class="num">$0.042</p><p class="what">Per million input tokens, per TypeSafe. Output is free. It is an answer, not text.</p></div>
 <div class="stat in" style="--i:2"><p class="num">Typed</p><p class="what">A choice, a score, or a yes/no probability. Nothing to parse, nothing to retry.</p></div>
 </div>
 <p class="lede">That moves judgment out of the chat box and into the loop: every request, every row, every keystroke.</p>''',
-    "Why care: speed and price change WHERE you can afford judgment. You stop saving the model for the big moments and start calling it inside ordinary code paths. Speed and price are vendor numbers; say so. I will show my own measured numbers in the demo. [Replace with your measured latency once phase 0 is done.]",
+    "Why care: speed and price change WHERE you can afford judgment. You stop saving the model for the big moments and start calling it inside ordinary code paths. Speed and price are vendor numbers; say so. The range of 70 to 500 ms is TypeSafe's own number too: the reviews repeat it, they did not measure it. TypeSafe gives no reason why output tokens are free, so do not say \"because\". I will show my own measured numbers in the demo. [Replace with your measured latency once phase 0 is done.]",
     foot_l="Sources: TypeSafe, OpenRouter listing, eesel review. Vendor numbers.", foot_r="Opening")
 
 add("you", "", f'''
@@ -368,14 +368,16 @@ add("fanout-live", "", f'''
     foot_l="Sources: TypeSafe docs, speculative fan-out and the Intelliprompter cookbook", foot_r="Putting it together")
 
 # The word is kept on one line: a line that ends in "hand-" reads badly from the back of a room.
+# The six names are the titles of the six pattern pages of TypeSafe's docs, as read on 2026-11-25.
+# tests/unit/test_deck_facts.py plays the sentences beside them against the rules.
 HAND_OFF = '<span style="white-space:nowrap">hand-off</span>'
 patterns = [
     ("Speculative fan-out", "One yes/no question per slide in every request. Most answers are never used."),
     ("Screen with a Noul first", f"Still on this topic? A yes keeps the slide. Only a spoken {HAND_OFF} gets past it."),
     ("Companion Noul", "A Choice always picks something. A yes/no beside it asks if any option fits."),
-    ("Confidence-gated routing", "The bar follows the risk: 0.5 once a slide is finished, 0.7 before that, 0.85 to jump."),
-    ("Routing by probability", f"One answer never moves a slide. A second tick, a {HAND_OFF} or the checklist has to agree."),
-    ("Composite scoring", "Each talking point gets a score. Code weighs must-say against nice-to-have."),
+    ("Routing by confidence", 'A score is not trusted alone. At 0.5 or more on "not mentioned", a talking point stays open.'),
+    ("Routing by probability", "The bar follows the risk: 0.5 once a slide is finished, 0.7 before that, 0.85 to jump."),
+    ("Composite scoring", "Each talking point is scored on its own. Code calls a slide finished when every must-say one is covered."),
 ]
 add("patterns", "", '''
 <div class="head">
@@ -385,8 +387,8 @@ add("patterns", "", '''
 <div class="rules">''' + "".join(
     f'<div class="rule-label in" style="--i:{i}"><p class="label">{name}</p><p class="claim">{use}</p></div>'
     for i, (name, use) in enumerate(patterns)) + '''</div>
-<p class="note">Nothing here is new. Each part of the loop is a pattern from TypeSafe's docs, used once.</p>''',
-    "For the engineers who read the docs: every part of the loop that drives this deck is one of TypeSafe's six documented patterns. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. The companion Noul guards the two Choices used for composed slides in the Q and A. Confidence gating means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. Probability routing is why one confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
+<p class="note">Nothing here is new. All six patterns from TypeSafe's docs are at work in this one loop.</p>''',
+    "For the engineers who read the docs: all six of TypeSafe's documented patterns are at work in the loop that drives this deck. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. In the docs the screen is a request of its own that runs first. Here it rides in the same request as everything else, and code reads it first. The companion Noul guards the two Choices used for composed slides in the Q and A. Routing by confidence is the guard on the checklist: a coverage score is a mean over the levels, so a talking point stays open while \"not mentioned\" has half the probability or more. Routing by probability means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. One confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook: every point is scored on its own, and code calls the slide finished when every must-say point is covered. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
     foot_l="Source: TypeSafe docs, patterns", foot_r="Putting it together")
 
 add("demo", "dark", f'''

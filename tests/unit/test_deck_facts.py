@@ -19,8 +19,10 @@ from pathlib import Path
 
 import pytest
 
+from director import keys
 from director.config import load_settings
-from director.rules import Rules
+from director.questions import build_questions
+from director.rules import NOT_MENTIONED_WINS, Rules
 from tests.helpers import answers, make_deck
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,8 +36,26 @@ T0 = 100.0
 """A time at which a `Rules` made at time zero is past every timer."""
 
 SCREEN_CLAIM = "A yes keeps the slide. Only a spoken hand-off gets past it."
-SECOND_SIGNAL_CLAIM = "One answer never moves a slide. A second tick, a hand-off or the checklist has to agree."
-"""Two sentences of the slide `patterns`, as they stand on screen."""
+GUARD_CLAIM = 'A score is not trusted alone. At 0.5 or more on "not mentioned", a talking point stays open.'
+COMPOSITE_CLAIM = "Each talking point is scored on its own. Code calls a slide finished when every must-say one is covered."
+"""Three sentences of the slide `patterns`, as they stand on screen. A fourth names the bars, and
+`test_the_patterns_slide_states_the_bars_the_rules_use` builds it from the settings."""
+
+SECOND_SIGNAL_CLAIM = "One confident answer never moves a slide on its own"
+SECOND_SIGNALS = "a second tick, a spoken hand-off or the checklist has to agree."
+"""What the presenter says on that slide about a single answer: it is in the speaker notes, in a
+talking point and in the practice text, and no longer on screen."""
+
+PATTERN_PAGES = (
+    "Speculative fan-out",
+    "Screen with a Noul first",
+    "Companion Noul",
+    "Routing by confidence",
+    "Routing by probability",
+    "Composite scoring",
+)
+"""The titles of the six pattern pages of TypeSafe's documentation (docs.typesafe.ai/patterns/),
+as read on 2026-11-25. A test cannot read them again, so this is the record of what was read."""
 
 NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
@@ -134,7 +154,7 @@ def test_the_talk_states_the_same_bars_wherever_it_names_them(
     jump = f"{t.other_started:g} for any other slide"
     places = {
         "the speaker notes of the slide patterns (tools/build_slides.py)": slides["patterns"]["notes"],
-        "the talking point patterns.confidence-gating (deck/talk.json)": points["patterns.confidence-gating"],
+        "the talking point patterns.probability-routing (deck/talk.json)": points["patterns.probability-routing"],
         "the practice text of the slide patterns (deck/rehearsal.json)": practice["patterns"],
     }
     for where, text in places.items():
@@ -157,8 +177,8 @@ def test_the_practice_text_says_the_talking_points_about_the_rules_word_for_word
     """The simulated practice talk can only cover a point the practice text really says."""
     assert points["fanout-live.two-signals"] in practice["fanout-live"]
     assert points["patterns.second-signal"] in practice["patterns"]
-    # The practice text opens this one differently ("Take confidence gating."), and says the rest as written.
-    lead, claim = points["patterns.confidence-gating"].split(" means ", 1)
+    # The practice text opens this one differently ("Take routing by probability."), and says the rest as written.
+    lead, claim = points["patterns.probability-routing"].split(" means ", 1)
     assert lead.lower() in practice["patterns"].lower() and claim.lower() in practice["patterns"].lower()
 
 
@@ -183,7 +203,39 @@ PRICE_DONE = {"price.per_million": 1.0, "price.output_free": 1.0}
 def test_the_sentences_about_the_rules_are_on_the_slide(slides: dict[str, dict]) -> None:
     """The tests below are about these sentences. If the slide says something else, they must be read again."""
     text = slides["patterns"]["text"]
-    assert SCREEN_CLAIM in text and SECOND_SIGNAL_CLAIM in text
+    for claim in (SCREEN_CLAIM, GUARD_CLAIM, COMPOSITE_CLAIM):
+        assert claim in text, f"The slide patterns (tools/build_slides.py) no longer says: {claim}"
+
+
+def test_the_presenter_says_that_one_answer_never_moves_a_slide(
+    slides: dict[str, dict], points: dict[str, str], practice: dict[str, str]
+) -> None:
+    """The sentence about a single answer is spoken, not shown. The tests below play it against the rules."""
+    places = {
+        "the speaker notes of the slide patterns (tools/build_slides.py)": slides["patterns"]["notes"],
+        "the talking point patterns.second-signal (deck/talk.json)": points["patterns.second-signal"],
+        "the practice text of the slide patterns (deck/rehearsal.json)": practice["patterns"],
+    }
+    for where, text in places.items():
+        assert SECOND_SIGNAL_CLAIM in text and SECOND_SIGNALS in text, where
+
+
+def test_the_slide_names_the_six_patterns_by_the_titles_of_their_pages(slides: dict[str, dict]) -> None:
+    """Each row of the slide carries the title of one pattern page, in the order of the list above.
+
+    The slide used to call one of them "Confidence-gated routing", which is the title of a link on
+    another page, and it put the sentence about the bars under it. The page with that subject is
+    "Routing by probability". "Routing by confidence" is about a Score.
+    """
+    text = slides["patterns"]["text"]
+    places = [text.find(title) for title in PATTERN_PAGES]
+    assert all(place >= 0 for place in places), dict(zip(PATTERN_PAGES, places))
+    assert places == sorted(places)
+    assert "Confidence-gated" not in text and "confidence gating" not in slides["patterns"]["notes"].lower()
+    bars = text[text.find("Routing by probability") : text.find("Composite scoring")]
+    assert "The bar follows the risk" in bars, "the bars belong to the row Routing by probability"
+    guard = text[text.find("Routing by confidence") : text.find("Routing by probability")]
+    assert GUARD_CLAIM in guard, "the guard on a Score belongs to the row Routing by confidence"
 
 
 def test_a_yes_to_still_on_topic_keeps_the_slide_whatever_else_jev_says(settings) -> None:
@@ -219,13 +271,13 @@ def test_only_a_spoken_hand_off_gets_past_a_yes_to_still_on_topic(settings) -> N
 def test_one_answer_never_moves_a_slide(settings, single: dict) -> None:
     r = new_rules(settings)
     d = r.tick(answers(**single), T0)
-    assert not moved(d), f"{SECOND_SIGNAL_CLAIM!r} is on the slide patterns, and one answer moved the slide: {d.rule}"
+    assert not moved(d), f"{SECOND_SIGNAL_CLAIM!r} is said on the slide patterns, and one answer moved the slide: {d.rule}"
 
 
 def test_a_second_tick_a_hand_off_or_the_checklist_is_what_agrees(settings) -> None:
     t = settings.thresholds
     assert t.next_ticks >= 2 and t.other_ticks >= 2, (
-        f"{SECOND_SIGNAL_CLAIM!r} is on the slide patterns. With next_ticks or other_ticks at 1 it is false."
+        f"{SECOND_SIGNAL_CLAIM!r} is said on the slide patterns. With next_ticks or other_ticks at 1 it is false."
     )
 
     # A second tick: the next slide at its bar, tick after tick.
@@ -263,6 +315,51 @@ def test_each_bar_is_where_the_slide_says_it_is(settings) -> None:
 
     assert ever_moves(dict(started={"limits": t.other_started}))
     assert not ever_moves(dict(started={"limits": below(t.other_started)}))
+
+
+def test_a_talking_point_stays_open_while_not_mentioned_has_half_the_probability(settings) -> None:
+    """"At 0.5 or more on "not mentioned", a talking point stays open", hit exactly and missed by a hair."""
+    assert f"At {NOT_MENTIONED_WINS:g} or more" in GUARD_CLAIM, (
+        f"director.rules.NOT_MENTIONED_WINS is {NOT_MENTIONED_WINS:g}, and the slide patterns names another number"
+    )
+    point = "price.per_million"
+    full = {point: 1.0}
+
+    r = new_rules(settings)
+    r.tick(answers(covered=full, not_mentioned={point: NOT_MENTIONED_WINS}), T0)
+    assert point not in r.covered, "the highest coverage there is, and the point must still be open"
+    r.tick(answers(covered=full, not_mentioned={point: 1.0}), T0 + 1)
+    assert point not in r.covered
+    r.tick(answers(covered=full, not_mentioned={point: math.nextafter(NOT_MENTIONED_WINS, -math.inf)}), T0 + 2)
+    assert point in r.covered
+
+    # The guard needs the probability of the lowest level. An answer without one follows its coverage.
+    r = new_rules(settings)
+    r.tick(answers(covered={point: settings.thresholds.covered_at}), T0)
+    assert point in r.covered
+
+
+def test_a_slide_is_finished_when_every_must_say_point_is_covered_and_only_then(settings) -> None:
+    """"Each talking point is scored on its own. Code calls a slide finished when every must-say one is covered."""
+    deck = make_deck()
+    asked = build_questions(deck=deck, on_screen="price", mode="talk", covered=(), tick=0)
+    scores = {name: question for name, question in asked.items() if name.startswith(keys.COVERED)}
+    points_of_price = [point.id for point in deck.slide("price").points]
+    assert sorted(scores) == sorted(keys.covered_key(point_id) for point_id in points_of_price)
+    assert {question["type"] for question in scores.values()} == {"score"}, "every talking point is a Score of its own"
+
+    # One must-say point and the nice-to-have point: a covered nice-to-have does not stand in for a must-say.
+    r = new_rules(settings)
+    r.tick(answers(covered={"price.per_million": 1.0, "price.compare": 1.0}), T0)
+    assert not r.finished("price")
+
+    # Both must-say points, and the nice-to-have point never mentioned: finished.
+    r = new_rules(settings)
+    r.tick(answers(covered=PRICE_DONE), T0)
+    assert r.finished("price") and "price.compare" not in r.covered
+
+    # A slide without a must-say point is never finished: there is nothing to tick off.
+    assert not new_rules(settings, on_screen="limits").finished("limits")
 
 
 def test_staying_put_is_the_default(settings) -> None:

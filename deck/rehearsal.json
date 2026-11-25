@@ -29,7 +29,7 @@
       "say": [
         "So why should you care? Two reasons: speed and price.",
         "Most calls come back in about 100 milliseconds, according to TypeSafe.",
-        "And it costs about four cents per million input tokens. Output is free, because the output is an answer and not text.",
+        "And it costs about four cents per million input tokens, and output tokens are free. The output is an answer, not text.",
         "Those are vendor numbers, not my own measurements. I'll show you what I measured in the demo later.",
         "Together they change where you can afford judgment.",
         "It moves out of the chat box and into ordinary code paths: every request, every row, every keystroke."
@@ -253,8 +253,8 @@
       "slide": "patterns",
       "say": [
         "For the engineers who read the docs: nothing here is new.",
-        "Every part of the loop that drives this deck is one of the six patterns that TypeSafe documents.",
-        "Take confidence gating. The bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
+        "All six patterns from TypeSafe's docs are at work in the one loop that drives this deck.",
+        "Take routing by probability. The bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
         "Or the companion Noul. A Choice always picks something, so a yes or no beside it asks whether any option fits.",
         "One confident answer never moves a slide on its own, because a second tick, a spoken hand-off or the checklist has to agree.",
         "And composite scoring is my talking-point checklist. Six patterns from the docs, one loop."

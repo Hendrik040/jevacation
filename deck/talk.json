@@ -16,7 +16,7 @@
     "speculative fan-out",
     "companion Noul",
     "composite scoring",
-    "confidence-gated routing",
+    "routing by probability",
     "decision model",
     "typed answers",
     "guardrail",
@@ -87,7 +87,7 @@
         },
         {
           "id": "why.cheap",
-          "text": "The price is about four cents per million input tokens, and output is free because the output is an answer and not text."
+          "text": "The price is about four cents per million input tokens, and output tokens are free."
         },
         {
           "id": "why.in-the-loop",
@@ -459,15 +459,15 @@
       ]
     },
     "patterns": {
-      "topic": "the six patterns from the TypeSafe docs that make up the loop, such as companion Noul and composite scoring",
+      "topic": "the six patterns from the TypeSafe docs at work in the loop, such as companion Noul and composite scoring",
       "points": [
         {
           "id": "patterns.all-documented",
-          "text": "Every part of the loop that drives this deck is one of the six patterns documented by TypeSafe."
+          "text": "All six patterns from TypeSafe's docs are at work in the one loop that drives this deck."
         },
         {
-          "id": "patterns.confidence-gating",
-          "text": "Confidence gating means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
+          "id": "patterns.probability-routing",
+          "text": "Routing by probability means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, and 0.85 for any other slide.",
           "must": false
         },
         {
