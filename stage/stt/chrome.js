@@ -45,11 +45,14 @@ const FATAL_ERRORS = {
   "service-not-allowed": (adapter) =>
     adapter.usesOnDevice
       ? `Chrome may not use on-device recognition for ${adapter.lang}. ` +
-        "Install the language pack for on-device recognition, or turn the on-device option off, then start listening again."
+        "Install the language pack for on-device recognition, or turn the on-device option off. " +
+        "Then start listening again."
       : "Chrome may not use its speech recognition service on this page. " +
-        "Allow microphone access, and if on-device recognition is switched on, install its language pack. Then start listening again.",
+        "Allow microphone access, and if on-device recognition is switched on, install its language pack. " +
+        "Then start listening again.",
   "language-not-supported": (adapter) =>
-    `Chrome cannot recognise speech in the language ${adapter.lang}. Choose another language, then start listening again.`,
+    `Chrome cannot recognise speech in the language ${adapter.lang}. ` +
+    "Choose another language, then start listening again.",
 };
 
 /** Errors after which a new session is started, with the detail shown while it restarts. */

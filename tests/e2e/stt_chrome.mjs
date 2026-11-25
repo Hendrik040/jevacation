@@ -534,7 +534,7 @@ describe("chrome adapter: restarting", () => {
     ],
     [undefined, /^Chrome did not start listening\. /],
   ]) {
-    test(`when Chrome never listens (${code || "no error"}), start() gives up after three tries with a plain message`, async () => {
+    test(`when Chrome never listens (${code || "no error"}), start() gives up after three tries`, async () => {
       await withAdapter({}, {}, async (d) => {
         await d.start({ fireStart: false });
         for (const pause of [250, 500]) {

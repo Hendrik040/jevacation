@@ -81,6 +81,7 @@ from . import protocol
 from .clock import VirtualClock
 from .config import Settings
 from .loop import Director
+from .questions import build_questions, build_state
 from .recorder import Recorder
 from .types import Deck, JevClient, JevError, JevResult, Questions, TickRecord
 
@@ -108,6 +109,8 @@ DEFAULT_WPM = 150.0
 DEFAULT_PAUSE_S = 1.0
 QA_WAIT_S = 4.0
 """How long the rehearsal waits after a question from the audience before it reads what happened."""
+_RETRY_S = 0.05
+"""The least time before a failed request is tried again when the settings have no floor."""
 
 _TOP_KEYS = ("wpm", "parts", "qa")
 _PART_KEYS = ("slide", "say", "pause_s")
@@ -556,6 +559,7 @@ class _Run:
         self._spoken: list[tuple[float, str]] = []
         """Every word of the script with the time it was spoken in full, for the report."""
         self.talk_ended_at: float | None = None
+        self._in_qa = False
 
     # ------------------------------------------------------------ what the page gets
 
@@ -594,7 +598,7 @@ class _Run:
                 part.reached = True
                 part.shown_at = shown.t
                 part.cause = f"rule:{shown.rule}" if shown.cause == "rule" else shown.cause
-        if shown.cause != "rule" or self.talk_ended_at is not None:
+        if shown.cause != "rule" or self._in_qa:
             return
         index = self._speaking(shown.t)
         if index < 0:
@@ -609,7 +613,8 @@ class _Run:
 
     def _said(self, now: float, words: int = 16) -> str:
         """The last words spoken in full by `now`."""
-        return " ".join(word for t, word in self._spoken if t <= now + 1e-9)[-400:].split(" ", 1)[-1] if words else ""
+        heard = [word for t, word in self._spoken if t <= now + 1e-9]
+        return " ".join(heard[-words:])
 
     # ------------------------------------------------------------------ the timeline
 
@@ -678,8 +683,8 @@ class _Run:
         if part.reached:
             return
         speaking = self._speaking(self.clock.now())
-        if speaking > index and self.on_screen == self.parts[speaking].slide:
-            # The deck went straight to the slide that is being spoken now. A presenter would not go back.
+        if self.on_screen in {later.slide for later in self.parts[index + 1 : speaking + 1]}:
+            # The deck went straight to a slide that has come up since. A presenter would not go back.
             part.cause = "skipped"
             return
         part.cause = "key"
@@ -698,46 +703,39 @@ class _Run:
             self.clock.set(t)
 
     async def play(self, until: float | None = None) -> None:
-        """Run the tick loop until every scheduled event has happened, and until `until` when given."""
+        """Run the tick loop until every scheduled event has happened, and until `until` when given.
+
+        This is `Director.run` without the sleeping: a request goes out as soon as the transcript
+        has changed, the floor has passed and no request is out. `tick_once` itself says whether
+        there is anything new to ask about.
+        """
         floor = self.settings.tick.floor_s
         while True:
             now = self.clock.now()
             ready_at = max(self._last_request_at + floor, self.backoff_until)
-            pending = self._next < len(self.events)
             if now < ready_at:
-                # Like the loop, wait out the floor. Speech that arrives in the meantime is heard.
-                if not pending and (until is None or now >= until):
-                    if not self._retry_wanted():
-                        return
+                # Wait out the floor, as the loop does. Speech that arrives in the meantime is heard.
                 await self.advance_to(ready_at)
                 continue
             record = await self.director.tick_once()
             if record is not None:
                 self._last_request_at = now
                 self._note_tick(record, now)
+                if record.error and self.clock.now() <= now and floor <= 0:
+                    # A request that fails in no time, with no floor, would be asked again at the
+                    # same instant for ever. On a real clock some time always passes.
+                    self.backoff_until = max(self.backoff_until, now + _RETRY_S)
                 continue
-            if pending:
+            if self._next < len(self.events):
                 await self.advance_to(self.events[self._next].t)
             elif until is not None and now < until:
                 await self.advance_to(until)
             else:
                 return
 
-    def _retry_wanted(self) -> bool:
-        """True when the last request failed, so the loop would ask again about the same words."""
-        return bool(self.records) and bool(self.records[-1].error) and len(self._failures_in_row()) < 5
-
-    def _failures_in_row(self) -> list[TickRecord]:
-        failures: list[TickRecord] = []
-        for record in reversed(self.records):
-            if not record.error:
-                break
-            failures.append(record)
-        return failures
-
     def _note_tick(self, record: TickRecord, asked_at: float) -> None:
         self.records.append(record)
-        if record.error or self.talk_ended_at is not None and asked_at >= (self.parts[-1].deadline if self.parts else 0.0):
+        if record.error or self._in_qa:
             return
         index = self._speaking(asked_at)
         if index >= 0:
@@ -748,6 +746,7 @@ class _Run:
     async def questions(self, wait_s: float) -> list[QaResult]:
         """The Q&A leg: every question on its own, with silence before it."""
         results: list[QaResult] = []
+        self._in_qa = True
         await self.director.set_mode("qa")
         home = self.on_screen if self.deck.has_slide(self.on_screen) else self.deck.slides[-1].id
         timers = self.settings.timers
@@ -1029,8 +1028,6 @@ def estimate(deck: Deck, settings: Settings, script: Mapping[str, Any], *, wpm: 
     slower than that. Tokens: the size of a typical request for each part's slide, at four
     characters a token. Both are rough and on the high side; the API reports the real numbers.
     """
-    from .questions import build_questions, build_state
-
     pace = float(wpm) if wpm is not None else float(script["wpm"])
     word_s = 60.0 / pace
     every = max(settings.tick.floor_s, word_s, 0.05)
@@ -1097,7 +1094,9 @@ def cmd_rehearse(
     from .deck import DeckError, load_deck
     from .jev import make_client
 
-    load_env_file(Path(".env"))
+    if not args.simulate:
+        # The key is only needed for a live run. Its value is never printed.
+        load_env_file(Path(".env"))
     try:
         settings = _settings(args.settings)
         deck = load_deck(args.deck)
@@ -1116,21 +1115,23 @@ def cmd_rehearse(
     async def close() -> None:
         await client.aclose()
 
-    if not client.simulated and not args.yes:
+    if not client.simulated:
         print(_announce(estimate(deck, settings, script, wpm=args.wpm, qa=bool(args.qa)), settings, script, bool(args.qa)))
-        has_terminal = sys.stdin.isatty() if interactive is None else interactive
-        if not has_terminal:
-            asyncio.run(close())
-            return _fail("Nothing was sent: there is no terminal to ask on. Run the command again with --yes to send without asking.")
-        try:
-            reply = (ask or input)("Send these requests? [y/N] ")
-        except (EOFError, KeyboardInterrupt):
-            reply = ""
-        if reply.strip().lower() not in ("y", "yes"):
-            asyncio.run(close())
-            return _fail("Nothing was sent.")
-    elif not client.simulated:
-        print(_announce(estimate(deck, settings, script, wpm=args.wpm, qa=bool(args.qa)), settings, script, bool(args.qa)))
+        if not args.yes:
+            has_terminal = sys.stdin.isatty() if interactive is None else interactive
+            if not has_terminal:
+                asyncio.run(close())
+                return _fail(
+                    "Nothing was sent: there is no terminal to ask on. "
+                    "Run the command again with --yes to send without asking."
+                )
+            try:
+                reply = (ask or input)("Send these requests? [y/N] ")
+            except (EOFError, KeyboardInterrupt):
+                reply = ""
+            if reply.strip().lower() not in ("y", "yes"):
+                asyncio.run(close())
+                return _fail("Nothing was sent.")
 
     try:
         recorder = Recorder(args.record) if args.record else None

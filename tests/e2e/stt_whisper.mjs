@@ -239,7 +239,7 @@ describe("whisper adapter: connecting", () => {
       const outcome = await start(page);
       assert.match(
         outcome,
-        /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached\. Start WhisperLiveKit with --pcm-input/,
+        /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached\. Start WhisperLiveKit with --pcm/,
       );
       assert.doesNotMatch(outcome, /TOP-SECRET-TOKEN|token=/);
       const status = await lastStatus(page);
@@ -268,7 +268,8 @@ describe("whisper adapter: connecting", () => {
         const outcome = await start(page);
         assert.equal(
           outcome,
-          `rejected: The Whisper server address ${url} is not a usable WebSocket address. It should look like ws://localhost:8000/asr.`,
+          `rejected: The Whisper server address ${url} is not a usable WebSocket address. ` +
+            "It should look like ws://localhost:8000/asr.",
         );
         assert.deepEqual(
           (await statuses(page)).map((s) => s.state),

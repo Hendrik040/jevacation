@@ -779,3 +779,991 @@ async def test_run_follows_a_key_press_during_a_request(make: Callable[..., Kit]
     await kit.advance(1.0)
     assert len(kit.jev.calls) == 2
     assert kit.jev.calls[1].state["on_screen"]["title"] == "Thank You"
+
+
+# ===================================================================== 6. pause, resume and the modes
+
+
+def status_message(**changes: Any) -> dict[str, Any]:
+    """A `status` message as the director sends it when all is well, with some fields replaced."""
+    return {"type": "status", "state": "ok", "mode": "talk", "paused": False, "detail": "", "errors": 0, **changes}
+
+
+async def test_pause_and_resume_tell_the_page_and_the_recording(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.say_words(8)
+    await kit.director.handle(protocol.parse({"type": "pause", "paused": True}))
+    assert kit.director.rules.paused is True
+    assert kit.outbox.messages == [status_message(paused=True)]
+
+    await kit.director.set_paused(True)
+    assert len(kit.outbox.messages) == 1, "pausing twice is one pause"
+    assert await kit.tick() is None
+
+    await kit.director.handle(protocol.parse({"type": "pause", "paused": False}))
+    assert kit.director.rules.paused is False
+    assert kit.outbox.messages == [status_message(paused=True), status_message(paused=False)]
+    assert await kit.tick() is not None, "the words said during the pause are asked about after it"
+    assert [(line["kind"], line["paused"]) for line in kit.lines("pause")] == [("pause", True), ("pause", False)]
+
+
+async def test_resuming_when_not_paused_changes_nothing(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.director.set_paused(False)
+    assert kit.outbox.messages == [] and kit.lines() == []
+
+
+@pytest.mark.parametrize("resume_before_the_answer", [False, True])
+async def test_pausing_during_a_request_makes_the_answer_stale(
+    make: Callable[..., Kit], resume_before_the_answer: bool
+) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    kit.jev.script(started("types"))
+    kit.jev.hold()
+    await kit.say_words(8)
+    task = kit.begin_tick()
+    await kit.jev.wait_for_request()
+    await kit.director.set_paused(True)
+    if resume_before_the_answer:
+        await kit.director.set_paused(False)
+    kit.jev.release()
+    record = await asyncio.wait_for(task, WAIT_S)
+
+    assert record is not None and record.decision.rule == "stale"
+    assert kit.director.rules.on_screen == "price" and kit.outbox.of("show") == []
+    assert kit.director.rules.streaks() == {}
+
+
+async def test_a_mode_switch_tells_the_page_and_changes_the_questions(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await goto(kit, "price")
+    await kit.spoken_tick()
+    kit.outbox.clear()
+
+    await kit.director.handle(protocol.parse({"type": "mode", "mode": "qa"}))
+    assert kit.director.rules.mode == "qa"
+    assert kit.outbox.messages == [status_message(mode="qa")], "a mode switch on a deck slide shows no other slide"
+    await kit.director.set_mode("qa")
+    assert len(kit.outbox.messages) == 1, "choosing the mode that is on already changes nothing"
+
+    await kit.spoken_tick()
+    await kit.director.set_mode("talk")
+    await kit.spoken_tick()
+    talk, qa, talk_again = (set(call.questions) for call in kit.jev.calls)
+    assert keys.HANDING_OFF in talk and keys.LAYOUT not in talk
+    assert keys.HANDING_OFF not in qa and keys.LAYOUT in qa and "about__b-maths" in qa
+    assert talk_again == talk
+    assert [message["mode"] for message in kit.outbox.of("tick")] == ["qa", "talk"]
+    assert [(line["kind"], line["mode"]) for line in kit.lines("mode")] == [("mode", "qa"), ("mode", "talk")]
+
+
+@pytest.mark.parametrize(("before", "after"), [("talk", "qa"), ("qa", "talk")])
+async def test_a_mode_switch_during_a_request_makes_the_answer_stale(
+    make: Callable[..., Kit], before: str, after: str
+) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode(before)  # type: ignore[arg-type]
+    kit.outbox.clear()
+    kit.jev.script(Reply(still=0.05, started={"end": 0.95}, blocks={"b-price": 0.95, "b-speed": 0.95}))
+    kit.jev.hold()
+    await kit.say_words(8)
+    task = kit.begin_tick()
+    await kit.jev.wait_for_request()
+    await kit.director.set_mode(after)  # type: ignore[arg-type]
+    kit.jev.release()
+    record = await asyncio.wait_for(task, WAIT_S)
+
+    assert record is not None and record.decision.rule == "stale" and record.mode == before
+    assert kit.director.rules.on_screen == "price" and kit.director.rules.offer is None
+    assert kit.outbox.kinds() == ["status", "tick"]
+
+    # The same words are asked about again, with the questions of the new mode.
+    record = await kit.tick()
+    assert record is not None and record.mode == after
+    assert (keys.LAYOUT in kit.jev.calls[-1].questions) == (after == "qa")
+
+
+async def test_leaving_qa_mode_on_a_composed_slide_returns_to_the_slide_before_it(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "types")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.director.accept_composed()
+    assert kit.director.rules.on_screen == COMPOSED
+    await kit.say_words(8)
+    await kit.clock.advance(0.5)
+    kit.outbox.clear()
+
+    await kit.director.set_mode("talk")
+    assert kit.director.rules.on_screen == "types" and kit.director.rules.mode == "talk"
+    assert kit.outbox.messages == [
+        {"type": "show", "slide": "types", "cause": "sync", "rule": "", "reason": "", "t": pytest.approx(kit.clock.now())},
+        status_message(mode="talk"),
+    ]
+    assert kit.director.window.on_this_slide() == "", "what was said on the composed slide is not said on this one"
+    last_two = kit.lines()[-2:]
+    assert [(line["kind"]) for line in last_two] == ["mode", "show"]
+    assert (last_two[1]["slide"], last_two[1]["cause"]) == ("types", "sync")
+
+    await kit.clock.advance(1.0)
+    await kit.say_words(8, start=10)
+    record = await kit.tick()
+    assert record is not None and record.on_screen == "types" and record.mode == "talk"
+
+
+async def test_a_mode_switch_empties_the_tray_slot(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    kit.outbox.clear()
+    await kit.director.set_mode("talk")
+    assert kit.director.rules.offer is None
+    assert kit.outbox.messages == [{"type": "composed", "offer": None}, status_message(mode="talk")]
+    assert kit.director.rules.on_screen == "price"
+
+
+# ====================================================================== 7. composed slides in Q&A mode
+
+
+async def test_qa_answers_that_fit_blocks_lead_to_a_composed_message(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await goto(kit, "price")
+    await kit.clock.advance(30.0)
+    await kit.director.set_mode("qa")
+    kit.outbox.clear()
+    reply = about("b-price", "b-speed", layout="numbers", headline="h-numbers")
+
+    for _ in range(kit.settings.thresholds.block_ticks - 1):
+        record = await kit.spoken_tick(reply)
+        assert record.decision.action == "stay"
+    assert kit.outbox.of("composed") == [], "the blocks have to fit on block_ticks ticks in a row"
+
+    record = await kit.spoken_tick(reply)
+    assert (record.decision.action, record.decision.rule) == ("offer_composed", "compose")
+    assert kit.outbox.kinds()[-2:] == ["composed", "tick"]
+    offer = kit.outbox.last("composed")["offer"]
+    assert set(offer) == {"slide", "title", "layout", "headline", "blocks", "html", "expires_in_s"}
+    assert (offer["slide"], offer["title"], offer["layout"], offer["headline"]) == (
+        "composed", "The Numbers", "numbers", "h-numbers",
+    )
+    assert offer["blocks"] == ["b-price", "b-speed"]
+    assert offer["html"].startswith('<section id="composed"') and offer["html"].endswith("</section>")
+    assert "$0.04" in offer["html"] and "100 ms" in offer["html"] and "vendor claim" in offer["html"]
+    assert offer["expires_in_s"] == kit.settings.compose.offer_ttl_s
+    tick = kit.outbox.last("tick")
+    assert tick["tray"][-1] == {"slot": "composed", "slide": "composed", "title": "The Numbers", "score": None}
+    assert kit.director.rules.on_screen == "price", "an offer is never shown without the presenter"
+    offered = kit.lines("composed")
+    assert [(line["event"], line["offer"]["blocks"]) for line in offered] == [("offered", ["b-price", "b-speed"])]
+
+    # The same offer is not announced a second time.
+    record = await kit.spoken_tick(reply)
+    assert record.decision.action == "stay"
+    assert len(kit.outbox.of("composed")) == 1
+
+
+async def test_a_different_offer_replaces_the_one_in_the_tray(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.spoken_tick(about("b-maths", "b-count", layout="rows", headline="h-careful"))
+    offers = [message["offer"] for message in kit.outbox.of("composed")]
+    assert [(offer["layout"], offer["blocks"]) for offer in offers] == [
+        ("numbers", ["b-price", "b-speed"]),
+        ("rows", ["b-maths", "b-count"]),
+    ]
+    assert offers[1]["title"] == "Where To Be Careful"
+
+
+async def test_accepting_shows_the_composed_slide_and_empties_the_tray_slot(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    html = kit.outbox.last("composed")["offer"]["html"]
+    await kit.clock.advance(0.5)
+    kit.outbox.clear()
+
+    await kit.director.handle(protocol.parse({"type": "accept_composed"}))
+    assert kit.director.rules.on_screen == COMPOSED and kit.director.rules.offer is None
+    assert kit.outbox.messages == [
+        {"type": "show", "slide": "composed", "cause": "composed", "rule": "", "reason": "", "html": html,
+         "t": pytest.approx(kit.clock.now())},
+        {"type": "composed", "offer": None},
+    ]
+    lines = kit.lines()[-2:]
+    assert [(line["kind"]) for line in lines] == ["composed", "show"]
+    assert lines[0]["event"] == "accepted" and (lines[1]["slide"], lines[1]["cause"]) == ("composed", "composed")
+    assert kit.director.window.on_this_slide() == "", "accepting is the presenter's change: nothing is carried over"
+
+    # Accepting again finds nothing, and says nothing.
+    kit.outbox.clear()
+    await kit.director.accept_composed()
+    assert kit.outbox.messages == [] and kit.director.rules.on_screen == COMPOSED
+
+    # The next tick tells Jev what is on screen: the headline, and the topics of the blocks.
+    await kit.clock.advance(1.0)
+    await kit.say_words(8)
+    record = await kit.tick()
+    assert record is not None and record.on_screen == COMPOSED
+    call = kit.jev.calls[-1]
+    assert call.state["on_screen"] == {"title": "The Numbers", "topic": "the price of a call; how fast a call is"}
+    assert call.questions == build_questions(
+        deck=kit.deck, on_screen=COMPOSED, mode="qa", covered=set(), tick=len(kit.jev.calls) - 1
+    )
+    assert "started__price" in call.questions, "the slide before the composed one can be returned to"
+    tick = kit.outbox.last("tick")
+    assert (tick["on_screen"], tick["next"], tick["points"]) == ("composed", "", [])
+    assert tick["tray"][0] == {"slot": "current", "slide": "composed", "title": "The Numbers", "score": 0.95}
+
+
+async def test_a_rule_can_leave_a_composed_slide_for_a_deck_slide(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.director.accept_composed()
+    kit.outbox.clear()
+    record = await kit.spoken_tick(started("limits"))
+    assert (record.decision.action, record.decision.target) == ("jump", "limits")
+    assert kit.director.rules.on_screen == "limits"
+    assert [(m["slide"], m["cause"]) for m in kit.outbox.of("show")] == [("limits", "rule")]
+    assert "html" not in kit.outbox.last("show")
+
+
+async def test_accepting_with_nothing_in_the_tray_changes_nothing(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await goto(kit, "price")
+    for mode in ("talk", "qa"):
+        await kit.director.set_mode(mode)  # type: ignore[arg-type]
+        kit.outbox.clear()
+        lines = kit.lines()
+        await kit.director.accept_composed()
+        await kit.director.dismiss_composed()
+        assert kit.outbox.messages == []
+        assert kit.director.rules.on_screen == "price"
+        assert kit.lines() == lines
+
+
+async def test_dismissing_empties_the_tray_slot(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    kit.outbox.clear()
+
+    await kit.director.handle(protocol.parse({"type": "dismiss_composed"}))
+    assert kit.director.rules.offer is None and kit.director.rules.on_screen == "price"
+    assert kit.outbox.messages == [{"type": "composed", "offer": None}]
+    assert [line["event"] for line in kit.lines("composed")] == ["offered", "dismissed"]
+
+    await kit.director.dismiss_composed()
+    await kit.director.accept_composed()
+    assert len(kit.outbox.messages) == 1 and kit.director.rules.on_screen == "price"
+
+
+async def test_an_offer_expires_under_run_and_a_new_page_sees_it_meanwhile(make: Callable[..., Kit]) -> None:
+    ttl_s = 10.0
+    kit = make(settings=fast_settings(compose={"offer_ttl_s": ttl_s}))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    made_at = kit.clock.now()
+    assert kit.outbox.last("composed")["offer"]["expires_in_s"] == ttl_s
+    kit.start()
+
+    await kit.advance(4.0)
+    hello = kit.director.hello_messages()
+    waiting = hello[2]
+    assert waiting["type"] == "composed" and waiting["offer"]["blocks"] == ["b-price", "b-speed"]
+    assert waiting["offer"]["html"] == kit.outbox.last("composed")["offer"]["html"]
+    assert waiting["offer"]["expires_in_s"] == pytest.approx(ttl_s - (kit.clock.now() - made_at), abs=0.06)
+
+    await kit.advance(ttl_s - 4.0 - 0.2)
+    assert kit.outbox.last("composed")["offer"] is not None, "the offer left the tray before offer_ttl_s"
+
+    await kit.advance(1.0)
+    assert kit.outbox.last("composed") == {"type": "composed", "offer": None}
+    assert kit.director.rules.offer is None
+    assert kit.director.hello_messages()[2] == {"type": "composed", "offer": None}
+    assert [line["event"] for line in kit.lines("composed")] == ["offered", "expired"]
+    assert kit.director.rules.on_screen == "price"
+
+
+async def test_accepting_an_offer_that_has_expired_shows_nothing(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(compose={"offer_ttl_s": 10.0}))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    await kit.clock.advance(10.5)
+    kit.outbox.clear()
+    await kit.director.accept_composed()
+    assert kit.director.rules.on_screen == "price"
+    assert kit.outbox.messages == [{"type": "composed", "offer": None}]
+
+
+def undrawable_deck() -> Any:
+    """The small deck with one layout the composer cannot draw, so every offer the rules make fails to render."""
+    return replace(make_deck(), layouts=(Layout("mosaic", "the answer is a wall of tiles", (), 2, 4),))
+
+
+async def test_a_block_library_that_cannot_be_drawn_does_not_stop_direct_ticks(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(), deck=undrawable_deck())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    kit.outbox.clear()
+    for _ in range(3):
+        record = await kit.spoken_tick(about("b-price", "b-speed"))
+        assert record.error == ""
+    assert len(kit.outbox.of("tick")) == 3
+    assert all(message["offer"] is None for message in kit.outbox.of("composed")), "a slide that cannot be drawn was offered"
+    assert kit.director.rules.offer is None
+    hello = kit.director.hello_messages()
+    assert hello[2] == {"type": "composed", "offer": None}
+    await kit.director.accept_composed()
+    assert kit.director.rules.on_screen == "price"
+
+    # The rest of the deck still works.
+    record = await kit.spoken_tick(started("limits"))
+    assert kit.director.rules.on_screen == "limits" and record.decision.action == "jump"
+
+
+async def test_a_block_library_that_cannot_be_drawn_does_not_stop_run(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(), deck=undrawable_deck(), default=about("b-price", "b-speed"))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    task = kit.start()
+    for start in (0, 8, 16):
+        await kit.say_words(8, start=start)
+        await kit.advance(1.0)
+    assert not task.done()
+    assert (kit.director.ticks, kit.director.failed, kit.director.manual) == (3, 0, False)
+    assert len(kit.outbox.of("tick")) == 3
+    assert all(message["offer"] is None for message in kit.outbox.of("composed"))
+
+
+# ===================================================================================== 8. failures
+
+
+@pytest.mark.parametrize("kind", JEV_ERROR_KINDS)
+async def test_every_kind_of_jev_error_gives_a_tick_with_an_error_and_no_answer(make: Callable[..., Kit], kind: str) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.spoken_tick(started("types", p=0.6))
+    record = await kit.spoken_tick(Fail(kind, backoff_s=2.0 if kind in ("rate_limit", "overloaded") else 0.0))
+
+    assert record.error.startswith(kind), f"the error {record.error!r} does not name its kind"
+    assert (record.decision.action, record.decision.rule, record.decision.target) == ("stay", "no_answer", None)
+    assert record.answers == {} and record.latency_ms is None and record.input_tokens is None
+    tick = kit.outbox.last("tick")
+    assert tick["error"] == record.error and tick["answers"] is None
+    assert tick["decision"]["rule"] == "no_answer" and tick["decision"]["reason"].endswith(".")
+    assert (tick["latency_ms"], tick["input_tokens"]) == (None, None)
+    assert tick["totals"] == {"ticks": 1, "failed": 1, "input_tokens": 1000, "cost_usd": pytest.approx(0.000042)}
+    assert kit.director.rules.on_screen == "price" and kit.outbox.of("show") == []
+    assert kit.lines("tick")[-1]["error"] == record.error
+
+
+async def test_a_failed_request_starts_the_count_of_ticks_in_a_row_again(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings(thresholds={"next_ticks": 2}))
+    await goto(kit, "price")
+    rules = [(await kit.spoken_tick(reply)).decision.rule for reply in (started("types"), Fail("timeout"), started("types"))]
+    assert rules == ["stay", "no_answer", "stay"], "two answers with a failure between them are not two in a row"
+    assert kit.director.rules.on_screen == "price"
+    assert (await kit.spoken_tick(started("types"))).decision.rule == "next_started"
+    assert kit.director.rules.on_screen == "types"
+
+
+async def test_the_counters_follow_answers_failures_and_tokens(make: Callable[..., Kit]) -> None:
+    kit = make()
+    script = [
+        Reply(still=0.9, input_tokens=1200),
+        Fail("timeout"),
+        Reply(still=0.9, input_tokens=None),
+        Boom(),
+        Reply(still=0.9, input_tokens=800),
+        Fail("auth"),
+    ]
+    for behaviour in script:
+        await kit.spoken_tick(behaviour)
+    assert (kit.director.ticks, kit.director.failed, kit.director.input_tokens) == (3, 3, 2000)
+    assert [message["totals"]["ticks"] for message in kit.outbox.of("tick")] == [1, 1, 2, 2, 3, 3]
+    assert [message["totals"]["failed"] for message in kit.outbox.of("tick")] == [0, 1, 1, 2, 2, 3]
+    assert [message["totals"]["input_tokens"] for message in kit.outbox.of("tick")] == [1200, 1200, 1200, 1200, 2000, 2000]
+    assert kit.outbox.last("tick")["totals"]["cost_usd"] == pytest.approx(2000 * 0.042 / 1e6)
+    assert [message["input_tokens"] for message in kit.outbox.of("tick")] == [1200, None, None, None, 800, None]
+
+
+@pytest.mark.parametrize("limit", [1, 3])
+async def test_failures_in_a_row_switch_the_page_to_manual_and_a_success_switches_back(
+    make: Callable[..., Kit], limit: int
+) -> None:
+    kit = make(settings=make_settings(tick={"errors_before_manual": limit}))
+    for _ in range(limit - 1):
+        await kit.spoken_tick(Fail("timeout"))
+    assert kit.outbox.of("status") == [] and kit.director.manual is False
+
+    await kit.spoken_tick(Fail("connection"))
+    assert kit.director.manual is True
+    assert kit.outbox.kinds()[-2:] == ["tick", "status"]
+    status = kit.outbox.last("status")
+    assert (status["state"], status["errors"], status["mode"], status["paused"]) == ("manual", limit, "talk", False)
+    detail = status["detail"]
+    assert detail.strip() and detail.endswith(".") and "—" not in detail and "Traceback" not in detail
+    assert str(limit) in detail
+
+    await kit.spoken_tick(Fail("timeout"))
+    assert len(kit.outbox.of("status")) == 1, "manual mode is announced once, not on every failure"
+    assert kit.director.hello_messages()[3]["state"] == "manual"
+
+    await kit.spoken_tick(STILL)
+    assert kit.director.manual is False
+    assert kit.outbox.kinds()[-2:] == ["tick", "status"]
+    assert kit.outbox.last("status") == status_message()
+    assert kit.director.hello_messages()[3] == status_message()
+
+
+async def test_a_success_between_failures_keeps_the_page_out_of_manual(make: Callable[..., Kit]) -> None:
+    kit = make(settings=make_settings(tick={"errors_before_manual": 3}))
+    for behaviour in (Fail("timeout"), Fail("timeout"), STILL, Fail("timeout"), Fail("timeout")):
+        await kit.spoken_tick(behaviour)
+    assert kit.director.manual is False and kit.outbox.of("status") == []
+
+
+async def test_run_reaches_manual_on_one_sentence_that_keeps_failing_and_recovers(make: Callable[..., Kit]) -> None:
+    kit = make(default=Fail("connection"))
+    kit.start()
+    await kit.say_words(8)
+    await kit.advance(5.0)
+    assert kit.director.manual is True
+    assert kit.outbox.last("status")["state"] == "manual"
+    assert len(kit.jev.calls) >= kit.settings.tick.errors_before_manual
+
+    kit.jev.default = STILL
+    await kit.advance(1.0)
+    assert kit.director.manual is False and kit.outbox.last("status") == status_message()
+    calls = len(kit.jev.calls)
+    await kit.advance(3.0)
+    assert len(kit.jev.calls) == calls, "after an answer the same words are not asked about again"
+
+
+@pytest.mark.parametrize(
+    "error", [RuntimeError("the client broke"), ValueError("bad"), KeyError("answers"), TimeoutError(), OSError("network")]
+)
+async def test_an_unexpected_exception_from_the_client_is_a_failed_tick(make: Callable[..., Kit], error: Exception) -> None:
+    kit = make()
+    record = await kit.spoken_tick(Boom(error))
+    assert record.error != "" and record.decision.rule == "no_answer"
+    assert (kit.director.ticks, kit.director.failed) == (0, 1)
+    assert kit.outbox.last("tick")["error"] == record.error
+
+
+async def test_an_unexpected_exception_from_the_client_does_not_stop_run(make: Callable[..., Kit]) -> None:
+    kit = make()
+    kit.jev.script(Boom(RuntimeError("the client broke")), Boom(ZeroDivisionError()))
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(3.0)
+
+    assert not task.done()
+    assert [message["error"] != "" for message in kit.outbox.of("tick")] == [True, True, False]
+    assert (kit.director.ticks, kit.director.failed) == (1, 2)
+    await kit.say_words(4, start=10)
+    await kit.advance(1.0)
+    assert kit.director.ticks == 2
+
+
+async def test_an_exception_from_send_does_not_stop_run(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    kit.jev.script(started("types"))
+    task = kit.start()
+    kit.outbox.fail_next = 2  # the show and the tick message of the first tick are both lost
+    await kit.say_words(8)
+    await kit.advance(1.0)
+
+    assert not task.done()
+    assert kit.outbox.failures == 2 and kit.outbox.messages == []
+    assert kit.director.rules.on_screen == "types"
+    assert (kit.director.ticks, kit.director.failed, kit.director.manual) == (1, 0, False)
+
+    await kit.say_words(8, start=10)
+    await kit.advance(1.0)
+    assert kit.outbox.kinds() == ["tick"]
+    # A page that reconnects is told where the director is.
+    assert kit.director.hello_messages()[1]["slide"] == "types"
+
+
+async def test_an_exception_from_send_does_not_reach_the_page_handlers(make: Callable[..., Kit]) -> None:
+    kit = make()
+    kit.outbox.fail_next = 100
+    await kit.director.on_key("goto", "price")
+    await kit.director.on_key("goto", "nope")
+    await kit.director.set_mode("qa")
+    await kit.director.set_paused(True)
+    await kit.director.set_paused(False)
+    await kit.director.accept_composed()
+    await kit.director.dismiss_composed()
+    record = await kit.spoken_tick(STILL)
+    assert record.error == ""
+    assert (kit.director.rules.on_screen, kit.director.rules.mode) == ("price", "qa")
+    assert kit.outbox.messages == [] and kit.outbox.failures >= 5
+
+
+async def test_a_cancelled_run_stops_at_once(make: Callable[..., Kit]) -> None:
+    kit = make()
+    kit.jev.hold()
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(0.5)
+    await kit.jev.wait_for_request()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, WAIT_S)
+    assert kit.director.failed == 0
+
+
+# =============================================================================== 9. hello_messages
+
+
+async def test_hello_messages_for_a_fresh_director(make: Callable[..., Kit]) -> None:
+    kit = make()
+    messages = kit.director.hello_messages()
+    assert [message["type"] for message in messages] == ["hello", "show", "composed", "status"]
+    hello, show, composed, status = messages
+    assert (hello["version"], hello["jev"], hello["model"]) == (protocol.VERSION, "live", kit.settings.jev.model)
+    assert (hello["on_screen"], hello["mode"], hello["paused"]) == ("intro", "talk", False)
+    assert [slide["id"] for slide in hello["slides"]] == list(SLIDE_IDS)
+    assert show == {"type": "show", "slide": "intro", "cause": "sync", "rule": "", "reason": "", "t": kit.clock.now()}
+    assert composed == {"type": "composed", "offer": None}
+    assert status == status_message()
+    for message in messages:
+        protocol.encode(message)
+    assert kit.director.hello_messages() == messages, "asking twice gives the same answer"
+    assert kit.outbox.messages == [], "hello_messages only builds the messages; the server sends them to one page"
+
+
+async def test_hello_messages_end_with_the_last_tick(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.spoken_tick(STILL)
+    await kit.spoken_tick(Fail("timeout"))
+    messages = kit.director.hello_messages()
+    assert [message["type"] for message in messages] == ["hello", "show", "composed", "status", "tick"]
+    assert messages[4] == kit.outbox.last("tick") and messages[4]["n"] == 2
+
+
+async def test_hello_messages_reflect_keys_mode_and_pause(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.director.on_key("goto", "limits")
+    await kit.director.on_key("prev", "types")
+    await kit.director.set_mode("qa")
+    await kit.director.set_paused(True)
+    hello, show, composed, status = kit.director.hello_messages()
+    assert (hello["on_screen"], hello["mode"], hello["paused"]) == ("types", "qa", True)
+    assert (show["slide"], show["cause"]) == ("types", "sync") and "html" not in show
+    assert composed == {"type": "composed", "offer": None}
+    assert status == status_message(mode="qa", paused=True)
+
+
+async def test_hello_messages_on_a_composed_slide_carry_its_markup(make: Callable[..., Kit]) -> None:
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    html = kit.outbox.last("composed")["offer"]["html"]
+
+    waiting = kit.director.hello_messages()
+    assert [message["type"] for message in waiting] == ["hello", "show", "composed", "status", "tick"]
+    assert waiting[1]["slide"] == "price" and waiting[2]["offer"]["html"] == html
+
+    await kit.director.accept_composed()
+    hello, show, composed, status, tick = kit.director.hello_messages()
+    assert hello["on_screen"] == "composed" and hello["mode"] == "qa"
+    assert (show["slide"], show["cause"], show["html"]) == ("composed", "sync", html)
+    assert composed == {"type": "composed", "offer": None}
+    assert status == status_message(mode="qa")
+    assert tick == kit.outbox.last("tick")
+
+
+async def test_hello_messages_in_manual_mode(make: Callable[..., Kit]) -> None:
+    kit = make(settings=make_settings(tick={"errors_before_manual": 2}))
+    await kit.spoken_tick(Fail("timeout"))
+    await kit.spoken_tick(Fail("timeout"))
+    messages = kit.director.hello_messages()
+    assert [message["type"] for message in messages] == ["hello", "show", "composed", "status", "tick"]
+    status = messages[3]
+    assert status["state"] == "manual" and status["errors"] == 2 and status["detail"].strip()
+    assert messages[4]["error"] != ""
+
+
+async def test_a_simulated_client_is_called_simulated_everywhere(make: Callable[..., Kit]) -> None:
+    kit = make(simulated=True)
+    record = await kit.spoken_tick(STILL)
+    hello = kit.director.hello_messages()[0]
+    assert (hello["jev"], hello["model"]) == ("simulated", "simulated")
+    assert kit.director.model == "simulated"
+    assert record.simulated is True
+    assert kit.outbox.last("tick")["simulated"] is True
+    assert kit.lines("tick")[0]["simulated"] is True
+
+    failed = await kit.spoken_tick(Fail("timeout"))
+    assert failed.simulated is True and kit.outbox.last("tick")["simulated"] is True
+
+
+# ============================================================================ 10. stop and aclose
+
+
+async def test_stop_makes_run_return(make: Callable[..., Kit]) -> None:
+    kit = make()
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(1.0)
+    kit.director.stop()
+    kit.director.stop()
+    await kit.advance(1.0)
+    assert await asyncio.wait_for(task, WAIT_S) is None
+    calls = len(kit.jev.calls)
+    await kit.say_words(8, start=10)
+    await kit.advance(2.0)
+    assert len(kit.jev.calls) == calls == 1, "a stopped director asks nothing"
+
+
+async def test_stop_lets_the_tick_in_progress_finish(make: Callable[..., Kit]) -> None:
+    kit = make()
+    kit.jev.hold()
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(0.5)
+    await kit.jev.wait_for_request()
+    kit.director.stop()
+    await kit.advance(1.0)
+    assert not task.done()
+    kit.jev.release()
+    await kit.advance(1.0)
+    assert await asyncio.wait_for(task, WAIT_S) is None
+    assert len(kit.outbox.of("tick")) == 1 and kit.director.ticks == 1
+
+
+async def test_aclose_stops_run_and_closes_the_client_and_the_recording(make: Callable[..., Kit]) -> None:
+    kit = make()
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(1.0)
+    await asyncio.wait_for(kit.director.aclose(), WAIT_S)
+    await kit.advance(1.0)
+    assert await asyncio.wait_for(task, WAIT_S) is None
+    assert kit.jev.closed == 1
+
+    written = kit.recorder.lines
+    assert written == 2 == len(kit.lines())
+    await kit.say_words(8, start=10)
+    await kit.director.on_key("goto", "price")
+    assert kit.recorder.lines == written and len(kit.lines()) == written, "a closed recording takes no more lines"
+
+    await asyncio.wait_for(kit.director.aclose(), WAIT_S)
+    kit.director.stop()
+    assert kit.jev.closed == 2 and kit.recorder.lines == written
+
+
+async def test_aclose_without_run_is_safe(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await asyncio.wait_for(kit.director.aclose(), WAIT_S)
+    await asyncio.wait_for(kit.director.aclose(), WAIT_S)
+    assert kit.jev.closed == 2
+
+
+async def test_the_recording_is_closed_even_when_the_client_fails_to_close(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.say_words(8)
+
+    async def broken() -> None:
+        raise RuntimeError("the client did not close")
+
+    original = kit.jev.aclose
+    kit.jev.aclose = broken  # type: ignore[method-assign]
+    try:
+        try:
+            await asyncio.wait_for(kit.director.aclose(), WAIT_S)
+        except RuntimeError:
+            pass
+    finally:
+        kit.jev.aclose = original  # type: ignore[method-assign]
+    written = kit.recorder.lines
+    await kit.say_words(8, start=10)
+    assert kit.recorder.lines == written == 1
+
+
+# ======================================================================== 11. a long session is bounded
+
+
+def weight(value: Any, _seen: set[int] | None = None, _depth: int = 0) -> int:
+    """How much a value holds: the characters of its texts plus the items of every container inside it."""
+    seen = _seen if _seen is not None else set()
+    if isinstance(value, (str, bytes)):
+        return len(value)
+    if value is None or isinstance(value, (bool, int, float)):
+        return 1
+    if id(value) in seen or _depth > 8:
+        return 0
+    seen.add(id(value))
+    if isinstance(value, (dict, OrderedDict)):
+        return sum(weight(k, seen, _depth + 1) + weight(v, seen, _depth + 1) for k, v in value.items())
+    if isinstance(value, (list, tuple, set, frozenset, deque)):
+        return sum(weight(item, seen, _depth + 1) for item in value)
+    inner = getattr(value, "__dict__", None)
+    if isinstance(inner, dict) and type(value).__module__.startswith("director"):
+        return sum(weight(item, seen, _depth + 1) for item in inner.values())
+    slots = getattr(type(value), "__slots__", ())
+    if slots and type(value).__module__.startswith("director"):
+        return sum(weight(getattr(value, name, None), seen, _depth + 1) for name in slots)
+    return 1
+
+
+def footprint(kit: Kit) -> dict[str, int]:
+    """The weight of everything the Director, its Rules and its Window hold, by attribute.
+
+    The deck and the settings never change, and the client, the clock, the recorder and `send`
+    belong to the test, so they are left out.
+    """
+    director = kit.director
+    parts = {
+        "director": (director, {"deck", "settings", "jev", "clock", "recorder", "send", "window", "rules"}),
+        "rules": (director.rules, {"deck", "settings"}),
+        "window": (director.window, {"settings"}),
+    }
+    sizes: dict[str, int] = {}
+    for name, (owner, skipped) in parts.items():
+        for attribute, value in vars(owner).items():
+            if attribute not in skipped:
+                sizes[f"{name}.{attribute}"] = weight(value)
+    return sizes
+
+
+async def test_a_long_session_stays_bounded() -> None:
+    kit = Kit(None, settings=fast_settings(compose={"offer_ttl_s": 20.0}))
+    replies = [
+        STILL, started("types"), QUIET, Fail("timeout"), started("limits"), handoff("end"), STILL,
+        Reply(still=0.9, covered={"price.per_million": 1.0, "price.output_free": 1.0, "types.three": 1.0, "end.ask": 1.0}),
+        started("price"), Boom(), RandomReply(7), about("b-price", "b-speed"), about("b-maths", "b-count", "b-step"),
+    ]
+    samples: dict[int, dict[str, int]] = {}
+    total = 2000
+    try:
+        for i in range(total):
+            kit.clock.set(kit.clock.now() + 0.7)
+            if i % 97 == 0:
+                await kit.director.on_key("goto", SLIDE_IDS[(i // 97) % len(SLIDE_IDS)])
+            if i % 131 == 0:
+                await kit.director.on_key("goto", f"no-such-slide-{i}")
+            if i % 150 == 0:
+                await kit.director.set_mode("qa" if kit.director.rules.mode == "talk" else "talk")
+            if i % 41 == 0:
+                await kit.director.accept_composed()
+            if i % 59 == 0:
+                await kit.director.dismiss_composed()
+            if i % 211 == 0:
+                await kit.director.set_paused(True)
+                await kit.director.set_paused(False)
+            text = f"sentence {i} says unique-{i} " + words(7, start=i % 20)
+            await kit.director.on_transcript(text[: len(text) // 2], False, i, "typed")
+            await kit.director.on_transcript(text, True, i, "typed")
+            kit.jev.script(replies[i % len(replies)])
+            record = await kit.tick()
+            assert record is not None and record.n == i + 1
+            kit.outbox.clear()
+            if (i + 1) % 250 == 0:
+                samples[i + 1] = footprint(kit)
+                # Every message a new page would get stays small as well.
+                assert sum(len(protocol.encode(message)) for message in kit.director.hello_messages()) < 60_000
+    finally:
+        await kit.finish()
+
+    assert kit.director.ticks + kit.director.failed == total == len(kit.jev.calls)
+    early = [samples[n] for n in (250, 500, 750, 1000)]
+    late = [samples[n] for n in (1250, 1500, 1750, 2000)]
+    grew = {
+        name: (max(sample[name] for sample in early), max(sample[name] for sample in late))
+        for name in late[0]
+        if max(sample[name] for sample in late) > 1.5 * max(sample.get(name, 0) for sample in early) + 64
+    }
+    assert grew == {}, f"these grew between tick 1000 and tick 2000 (before, after): {grew}"
+
+    window = kit.settings.window
+    assert len(kit.director.window.on_this_slide().split()) <= window.on_this_slide_max_words
+    assert len(kit.director.rules.covered) <= sum(len(slide.points) for slide in kit.deck.slides)
+    assert set(kit.director.rules.streaks()) <= set(SLIDE_IDS)
+    state = kit.jev.calls[-1].state
+    assert len(state["just_said"].split()) <= window.just_said_max_words
+    assert len(state["on_this_slide"].split()) <= window.on_this_slide_max_words
+    assert all(len(call.questions) <= 20 for call in kit.jev.calls[-200:])
+
+
+# ================================================================================ 12. random sequences
+
+
+PHRASES = (
+    "",
+    "one two three",
+    words(8),
+    words(12, start=10),
+    "jeff said the price is four cents per million tokens",
+    "café 中文 \U0001f600 \ud83d and six more words to judge here",
+    " ".join(["again"] * 80),
+)
+
+BEHAVIOURS = st.one_of(
+    st.sampled_from(
+        [
+            STILL,
+            QUIET,
+            *(started(slide) for slide in SLIDE_IDS),
+            *(handoff(slide) for slide in SLIDE_IDS),
+            about("b-price", "b-speed"),
+            about("b-price", "b-speed", "b-limit", layout="numbers", headline="h-numbers"),
+            about("b-maths", "b-count", "b-step", "b-price", "b-speed", layout="rows", headline="h-careful"),
+            Reply(still=0.9, covered={"price.per_million": 1.0, "price.output_free": 1.0}),
+            *(Fail(kind) for kind in JEV_ERROR_KINDS),
+            Fail("rate_limit", backoff_s=2.0),
+            Boom(),
+        ]
+    ),
+    st.builds(RandomReply, st.integers(0, 10_000)),
+)
+
+OPERATIONS = st.one_of(
+    st.tuples(st.just("say"), st.sampled_from(PHRASES), st.booleans(), st.integers(0, 3)),
+    st.tuples(st.just("key"), st.sampled_from(protocol.KEY_ACTIONS), st.sampled_from([*SLIDE_IDS, "nope", "composed"])),
+    st.tuples(st.just("pause"), st.booleans()),
+    st.tuples(st.just("mode"), st.sampled_from(["talk", "qa"])),
+    st.tuples(st.just("accept")),
+    st.tuples(st.just("dismiss")),
+    st.tuples(st.just("advance"), st.sampled_from([0.0, 0.1, 0.4, 0.5, 1.0, 3.0, 8.0])),
+    st.tuples(st.just("answer"), BEHAVIOURS),
+    st.tuples(st.just("tick")),
+    st.tuples(st.just("hold")),
+    st.tuples(st.just("release")),
+)
+
+
+def check_invariants(kit: Kit) -> None:
+    """What must be true of a director at every moment the test can look at it."""
+    rules = kit.director.rules
+    assert rules.on_screen in SLIDE_IDS or rules.on_screen == COMPOSED, f"{rules.on_screen!r} is not in the deck"
+    if rules.on_screen == COMPOSED:
+        assert rules.mode == "qa", "a composed slide is on screen outside Q&A mode"
+        assert rules.showing is not None
+    if rules.mode == "talk":
+        assert rules.offer is None, "a composed slide is waiting outside Q&A mode"
+    assert rules.return_to in SLIDE_IDS
+    shows = kit.outbox.of("show")
+    if shows:
+        assert shows[-1]["slide"] == rules.on_screen, "the page was last told to show another slide"
+    else:
+        assert rules.on_screen == SLIDE_IDS[0]
+    announced = kit.outbox.of("composed")
+    waiting = bool(announced) and announced[-1]["offer"] is not None
+    assert waiting == (rules.offer is not None), "the page and the director disagree about the tray slot"
+    statuses = kit.outbox.of("status")
+    if statuses:
+        assert (statuses[-1]["mode"], statuses[-1]["paused"]) == (rules.mode, rules.paused)
+        assert (statuses[-1]["state"] == "manual") == kit.director.manual
+    else:
+        assert (rules.mode, rules.paused, kit.director.manual) == ("talk", False, False)
+
+
+async def play(operations: list[tuple[Any, ...]], *, under_run: bool) -> None:
+    """Apply a sequence of operations to a fresh director, checking the invariants after each one."""
+    kit = Kit(
+        None,
+        settings=fast_settings(timers={"manual_hold_s": 0.5}, compose={"offer_ttl_s": 4.0}, tick={"errors_before_manual": 2}),
+    )
+    direct: list[asyncio.Task[Any]] = []
+    try:
+        if under_run:
+            kit.start()
+        for operation in operations:
+            name, arguments = operation[0], operation[1:]
+            if name == "say":
+                text, final, utterance = arguments
+                await kit.director.on_transcript(text, final, utterance, "typed")
+            elif name == "key":
+                await kit.director.handle(protocol.Key(*arguments))
+            elif name == "pause":
+                await kit.director.handle(protocol.SetPaused(*arguments))
+            elif name == "mode":
+                await kit.director.handle(protocol.SetMode(*arguments))
+            elif name == "accept":
+                await kit.director.handle(protocol.AcceptComposed())
+            elif name == "dismiss":
+                await kit.director.handle(protocol.DismissComposed())
+            elif name == "advance":
+                await kit.clock.advance(arguments[0])
+            elif name == "answer":
+                kit.jev.script(arguments[0])
+            elif name == "hold":
+                kit.jev.hold()
+            elif name == "release":
+                kit.jev.release()
+                await kit.clock.settle()
+            elif name == "tick" and not under_run:
+                # run() never starts a request while one is in progress, and neither does this test.
+                if not direct or direct[-1].done():
+                    direct.append(kit.begin_tick())
+                    if not kit.jev.holding:
+                        await asyncio.wait_for(direct[-1], WAIT_S)
+            await kit.clock.settle()
+            check_invariants(kit)
+
+        kit.jev.release()
+        if under_run:
+            kit.director.stop()
+            for _ in range(100):
+                if kit._task is not None and kit._task.done():
+                    break
+                await kit.clock.advance(0.5)
+            assert kit._task is not None and kit._task.done(), "run() did not return after stop()"
+            assert kit._task.exception() is None
+        else:
+            await asyncio.wait_for(asyncio.gather(*direct), WAIT_S)
+        check_invariants(kit)
+
+        director = kit.director
+        assert kit.jev.in_flight == 0 and kit.jev.most_in_flight <= 1
+        assert director.ticks + director.failed == len(kit.jev.calls) == len(kit.outbox.of("tick"))
+        hello = director.hello_messages()
+        assert [message["type"] for message in hello][:4] == ["hello", "show", "composed", "status"]
+        assert hello[0]["on_screen"] == hello[1]["slide"] == director.rules.on_screen
+        shows = kit.outbox.of("show")
+        assert (shows[-1]["slide"] if shows else SLIDE_IDS[0]) == director.rules.on_screen
+        for message in hello:
+            protocol.encode(message).encode("utf-8")
+    finally:
+        await kit.finish()
+
+
+@pytest.fixture
+def quiet_logs() -> Any:
+    """The director logs every scripted failure with a traceback. Thousands of them only slow the test."""
+    logging.disable(logging.CRITICAL)
+    yield
+    logging.disable(logging.NOTSET)
+
+
+@hypothesis_settings(max_examples=120, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+@given(operations=st.lists(OPERATIONS, max_size=60))
+def test_random_sequences_with_direct_ticks_keep_the_director_consistent(
+    quiet_logs: Any, operations: list[tuple[Any, ...]]
+) -> None:
+    asyncio.run(play(operations, under_run=False))
+
+
+@hypothesis_settings(max_examples=120, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+@given(operations=st.lists(OPERATIONS, max_size=60))
+def test_random_sequences_under_run_keep_the_director_consistent(
+    quiet_logs: Any, operations: list[tuple[Any, ...]]
+) -> None:
+    asyncio.run(play(operations, under_run=True))

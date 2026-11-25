@@ -62,7 +62,10 @@ function shownAddress(url) {
 function microphoneMessage(error) {
   const name = error && typeof error.name === "string" ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "The microphone is blocked for this page. Allow microphone access in the browser, then start listening again.";
+    return (
+      "The microphone is blocked for this page. " +
+      "Allow microphone access in the browser, then start listening again."
+    );
   }
   if (name === "NotFoundError" || name === "OverconstrainedError") {
     return "No microphone was found. Connect a microphone, then start listening again.";
@@ -369,14 +372,16 @@ export class WhisperAdapter {
     if (event && event.code === 4401) {
       this.#fail(
         run,
-        `The Whisper server at ${address} asks for an access token. Add the token to the server address, then start listening again.`,
+        `The Whisper server at ${address} asks for an access token. ` +
+          "Add the token to the server address, then start listening again.",
       );
       return;
     }
     if (!run.everReady) {
       this.#fail(
         run,
-        `The Whisper server at ${address} cannot be reached. Start WhisperLiveKit with --pcm-input, then start listening again.`,
+        `The Whisper server at ${address} cannot be reached. ` +
+          "Start WhisperLiveKit with --pcm-input, then start listening again.",
       );
       return;
     }

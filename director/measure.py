@@ -1202,8 +1202,10 @@ def format_table(report: Mapping[str, Any]) -> str:
     lines += _table(header, rows)
     for row in report["repeatability"]:
         mode = "talk mode" if row["mode"] == "talk" else "Q&A mode"
-        if row["compared"]:
-            lines.append(f"  Largest spread in {mode}: {row['largest_spread_answer']}.")
+        if row["compared"] and row["largest_spread"] == 0:
+            lines.append(f"  No answer moved between repeats in {mode}.")
+        elif row["compared"]:
+            lines.append(f"  The answer that moved most in {mode}: {row['largest_spread_answer']}.")
         else:
             lines.append(f"  Nothing to compare in {mode}: it takes two answered repeats of the same request.")
     lines.append(
