@@ -149,7 +149,11 @@ def _coerce(section: str, name: str, default: Any, value: Any) -> Any:
     if isinstance(default, float):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise SettingsError(f"{where} must be a number, got {value!r}")
-        number = float(value)
+        try:
+            number = float(value)
+        except OverflowError:
+            # A whole number with hundreds of digits cannot be a float at all.
+            raise SettingsError(f"{where} must be a finite number, zero or more, got a number that is too large") from None
         if number != number or number in (float("inf"), float("-inf")) or number < 0:
             raise SettingsError(f"{where} must be a finite number, zero or more, got {value!r}")
         if (section, name) in _PROBABILITIES and number > 1:
@@ -207,7 +211,14 @@ def load_settings(path: str | Path | None = None) -> Settings:
             data = tomllib.load(handle)
         except tomllib.TOMLDecodeError as error:
             raise SettingsError(f"{path}: {error}") from error
-    return settings_from_dict(data)
+        except UnicodeDecodeError as error:
+            # Not text at all, for example a binary file given by mistake.
+            raise SettingsError(f"{path}: the file is not UTF-8 text, so it cannot be a settings file") from error
+    try:
+        return settings_from_dict(data)
+    except SettingsError as error:
+        # Name the file as well as the setting, so the presenter knows which file to open.
+        raise SettingsError(f"{path}: {error}") from error
 
 
 def settings_to_dict(settings: Settings) -> dict[str, dict[str, Any]]:

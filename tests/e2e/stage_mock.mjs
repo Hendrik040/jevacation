@@ -95,7 +95,8 @@ function sendFile(response, root, relative) {
  * The result has `url`, `received` (every message from the page, parsed, in order), `hellos`
  * (how many times a page said hello), `greet` (replaceable), `send(message)`,
  * `waitFor(test, ms)` (the first received message, from `after` on, for which `test` is true),
- * `drop()` (close every socket), `refuse(on)` (refuse new sockets), `pages()` and `close()`.
+ * `sendRaw(text)`, `drop()` (close every socket), `refuse(on)` (refuse new sockets; the time of
+ * every refused attempt is kept in `attempts`), `pages()` and `close()`.
  */
 export async function startMock(options = {}) {
   const f = fixtures();
@@ -108,6 +109,7 @@ export async function startMock(options = {}) {
     hellos: 0,
     greet: options.greet === undefined ? [f.hello, f.show_cover, f.composed_none, f.status_ok] : options.greet,
     refusing: false,
+    attempts: [],
   };
   const sockets = new Set();
   const waiters = new Set();
@@ -137,6 +139,7 @@ export async function startMock(options = {}) {
   const wss = new WebSocketServer({ noServer: true });
   server.on("upgrade", (request, socket, head) => {
     if (mock.refusing || new URL(request.url, "http://localhost").pathname !== "/ws") {
+      mock.attempts.push(Date.now());
       socket.destroy();
       return;
     }
@@ -165,6 +168,9 @@ export async function startMock(options = {}) {
 
   mock.send = (message) => {
     for (const ws of sockets) ws.send(JSON.stringify(message));
+  };
+  mock.sendRaw = (text) => {
+    for (const ws of sockets) ws.send(text);
   };
   mock.pages = () => sockets.size;
   mock.drop = () => {
@@ -273,4 +279,31 @@ export async function shot(page, name) {
   const file = path.join(SHOTS, `${name}.png`);
   await page.screenshot({ path: file });
   return file;
+}
+
+/**
+ * Run `body(page, mock)` against a fresh mock director and a fresh page, and tidy up afterwards.
+ * `options` are those of `startMock` and `openStage` together. Fails when the page threw an error.
+ */
+export async function withStage(browser, options, body) {
+  const mock = await startMock(options);
+  let page = null;
+  try {
+    page = await openStage(browser, mock, options);
+    await body(page, mock);
+    if (page.errors.length > 0) throw new Error(`The page threw: ${page.errors.join(" | ")}`);
+  } finally {
+    if (page) await page.context().close();
+    await mock.close();
+  }
+}
+
+/** Wait until the page has received and applied everything sent so far: a status round trip through the state. */
+export async function settle(page, mock) {
+  const marker = `settled-${Math.random().toString(36).slice(2)}`;
+  const before = await page.evaluate(() => ({ ...window.__stage.state, hello: null, tick: null, mic: null, offer: null, done: null, slides: null }));
+  mock.send({ type: "status", state: before.manual ? "manual" : "ok", mode: before.mode, paused: before.paused, detail: marker, errors: before.errors });
+  await page.waitForFunction((text) => window.__stage.state.detail === text, marker, { timeout: 4000 });
+  mock.send({ type: "status", state: before.manual ? "manual" : "ok", mode: before.mode, paused: before.paused, detail: before.detail, errors: before.errors });
+  await page.waitForFunction((text) => window.__stage.state.detail === text, before.detail, { timeout: 4000 });
 }

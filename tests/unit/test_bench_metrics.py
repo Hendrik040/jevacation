@@ -47,7 +47,10 @@ def kinds(ops: Sequence[Op]) -> list[str]:
     return [op.kind for op in ops]
 
 
-def slow_exact_alignment(ref: Sequence[str], hyp: Sequence[str]) -> tuple[list[tuple[str, int | None, int | None]], int]:
+Steps = list[tuple[str, int | None, int | None]]
+
+
+def slow_exact_alignment(ref: Sequence[str], hyp: Sequence[str]) -> tuple[Steps, int]:
     """The documented rule of `align`, written the slow and obvious way, plus the edit distance.
 
     Cost is the pair (errors, substitutions), smallest first, which means: fewest errors, then most
@@ -64,7 +67,9 @@ def slow_exact_alignment(ref: Sequence[str], hyp: Sequence[str]) -> tuple[list[t
             else:
                 e, s = cost[i + 1][j + 1]
                 diagonal = (e, s) if ref[i] == hyp[j] else (e + 1, s + 1)
-                cost[i][j] = min(diagonal, (cost[i + 1][j][0] + 1, cost[i + 1][j][1]), (cost[i][j + 1][0] + 1, cost[i][j + 1][1]))
+                deletion = (cost[i + 1][j][0] + 1, cost[i + 1][j][1])
+                insertion = (cost[i][j + 1][0] + 1, cost[i][j + 1][1])
+                cost[i][j] = min(diagonal, deletion, insertion)
     steps: list[tuple[str, int | None, int | None]] = []
     i = j = 0
     while i < n or j < m:
@@ -84,7 +89,7 @@ def slow_exact_alignment(ref: Sequence[str], hyp: Sequence[str]) -> tuple[list[t
     return steps, cost[0][0][0]
 
 
-def as_steps(ops: Sequence[Op]) -> list[tuple[str, int | None, int | None]]:
+def as_steps(ops: Sequence[Op]) -> Steps:
     """An alignment as (kind, reference index, hypothesis index) triples."""
     return [(op.kind, op.ref_index, op.hyp_index) for op in ops]
 
@@ -473,7 +478,8 @@ def test_heard_words_times_follow_the_first_difference() -> None:
 
 def test_heard_words_growing_text_keeps_the_time_of_each_word() -> None:
     events = [ev("so", 1.0), ev("so Jev", 1.4), ev("So, Jev answers", 2.0), ev("So, Jev answers.", 2.5, final=True)]
-    assert heard_words(events) == [HeardWord("so", 1.0, 2.5), HeardWord("jev", 1.4, 2.5), HeardWord("answers", 2.0, 2.5)]
+    expected = [HeardWord("so", 1.0, 2.5), HeardWord("jev", 1.4, 2.5), HeardWord("answers", 2.0, 2.5)]
+    assert heard_words(events) == expected
 
 
 def test_heard_words_case_and_punctuation_changes_keep_the_time() -> None:
@@ -634,12 +640,14 @@ def test_delay_none_when_nothing_matched() -> None:
 
 
 def test_delay_without_finals_has_no_final_figures() -> None:
-    result = delay([TimedWord("a", 0.0, 1.0), TimedWord("b", 1.0, 2.0)], [HeardWord("a", 1.5, None), HeardWord("b", 2.25, None)])
+    reference = [TimedWord("a", 0.0, 1.0), TimedWord("b", 1.0, 2.0)]
+    result = delay(reference, [HeardWord("a", 1.5, None), HeardWord("b", 2.25, None)])
     assert result == Delay(2, 0.375, 0.5, 0.5, None, None, None)
 
 
 def test_delay_mixed_finals_use_only_the_finalised_words() -> None:
-    result = delay([TimedWord("a", 0.0, 1.0), TimedWord("b", 1.0, 2.0)], [HeardWord("a", 1.5, 5.0), HeardWord("b", 2.5, None)])
+    reference = [TimedWord("a", 0.0, 1.0), TimedWord("b", 1.0, 2.0)]
+    result = delay(reference, [HeardWord("a", 1.5, 5.0), HeardWord("b", 2.5, None)])
     assert result is not None
     assert result.count == 2
     assert (result.final_median, result.final_p90, result.final_max) == (4.0, 4.0, 4.0)
@@ -678,6 +686,12 @@ WHISPER = [
     TranscriptEvent("Hello world is here.", True, 4.0, 0, "whisper"),
     TranscriptEvent("So Jev answers a Noul with System One.", True, 9.0, 1, "whisper"),
 ]
+
+
+def both_reports() -> list[EngineReport]:
+    """The reports of the two example engines: Chrome with timings, Whisper without."""
+    chrome = score_engine("chrome", CHROME, REFERENCE, TERMS, TIMED)
+    return [chrome, score_engine("whisper", WHISPER, REFERENCE, TERMS)]
 
 
 def test_score_engine_end_to_end() -> None:
@@ -737,7 +751,8 @@ def test_report_to_dict_is_plain_json() -> None:
     assert json.loads(json.dumps(data, allow_nan=False)) == data
     assert set(data) == {"engine", "wer", "terms", "term_recall", "delay", "revisions", "events", "text"}
     assert data["engine"] == "chrome"
-    assert data["wer"] == {"words": 12, "substitutions": 1, "deletions": 0, "insertions": 0, "errors": 1, "rate": 1 / 12}
+    counts = {"words": 12, "substitutions": 1, "deletions": 0, "insertions": 0, "errors": 1}
+    assert data["wer"] == {**counts, "rate": 1 / 12}
     assert data["terms"][1] == {"term": "Noul", "expected": 1, "found": 0}
     assert isinstance(data["terms"], list)
     assert data["delay"]["count"] == 11
@@ -769,7 +784,7 @@ def test_report_to_dict_without_delay_and_with_odd_numbers() -> None:
 
 
 def test_format_table_shows_the_engines_side_by_side() -> None:
-    reports = [score_engine("chrome", CHROME, REFERENCE, TERMS, TIMED), score_engine("whisper", WHISPER, REFERENCE, TERMS)]
+    reports = both_reports()
     table = format_table(reports)
     lines = table.splitlines()
     assert all(len(line) <= 100 for line in lines)
@@ -796,7 +811,7 @@ def test_format_table_shows_the_engines_side_by_side() -> None:
 
 
 def test_format_table_columns_line_up() -> None:
-    reports = [score_engine("chrome", CHROME, REFERENCE, TERMS, TIMED), score_engine("whisper", WHISPER, REFERENCE, TERMS)]
+    reports = both_reports()
     lines = format_table(reports).splitlines()
     body = lines[: lines.index("")]
     assert len({len(line) for line in body[1:]}) == 1

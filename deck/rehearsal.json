@@ -1,0 +1,393 @@
+{
+  "wpm": 150,
+  "parts": [
+    {
+      "slide": "cover",
+      "say": [
+        "Find your one decision.",
+        "That's the title, and it's the line I want you to leave with: find your one decision.",
+        "I'm Hendrik, and this talk is about building with Jev, TypeSafe's System One model.",
+        "It's what I learned wiring it into real software, and where people get stuck.",
+        "About twenty-five minutes of talk, and then your questions."
+      ]
+    },
+    {
+      "slide": "hook",
+      "say": [
+        "Before anything else, there's something you should know.",
+        "These slides are being picked live by Jev.",
+        "There's no button and no clicker in my hand. I just talk, and the deck listens the whole time.",
+        "Jev keeps answering one thing about every slide: has the speaker started on this yet?",
+        "It only answers. Plain code changes the slide, and nothing you see up here is written by a model.",
+        "Keep an eye on the window on the right: it shows what Jev heard, its answers, and the rule that fired.",
+        "How it works under the hood comes back later, once we've met an idea called speculative fan-out."
+      ],
+      "pause_s": 1.5
+    },
+    {
+      "slide": "why",
+      "say": [
+        "So why should you care? Two reasons: speed and price.",
+        "Most calls come back in about 100 milliseconds, according to TypeSafe.",
+        "And it costs about four cents per million input tokens. Output is free, because the output is an answer and not text.",
+        "Those are vendor numbers, not my own measurements. I'll show you what I measured in the demo later.",
+        "Together they change where you can afford judgment.",
+        "It moves out of the chat box and into ordinary code paths: every request, every row, every keystroke."
+      ]
+    },
+    {
+      "slide": "you",
+      "say": [
+        "I think there are two groups in this room.",
+        "Some of you are engineers who've read the docs. You know the answer types, but you haven't shipped one yet.",
+        "I won't read the reference to you. You'll leave with seven patterns you can copy, and the traps to skip.",
+        "Others are newcomers who've mostly heard the hype, and you're not sure what a decision model is for.",
+        "You don't need any background. You'll get a clear picture of what Jev does, and one place in your product to try it.",
+        "And both groups leave with the same thing: one decision in your own software to hand to Jev."
+      ]
+    },
+    {
+      "slide": "map",
+      "say": [
+        "Here's the route for today.",
+        "The talk is a funnel: we start wide and we end on one thing.",
+        "First the wide idea, why a decision model matters. Then the paradigm, typed answers instead of prose.",
+        "After that come seven quick thought examples, one idea each, and one chain that runs live.",
+        "Then the warnings, then one real story.",
+        "And it all narrows down to a single action for you."
+      ]
+    },
+    {
+      "slide": "paradigm",
+      "say": [
+        "So, the paradigm. Hand the same input to two kinds of model.",
+        "An LLM writes. You get a string back, something like: sure, this seems fairly urgent. Then you have to parse it, hope, and retry.",
+        "Jev decides. It gives you a value your code can branch on: urgent, 0.94.",
+        "If you're new to this: it answers questions with data, not sentences.",
+        "If you're an engineer: the output type is fixed before the model runs. That's a contract.",
+        "TypeSafe's own phrase for it is a smart if statement.",
+        "That's the paradigm. Next, the three answer types."
+      ]
+    },
+    {
+      "slide": "primitives",
+      "say": [
+        "Three answer types cover most of it.",
+        "A Noul is a calibrated yes or no: a probability between 0 and 1. Does this message express urgency? 0.94.",
+        "A Choice picks one option from a set that you define, and every option comes with a description. Which team should handle this? Billing.",
+        "A Score places something on an ordered scale, and you describe the levels in words. How severe is the bug? Level three of four.",
+        "Many questions can ride in one request, and each one is answered on its own, in parallel, against the same state.",
+        "We'll get to guardrails in a few minutes, and that's a Noul doing real work."
+      ]
+    },
+    {
+      "slide": "question",
+      "say": [
+        "Here's the one question I want you to carry around.",
+        "Where in my software is there a decision that a human or a hardcoded rule makes today?",
+        "Not: where could I add AI?",
+        "Where is a decision already being made, by a person or by some brittle rule?",
+        "Take a moment, and think of one."
+      ],
+      "pause_s": 3.0
+    },
+    {
+      "slide": "bottleneck",
+      "say": [
+        "Now, where do people get stuck? The bottleneck is that we still think in prompts.",
+        "Calling Jev takes five minutes. Seeing your fuzzy task as a handful of typed questions takes practice.",
+        "People arrive with the prompt habit: one big request, and text back. Read this ticket and tell me what we should do.",
+        "Jev needs the opposite: small typed questions, with the policy in code.",
+        "The docs explain the API well. What's missing is the reflex.",
+        "The rest of this talk is that practice."
+      ]
+    },
+    {
+      "slide": "flow",
+      "say": [
+        "Let's walk through one call, from left to right.",
+        "One request holds the state, which is the thing to judge, and any number of named, typed questions with plain instructions.",
+        "Jev answers each question independently, in parallel, against that same state.",
+        "What comes back is data: one typed value per question, with probabilities.",
+        "Then your code applies the thresholds and takes the action.",
+        "That last box is the important one. Jev never acts. Your code does."
+      ]
+    },
+    {
+      "slide": "code",
+      "say": [
+        "In code, the whole thing is a few lines.",
+        "This is the Python SDK. The state is JSON with named fields: here, a message that says production is down.",
+        "The question is a Noul, and it refers to that field by name: does message express urgency?",
+        "Look at the last two lines, because they're the point.",
+        "Jev returns a probability, and the if statement that acts on it is yours.",
+        "There's a JavaScript SDK too."
+      ]
+    },
+    {
+      "slide": "split",
+      "say": [
+        "Here's what building with it taught me. Judgments come from Jev, and decisions stay in code.",
+        "First, one judgment per question. If a question has an and in it, it's two questions.",
+        "Second, policy stays in code. Jev says how likely something is, and code says what happens. So changing policy is a code review, not a prompt rewrite.",
+        "Third, plan for the middle. Above 0.7 you act, below 0.3 you don't.",
+        "In between, the answer is unsettled, so you fall back or you ask a person.",
+        "Those two thresholds are TypeSafe's suggested starting points. Tune them on your own cases.",
+        "So that's the idea. Now let's look at some examples."
+      ]
+    },
+    {
+      "slide": "ex-sorting",
+      "say": [
+        "Thought example one is sorting.",
+        "Picture a homepage that reorders itself.",
+        "Jev scores each item for this visitor: how useful is this item to this visitor?",
+        "Then plain code sorts the homepage by that score. There's no ranking model and no rules table.",
+        "My own site, krackedtools.dev, reorders its homepage this way.",
+        "One question per item, all of them in one request, and a plain sort."
+      ]
+    },
+    {
+      "slide": "ex-simulation",
+      "say": [
+        "Example two is a simulation.",
+        "I have a little pet called Henni, and it picks its own next move.",
+        "Jev gets the pet's state, say hungry and tired, and a fixed set of actions. It picks one: eat.",
+        "Repeat that choice in a loop, and behaviour emerges without a game engine.",
+        "Because the set is fixed, nothing can go off the rails.",
+        "And the choice is fast and cheap enough to make on every tick."
+      ]
+    },
+    {
+      "slide": "ex-ui",
+      "say": [
+        "Example three is UI generation, with a twist: the interface picks its own parts.",
+        "Jev doesn't draw the interface. It picks which of your known components fits what the user wants, and code renders it.",
+        "Somebody types: compare my last three invoices. The comparison table wins.",
+        "The parts already exist and they're already tested, which you can't say about markup that a model just wrote.",
+        "Select instead of generate.",
+        "It's the same idea that drives this deck: known parts, picked live."
+      ]
+    },
+    {
+      "slide": "ex-factory",
+      "say": [
+        "Example four takes us to the factory floor.",
+        "In a software factory, something has to decide which step runs next.",
+        "A build failed with a missing dependency. Fix and retry, ask a human, or run the tests?",
+        "That's a Choice, made in milliseconds, with a log.",
+        "Agent pipelines burn a lot of slow, expensive LLM calls on exactly this kind of routing.",
+        "But routing is a decision with a known set of options, and that's exactly Jev's shape.",
+        "We'll come back to this one in the live demo."
+      ]
+    },
+    {
+      "slide": "ex-guardrails",
+      "say": [
+        "Example five is guardrails. Think of a gate with a dial that you control.",
+        "You ask a yes or no question about an output: is this reply about the customer's question?",
+        "You get a probability back, say 0.86, and you choose the threshold.",
+        "You can move it tomorrow. For a stricter product, set the mark to 0.9, with no retraining.",
+        "The number is calibrated, so a threshold actually means something.",
+        "And it lives in your config, where you can change it and audit it."
+      ]
+    },
+    {
+      "slide": "ex-security",
+      "say": [
+        "Example six is security: the same gate, pointed at risk.",
+        "You check risky input or risky actions before they run.",
+        "An agent wants to pipe a download straight into a shell. Does this command download and execute remote code? 0.95, so block it and ask a person.",
+        "But let me be honest with you. TypeSafe's own docs list adversarial content as a weak spot to test thoroughly.",
+        "So this is one check among several.",
+        "It sits alongside permissions and sandboxing, never instead of them, and it's never your only line of defence."
+      ]
+    },
+    {
+      "slide": "ex-breakdown",
+      "say": [
+        "The last example, number seven, is about breaking it down. One fuzzy question becomes four small ones.",
+        "What should we do with this ticket? That isn't a decision. It's four of them.",
+        "Is it urgent, which team gets it, how severe is it, and does it need a human?",
+        "One request, four answers, and your rules in code combine them.",
+        "Each small question can be tested and debugged alone. So when one of the four is wrong, you know which one, and you fix it without touching the others.",
+        "Remember the bottleneck from earlier, thinking in prompts? This is the cure."
+      ]
+    },
+    {
+      "slide": "chain",
+      "say": [
+        "Let's put it together: route, then gate, then pick.",
+        "It's the software factory again, with one failed build.",
+        "First we route: which step runs next? Fix and retry.",
+        "Then comes a gate: is this fix safe without review?",
+        "Then we pick: which known fix fits this error? Add the dependency.",
+        "Those are three patterns you just saw in the examples, chained together.",
+        "And each link is small enough to test on its own."
+      ]
+    },
+    {
+      "slide": "speculative",
+      "say": [
+        "Now a new idea: speculative fan-out. Ask before you know you need the answer.",
+        "You put the follow-up questions in the same request as the question that decides whether they matter.",
+        "Code reads those extra answers only if they turn out to matter. Otherwise it simply ignores them.",
+        "Questions run in parallel, so the extra ones barely move the response time, and you save a round trip.",
+        "So that three-step chain is really one call.",
+        "You need a second request only when code needs an answer to build the next state or to fetch evidence."
+      ]
+    },
+    {
+      "slide": "fanout-live",
+      "say": [
+        "And here's the reveal: that's how this deck works, right now. It asks about slides it may never show.",
+        "On every tick, the last few seconds of what I said go to Jev, with one yes or no question per slide, all in one request.",
+        "The leading options are rendered before they're needed, so a switch is instant.",
+        "Code wants two agreeing ticks before it changes the slide, and staying put is the default.",
+        "Most of the answers get thrown away, and at this price that waste is the design.",
+        "Credit where it's due: the loop builds on TypeSafe's Intelliprompter cookbook, which ticks off talking points from a live transcript.",
+        "It's what I told you at the very start, when I said Jev was picking these slides."
+      ]
+    },
+    {
+      "slide": "patterns",
+      "say": [
+        "For the engineers who read the docs: nothing here is new.",
+        "Every part of the loop that drives this deck is one of the six patterns that TypeSafe documents.",
+        "Take confidence gating. At 0.7 or above act, at 0.3 or below don't, and in between the slide stays.",
+        "Or the companion Noul. A Choice always picks something, so a yes or no beside it asks whether any option fits.",
+        "One confident answer never moves a slide on its own, because the next tick has to agree.",
+        "And composite scoring is my talking-point checklist. Six patterns from the docs, one loop."
+      ]
+    },
+    {
+      "slide": "demo",
+      "say": [
+        "Time for the live demo. One sentence in, three decisions out.",
+        "A failed build message goes in. The route, the gate and the pick come back together, from a single call.",
+        "Watch for the rule that fired, in plain code.",
+        "And watch the time: you'll see the measured latency and the cost of the call.",
+        "Then I'll change the message so the gate lands between 0.3 and 0.7, and you'll see the fallback for the unsettled middle take over."
+      ],
+      "pause_s": 2.0
+    },
+    {
+      "slide": "not-for",
+      "say": [
+        "Now the warnings. Where is Jev the wrong tool?",
+        "One: writing. It returns answers, not prose, so let it pick from candidates that something else wrote.",
+        "Two: facts it would have to know. It judges only what you show it. It isn't a knowledge base, so put the facts in the state.",
+        "Three: maths, counting and dates. Those are listed weak spots, so keep the arithmetic in code.",
+        "And four: logic that a plain if can do. When a rule is exact, the if is cheaper, faster and clearer.",
+        "Keep the if, and use Jev where the rule gets fuzzy."
+      ]
+    },
+    {
+      "slide": "avoid",
+      "say": [
+        "Three patterns to avoid. They come straight from the prompt habit.",
+        "First, one giant decision: one question hiding four. When it's wrong, you can't tell why, and you can't debug it.",
+        "Second, no plan for the middle: treating 0.55 like a yes.",
+        "The unsettled band is where the bad calls live, so decide what happens between the thresholds before you ship. That one matters most in production.",
+        "Third, Jev where a rule would do. Don't reach for a model just because it's there.",
+        "Start from the decision, not from the tool."
+      ]
+    },
+    {
+      "slide": "measure",
+      "say": [
+        "Measure the decision, not the demo. Three things.",
+        "Is it right? How often was the decision correct, on cases you didn't tune on? Keep a small labelled set per question.",
+        "How fast is it? Latency per call, measured from your own server, not from the brochure.",
+        "And how much? Cost per call and per user action. Then compare that with what the rule or the human cost.",
+        "Because every answer is typed, each of these is simply a number you can put on a dashboard."
+      ]
+    },
+    {
+      "slide": "coderabbit",
+      "say": [
+        "One real story, from CodeRabbit.",
+        "Customers kept getting stuck on the config page.",
+        "So instead of another page of options, I added one text box. You say what you want, and the config page is built for you on demand.",
+        "The lesson is three steps.",
+        "Talk to users: the stuck spot came from customers, not from a roadmap.",
+        "Find where developer experience lags: one page, one moment of friction.",
+        "Then drop a decision into that one spot. Start small, ship it, and look for the next one."
+      ]
+    },
+    {
+      "slide": "wrap",
+      "say": [
+        "So, to wrap up: find your one decision.",
+        "Remember the bottleneck. Calling Jev is easy. Seeing your task as small typed questions is the skill.",
+        "So here's my ask.",
+        "Before you leave, name one decision in your software that a human or a hardcoded rule makes today.",
+        "That's where you start.",
+        "The code is in the repo. Thank you, and now I'd love to take your questions."
+      ],
+      "pause_s": 2.0
+    }
+  ],
+  "qa": [
+    {
+      "ask": "You said Jev is the wrong tool for some jobs. Can you go back to that, to where it is bad at writing prose, recalling facts, maths, counting and dates?",
+      "expect_slide": "not-for",
+      "expect_blocks": []
+    },
+    {
+      "ask": "Could you show the few lines of Python SDK code again, the ones that ask one Noul and end in an if statement?",
+      "expect_slide": "code",
+      "expect_blocks": []
+    },
+    {
+      "ask": "Once a decision is live, what should we measure about it? How often it was right on a labelled set, and the latency and the cost?",
+      "expect_slide": "measure",
+      "expect_blocks": []
+    },
+    {
+      "ask": "Can you go back to the security example, the same gate checking risky input or risky commands before they run?",
+      "expect_slide": "ex-security",
+      "expect_blocks": []
+    },
+    {
+      "ask": "What was the story about CodeRabbit again, with the customers stuck on the config page and the one text box?",
+      "expect_slide": "coderabbit",
+      "expect_blocks": []
+    },
+    {
+      "ask": "How much text fits in one request to Jev, and does asking many questions in one request save money or save time?",
+      "expect_slide": null,
+      "expect_blocks": ["request-limit", "batch-cheaper", "batch-faster"]
+    },
+    {
+      "ask": "Can Jev take audio or video as input, and can Jev write text?",
+      "expect_slide": null,
+      "expect_blocks": ["audio", "no-text"]
+    },
+    {
+      "ask": "Can Jev's probabilities be trusted, and does the same question get the same answer every time?",
+      "expect_slide": null,
+      "expect_blocks": ["calibration", "stability"]
+    },
+    {
+      "ask": "Does the order of the options change a Choice, and how exactly does a question to Jev have to be worded?",
+      "expect_slide": null,
+      "expect_blocks": ["first-option", "wording"]
+    },
+    {
+      "ask": "Which programming languages or SDKs work with Jev, and where in a product should we try Jev first?",
+      "expect_slide": null,
+      "expect_blocks": ["sdk", "find-decision"]
+    },
+    {
+      "ask": "Is there coffee after this session, and which room is the next speaker in?",
+      "expect_slide": null,
+      "expect_blocks": []
+    },
+    {
+      "ask": "How long did the train take you this morning, and are you staying for dinner tonight?",
+      "expect_slide": null,
+      "expect_blocks": []
+    }
+  ]
+}

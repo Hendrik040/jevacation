@@ -191,9 +191,12 @@ def cmd_replay(args: argparse.Namespace) -> int:
         settings = _settings(args.settings)
         deck = load_deck(args.deck)
         lines = read_recording(args.recording)
+        # The replay itself refuses a recording made with another deck or another format, so it
+        # belongs inside the same guard as reading the file.
+        result = replay_rules(lines, deck, settings)
     except (SettingsError, DeckError, OSError, ValueError) as error:
         return _fail(f"Cannot replay: {error}")
-    print(format_report(replay_rules(lines, deck, settings)))
+    print(format_report(result))
     return 0
 
 

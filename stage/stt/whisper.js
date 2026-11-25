@@ -42,6 +42,16 @@ function browserSupported() {
   );
 }
 
+/** Tell whether text is a complete ws:// or wss:// address. The browser itself would also accept a relative path. */
+function isWebSocketAddress(url) {
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === "ws:" || protocol === "wss:";
+  } catch {
+    return false;
+  }
+}
+
 /** The server address without its query, which may hold an access token and must never be shown. */
 function shownAddress(url) {
   const at = url.indexOf("?");
@@ -111,6 +121,15 @@ export class WhisperAdapter {
       const message =
         "This browser cannot send microphone audio to the Whisper server. " +
         "Open the page from localhost in a current version of Chrome, or choose another engine.";
+      this.#setStatus("error", message);
+      throw new Error(message);
+    }
+
+    if (!isWebSocketAddress(this.#options.url)) {
+      // Checked before the microphone is asked for: a wrong address should not cost a permission prompt.
+      const message =
+        `The Whisper server address ${shownAddress(this.#options.url)} is not a usable WebSocket address. ` +
+        "It should look like ws://localhost:8000/asr.";
       this.#setStatus("error", message);
       throw new Error(message);
     }
@@ -256,11 +275,7 @@ export class WhisperAdapter {
     try {
       socket = new WebSocket(whisperUrl(this.#options.url, this.#options.lang, this.#options.phrases));
     } catch {
-      this.#fail(
-        run,
-        `The Whisper server address ${shownAddress(this.#options.url)} is not a usable WebSocket address. ` +
-          "It should look like ws://localhost:8000/asr.",
-      );
+      this.#fail(run, `The browser refused to connect to the Whisper server at ${shownAddress(this.#options.url)}.`);
       return;
     }
     socket.binaryType = "arraybuffer";

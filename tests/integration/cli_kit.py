@@ -281,6 +281,10 @@ class Received:
     raw: bytes
     mode: str
     """How the fake was set to answer when the request arrived."""
+    answers: int = 0
+    """How many answers the fake gave back, 0 when it answered with an error or not at all."""
+    input_tokens: int = 0
+    """The input tokens the fake reported for this request."""
 
 
 def fake_answer(question: Mapping[str, Any], p: float = 0.1) -> dict[str, Any]:
@@ -307,8 +311,9 @@ def fake_answer(question: Mapping[str, Any], p: float = 0.1) -> dict[str, Any]:
 class FakeTypeSafe:
     """A stand-in for api.typesafe.ai on this computer: POST /v1/systemone answers every question it is asked.
 
-    `mode` decides what the next request gets: "ok" (a well-formed answer after `delay_s`), "429",
-    "500", "529", or "hang" (no answer at all until the fake is told otherwise or stopped). The fake
+    `mode` decides what the next request gets: "ok" (a well-formed answer after `delay_s`), an HTTP
+    status such as "429", "500" or "401" (an error answer with that status), or "hang" (no answer at
+    all until the fake is told otherwise or stopped). The fake
     counts the requests, keeps their headers and bodies, and remembers how many it was answering at
     the same moment, so a test can tell that the director never sends two at once.
     """
@@ -348,19 +353,33 @@ class FakeTypeSafe:
         except ValueError:
             body = None
         mode = self.mode
-        self.received.append(
-            Received(path=request.path, headers={k: v for k, v in request.headers.items()}, body=body, raw=raw, mode=mode)
-        )
+        headers = {k: v for k, v in request.headers.items()}
+        if mode != "ok":
+            self.received.append(Received(path=request.path, headers=headers, body=body, raw=raw, mode=mode))
         if mode == "hang":
             assert self._release is not None
             self._release.clear()
             await self._release.wait()
             return web.json_response({"detail": "the fake let a hanging request go"}, status=503)
-        if mode in ("429", "500", "529"):
-            headers = {"retry-after-ms": "100"} if mode == "429" else {}
-            return web.json_response({"detail": f"the fake answers {mode}"}, status=int(mode), headers=headers)
+        if mode != "ok":
+            # A short wait is asked for, so that a test of the rate limit does not take seconds per request.
+            extra = {"retry-after-ms": "100"} if mode == "429" else {}
+            return web.json_response({"detail": f"the fake answers {mode}"}, status=int(mode), headers=extra)
         if not isinstance(body, dict) or not isinstance(body.get("questions"), dict) or not body["questions"]:
+            self.received.append(Received(path=request.path, headers=headers, body=body, raw=raw, mode="invalid"))
             return web.json_response({"detail": "questions must be an object with at least one question"}, status=400)
+        tokens = max(1, len(raw) // 4)
+        self.received.append(
+            Received(
+                path=request.path,
+                headers=headers,
+                body=body,
+                raw=raw,
+                mode=mode,
+                answers=len(body["questions"]),
+                input_tokens=tokens,
+            )
+        )
         self._at_once += 1
         self.most_at_once = max(self.most_at_once, self._at_once)
         try:
@@ -372,7 +391,7 @@ class FakeTypeSafe:
             {
                 "model": "jev-fake-1.0.0",
                 "answers": answers,
-                "usage": {"input_tokens": max(1, len(raw) // 4), "output_tokens": len(answers)},
+                "usage": {"input_tokens": tokens, "output_tokens": len(answers)},
             }
         )
 

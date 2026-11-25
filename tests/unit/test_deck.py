@@ -1034,7 +1034,10 @@ def test_any_value_anywhere_gives_a_deck_or_a_deck_error(fuzz_dir: Path, name: s
             except DeckError as error:
                 assert error.problems
                 assert all(line.strip() and line.isprintable() for line in error.problems)
-                assert changed != document
+                # Compared as text, not as Python values: Python counts True as equal to 1, so a
+                # file whose "index": 1 became "index": true would look unchanged, and the loader
+                # is right to refuse it.
+                assert json.dumps(changed, sort_keys=True) != json.dumps(document, sort_keys=True)
             else:
                 if call is load_deck:
                     assert isinstance(result, Deck)

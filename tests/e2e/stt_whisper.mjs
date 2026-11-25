@@ -244,11 +244,16 @@ describe("whisper adapter: connecting", () => {
   });
 
   test("an address that is not a WebSocket address is refused with a plain message", async () => {
-    await withAdapter(null, { url: "not a url" }, async (page) => {
-      const outcome = await start(page);
-      assert.match(outcome, /^rejected: The Whisper server address not a url is not a usable WebSocket address\./);
-      assert.equal((await lastStatus(page)).state, "error");
-    });
+    for (const url of ["not a url", "http://localhost:8000/asr", "/asr"]) {
+      await withAdapter(null, { url }, async (page) => {
+        const outcome = await start(page);
+        assert.equal(
+          outcome,
+          `rejected: The Whisper server address ${url} is not a usable WebSocket address. It should look like ws://localhost:8000/asr.`,
+        );
+        assert.deepEqual((await statuses(page)).map((s) => s.state), ["error"], "the microphone was never asked for");
+      });
+    }
   });
 
   test("capabilities() says what the browser can do and whether the audio stays on this computer", async () => {

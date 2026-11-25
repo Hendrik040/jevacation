@@ -251,16 +251,16 @@ def test_every_setting_the_rules_name_is_in_the_settings_file() -> None:
     for rule in (*rules.RULES, rules.NO_ANSWER, rules.STALE):
         named |= set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", rule.summary))
     named |= set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", rules.__doc__ or ""))
-    settings_named = {name for name in named if name not in not_settings or name in in_file}
-    assert settings_named - in_file == set(), "the rules name settings that settings.toml does not have"
+    assert named - not_settings - in_file == set(), "the rules name settings that settings.toml does not have"
     # The thresholds, timers and counts the rules are documented to use.
+    text = " ".join([rules.__doc__ or ""] + [rule.summary for rule in rules.RULES])
     for expected in (
         "covered_at", "next_started", "other_started", "still_on_topic", "block_about", "manual_hold_s",
         "cooldown_s", "handoff", "min_on_screen_s", "next_ticks", "finished_next_started", "other_ticks",
         "other_lead", "no_slide_above", "blocks_min", "block_ticks",
     ):
-        assert expected in named, f"the rules documentation no longer names {expected}"
-        assert expected in in_file
+        assert re.search(rf"\b{expected}\b", text), f"the rules documentation no longer names {expected}"
+        assert expected in in_file, f"settings.toml has no {expected}"
 
 
 # ------------------------------------------------------------------------------- loading from a file
