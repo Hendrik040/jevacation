@@ -64,8 +64,11 @@ class ScriptedJev:
         latency_ms: float = 0.0,
         tokens: int | None = None,
         fail: Callable[[int], BaseException | None] | None = None,
+        model: str | Callable[[int], str] = "fake",
     ) -> None:
         self.simulated = simulated
+        self.model = model
+        """The model name on every result, or a function from the number of the request to that name."""
         self.latency_ms = latency_ms
         self.tokens = tokens
         self.fail = fail
@@ -98,7 +101,7 @@ class ScriptedJev:
             answers=answers,
             latency_ms=self.latency_ms,
             input_tokens=self.tokens,
-            model="fake",
+            model=self.model if isinstance(self.model, str) else self.model(self.asked),
             simulated=self.simulated,
         )
 
@@ -614,6 +617,67 @@ async def test_the_report_says_simulated_on_its_first_line_only_for_simulated_an
     assert SIMULATED_LINE not in live_text
     assert live_text.splitlines()[0].startswith("Rehearsal: 2 parts")
     assert "Input tokens:" in live_text and "about $" in live_text
+
+
+async def test_the_report_names_the_model_that_answered_and_how_to_pin_it() -> None:
+    """The settings ask for the alias `jev-latest`. The talk is only rehearsed if it later asks the same model."""
+    asked = Settings().jev.model
+    assert asked == "jev-latest"
+    report = await rehearse(script_of(INTRO, PRICE), jev=ScriptedJev(simulated=False, model="jev-1.14.0"))
+    assert (report.model, report.answered_by) == (asked, ("jev-1.14.0",))
+    lines = format_report(report).splitlines()
+    assert lines[0].endswith("at 150 words a minute. Model: jev-1.14.0, asked for as jev-latest.")
+    assert lines[1] == (
+        'To give the talk this same model, put model = "jev-1.14.0" under [jev] in settings.toml. '
+        "jev-latest can point to a newer model by then."
+    )
+
+
+async def test_the_report_has_one_plain_model_line_when_the_model_asked_for_is_the_one_that_answered() -> None:
+    pinned = quick(jev={"model": "jev-1.14.0"})
+    report = await rehearse(script_of(INTRO, PRICE), settings=pinned, jev=ScriptedJev(simulated=False, model="jev-1.14.0"))
+    assert (report.model, report.answered_by) == ("jev-1.14.0", ("jev-1.14.0",))
+    text = format_report(report)
+    assert text.splitlines()[0].endswith("Model: jev-1.14.0.")
+    assert "asked for as" not in text and "settings.toml" not in text
+
+
+async def test_the_report_says_when_the_model_changed_during_the_run() -> None:
+    def name(request: int) -> str:
+        return "jev-1.13.0" if request <= 2 else "jev-1.14.0"
+
+    report = await rehearse(script_of(INTRO, PRICE), jev=ScriptedJev(simulated=False, model=name))
+    assert report.ticks > 2 and report.answered_by == ("jev-1.13.0", "jev-1.14.0")
+    lines = format_report(report).splitlines()
+    assert lines[0].endswith(
+        "Models: jev-1.13.0 and jev-1.14.0 answered, asked for as jev-latest. The model changed during this run."
+    )
+    assert lines[1] == (
+        "So this report mixes answers of 2 models. To rehearse and to give the talk on one model, "
+        'put its name under [jev] in settings.toml, for example model = "jev-1.14.0", and rehearse again.'
+    )
+
+
+async def test_the_report_does_not_make_up_a_model_when_no_answer_named_one_or_none_came() -> None:
+    unnamed = await rehearse(script_of(INTRO, PRICE), jev=ScriptedJev(simulated=False, model=""))
+    assert unnamed.ticks > 0 and unnamed.answered_by == ()
+    text = format_report(unnamed)
+    assert text.splitlines()[0].endswith("Model: jev-latest. No answer named the model that gave it.")
+    assert "settings.toml" not in text
+
+    def always(request: int) -> JevError:
+        return JevError("Jev did not answer within 2.0 seconds.", kind="timeout")
+
+    silent = await rehearse(script_of(INTRO, PRICE), jev=ScriptedJev(simulated=False, fail=always))
+    assert silent.ticks == 0 and silent.answered_by == ()
+    assert "Model: jev-latest. No request was answered, so it is not known which model that is." in format_report(silent)
+
+
+async def test_simulated_answers_are_never_reported_as_a_model_that_answered() -> None:
+    report = await rehearse(script_of(INTRO, PRICE), jev=ScriptedJev(simulated=True, model="jev-1.14.0"))
+    assert report.simulated and report.model == "simulated" and report.answered_by == ()
+    text = format_report(report)
+    assert "Model: simulated." in text and "jev-1.14.0" not in text and "settings.toml" not in text
 
 
 # ---------------------------------------------------------------------- the script file

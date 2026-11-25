@@ -218,7 +218,9 @@ def test_a_live_rehearsal_goes_through_the_sdk_one_request_at_a_time(
     assert "test-key" not in captured.out + captured.err
     assert SIMULATED_LINE not in captured.out
     assert "This rehearsal is about to send about" in captured.out
-    assert "Rehearsal: 2 parts" in captured.out and "Model: jev-latest." in captured.out
+    # The stand-in for TypeSafe names its model on every answer, as TypeSafe does. The report passes that on.
+    assert "Rehearsal: 2 parts" in captured.out and "Model: jev-fake-1.0.0, asked for as jev-latest." in captured.out
+    assert 'To give the talk this same model, put model = "jev-fake-1.0.0" under [jev] in settings.toml.' in captured.out
     assert "Input tokens: " in captured.out and "this client reported none" not in captured.out
     assert "Traceback" not in captured.out + captured.err
 

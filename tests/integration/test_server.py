@@ -39,7 +39,8 @@ from tests.integration.server_kit import (
 )
 
 HEALTH_FIELDS = {
-    "ok", "instance", "jev", "model", "on_screen", "mode", "paused", "manual", "ticks", "failed", "input_tokens", "pages",
+    "ok", "instance", "jev", "model", "answered_by", "on_screen", "mode", "paused", "manual", "ticks", "failed",
+    "input_tokens", "pages",
 }
 
 GOOD_HOSTS = [
@@ -340,6 +341,7 @@ async def test_health_before_any_tick(tmp_path: Path) -> None:
             "instance": rig.director.instance,
             "jev": "simulated",
             "model": "simulated",
+            "answered_by": [],
             "on_screen": "intro",
             "mode": "talk",
             "paused": False,
@@ -377,6 +379,7 @@ async def test_health_after_ticks(tmp_path: Path) -> None:
         # Simulated answers cost nothing, and the report must not invent a token count for them.
         assert after_one["input_tokens"] == 0
         assert after_one["jev"] == "simulated" and after_one["model"] == "simulated"
+        assert after_one["answered_by"] == [], "simulated answers are never listed as a model that answered"
         assert after_one["ok"] is True and after_one["manual"] is False
 
         await ws.send_json({"type": "transcript", "text": "and a language model call costs far more", "final": True, "utterance": 2})

@@ -148,6 +148,7 @@ def tick_to_dict(record: TickRecord) -> dict[str, Any]:
             "input_tokens": record.input_tokens,
             "simulated": record.simulated,
             "error": record.error,
+            "model": record.model,
         }
     )
 
@@ -322,6 +323,8 @@ def tick_from_dict(data: Mapping[str, Any]) -> TickRecord:
         input_tokens=tick.whole("input_tokens", None, nullable=True),
         simulated=tick.flag("simulated", False),
         error=tick.text("error", ""),
+        # Recordings made before the answering model was kept have no such field.
+        model=tick.text("model", ""),
     )
 
 

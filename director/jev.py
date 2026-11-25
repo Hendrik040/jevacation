@@ -192,7 +192,10 @@ class SdkJev:
 
         try:
             answers = _plain_answers(response, asked)
-            model = str(response.model)
+            # A reply that does not name its model is still a reply. The name is then left empty,
+            # so that nothing made up is ever reported as the model that answered.
+            named = getattr(response, "model", None)
+            model = named.strip() if isinstance(named, str) else ""
             tokens = _input_tokens(response)
         except Exception as error:  # noqa: BLE001 - whatever is wrong with the reply, it is a reply we cannot use
             raise JevError(_BAD_SHAPE, kind="bad_response") from _cause(error)

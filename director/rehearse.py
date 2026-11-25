@@ -542,6 +542,7 @@ class RehearsalReport:
     simulated: bool
     """True when the answers did not come from Jev."""
     model: str
+    """The model that was asked for, or "simulated". It can be an alias, such as `jev-latest`."""
     qa: tuple[QaResult, ...] = ()
     """The results of the Q&A leg, empty when it was not run."""
     shows: tuple[Shown, ...] = ()
@@ -556,6 +557,9 @@ class RehearsalReport:
     The report then holds only the parts that had begun."""
     dismiss_quiet_s: float = 60.0
     """`compose.dismiss_quiet_s` of the run, for the explanation of a held-back composed slide."""
+    answered_by: tuple[str, ...] = ()
+    """The models that answered, as the responses named them, in the order they first did. Empty for
+    simulated answers and when no answer named its model. This is the name to pin before the talk."""
 
     @property
     def transitions(self) -> int:
@@ -1148,6 +1152,7 @@ class _Run:
             failures=tuple(sorted(self.failures.items(), key=lambda item: (-item[1], item[0]))),
             stopped=self.stop_reason,
             dismiss_quiet_s=self.settings.compose.dismiss_quiet_s,
+            answered_by=tuple(self.director.answered_by),
         )
 
 
@@ -1282,6 +1287,43 @@ def _qa_line(result: QaResult, quiet_s: float) -> str:
     return f"  {mark}  {result.ask}\n          expected {expected}; got {got} ({ticks})."
 
 
+def _model_sentence(report: RehearsalReport) -> str:
+    """Which model answered, for the first line of the report.
+
+    The name that was asked for can be an alias. A rehearsal is only worth something for the talk
+    if the talk asks the same model, so the report names the model that answered.
+    """
+    if report.simulated:
+        return f"Model: {report.model}."
+    answered = report.answered_by
+    if not answered:
+        if report.ticks == 0:
+            return f"Model: {report.model}. No request was answered, so it is not known which model that is."
+        return f"Model: {report.model}. No answer named the model that gave it."
+    if len(answered) == 1:
+        if answered[0] == report.model:
+            return f"Model: {report.model}."
+        return f"Model: {answered[0]}, asked for as {report.model}."
+    names = f"{', '.join(answered[:-1])} and {answered[-1]}"
+    return f"Models: {names} answered, asked for as {report.model}. The model changed during this run."
+
+
+def _pin_lines(report: RehearsalReport) -> list[str]:
+    """How to give the talk the model that this rehearsal ran on, when the settings ask for another name."""
+    answered = report.answered_by
+    if report.simulated or not answered or answered == (report.model,):
+        return []
+    if len(answered) == 1:
+        return [
+            f'To give the talk this same model, put model = "{answered[0]}" under [jev] in settings.toml. '
+            f"{report.model} can point to a newer model by then."
+        ]
+    return [
+        f"So this report mixes answers of {len(answered)} models. To rehearse and to give the talk on one model, "
+        f'put its name under [jev] in settings.toml, for example model = "{answered[-1]}", and rehearse again.'
+    ]
+
+
 def format_report(report: RehearsalReport) -> str:
     """The report as plain text: one line per part, then the summary and the Q&A results.
 
@@ -1292,8 +1334,9 @@ def format_report(report: RehearsalReport) -> str:
         lines += [SIMULATED_LINE, ""]
     lines.append(
         f"Rehearsal: {_plural(len(report.parts), 'part', 'parts')}, {_long(report.duration_s)} of talk "
-        f"at {report.wpm:g} words a minute. Model: {report.model}."
+        f"at {report.wpm:g} words a minute. {_model_sentence(report)}"
     )
+    lines += _pin_lines(report)
     if report.stopped:
         lines.append(
             f"The rehearsal stopped early, at {_clock(report.duration_s)}, so the table ends there. {report.stopped}"

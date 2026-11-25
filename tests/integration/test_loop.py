@@ -10,6 +10,7 @@ that moves when the virtual clock is advanced.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections import OrderedDict, deque
 from dataclasses import replace
@@ -501,6 +502,59 @@ async def test_every_tick_sends_one_tick_message_with_the_documented_fields(make
     assert message["tray"][0] == {"slot": "current", "slide": "price", "title": "What It Costs", "score": 0.9}
     assert message["hold_s"] == 10.0
     assert message["totals"] == {"ticks": 1, "failed": 0, "input_tokens": 1000, "cost_usd": pytest.approx(1000 * 0.042 / 1e6)}
+
+
+async def test_every_tick_keeps_the_model_that_answered_and_the_director_lists_them_in_order(
+    make: Callable[..., Kit],
+) -> None:
+    """The settings ask for an alias. Which model answers is only known from the answers."""
+    kit = make()
+    assert kit.director.answered_by == []
+    kit.jev.model = "jev-1.13.0"
+    await kit.say_words(6)
+    first = await kit.tick()
+    kit.jev.script(Fail("timeout"))
+    await kit.say_words(6, start=6)
+    failed = await kit.tick()
+    again = await kit.tick()
+    kit.jev.model = "jev-1.14.0"
+    await kit.say_words(6, start=12)
+    moved = await kit.tick()
+    kit.jev.model = "jev-1.13.0"
+    await kit.say_words(6, start=18)
+    back = await kit.tick()
+    records = [first, failed, again, moved, back]
+    assert all(record is not None for record in records)
+    assert [record.model for record in records if record is not None] == [
+        "jev-1.13.0", "", "jev-1.13.0", "jev-1.14.0", "jev-1.13.0",
+    ]
+    assert failed is not None and failed.error != ""
+    assert kit.director.answered_by == ["jev-1.13.0", "jev-1.14.0"]
+    assert kit.director.model == kit.settings.jev.model, "the name that is asked for does not change"
+    await kit.finish()
+    assert kit.path is not None
+    ticks = [json.loads(line) for line in kit.path.read_text(encoding="utf-8").splitlines()]
+    assert [line["model"] for line in ticks if line["kind"] == "tick"] == [
+        "jev-1.13.0", "", "jev-1.13.0", "jev-1.14.0", "jev-1.13.0",
+    ]
+
+
+async def test_a_reply_that_names_no_model_and_a_simulated_one_are_not_listed_as_models_that_answered(
+    make: Callable[..., Kit],
+) -> None:
+    kit = make()
+    kit.jev.model = ""
+    await kit.say_words(8)
+    record = await kit.tick()
+    assert record is not None and record.error == "" and record.model == ""
+    assert kit.director.answered_by == []
+
+    simulated = make(simulated=True)
+    simulated.jev.model = "simulated"
+    await simulated.say_words(8)
+    record = await simulated.tick()
+    assert record is not None and record.simulated and record.model == "simulated"
+    assert simulated.director.answered_by == [], "what a stand-in calls itself is not a model of TypeSafe's"
 
 
 async def test_tick_numbers_count_up_by_one(make: Callable[..., Kit]) -> None:

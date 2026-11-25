@@ -242,7 +242,7 @@ Recordings hold what was said, so the `recordings/` folder is git-ignored.
 
 ## Settings
 
-`settings.toml` lists every threshold and timer with its default and a comment. Deleting a line changes nothing, and a name the loader does not know is an error, so a typo cannot silently fall back to a default. The yes and no thresholds of 0.7 and 0.3 are TypeSafe's suggested starting points. No rule acts on a no: the lower threshold only decides how an answer is labelled in the overlay and in the measurement report. The model is the alias `jev-latest`, which TypeSafe moves to newer models, so put the model name a rehearsal reports into the settings before the talk.
+`settings.toml` lists every threshold and timer with its default and a comment. Deleting a line changes nothing, and a name the loader does not know is an error, so a typo cannot silently fall back to a default. The yes and no thresholds of 0.7 and 0.3 are TypeSafe's suggested starting points. No rule acts on a no: the lower threshold only decides how an answer is labelled in the overlay and in the measurement report. The model is the alias `jev-latest`, which TypeSafe moves to newer models, so put the model name a rehearsal reports into the settings before the talk. The first line of a rehearsal report names the model that answered, and the line below it says what to put into `settings.toml`. A recording keeps the model on every tick, and `/api/health` lists the models that answered so far under `answered_by`.
 
 ## Tests
 

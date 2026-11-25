@@ -849,6 +849,8 @@ def test_a_tick_without_a_required_field_is_refused(missing: str) -> None:
         ("input_tokens", 12.5),
         ("simulated", "no"),
         ("error", None),
+        ("model", None),
+        ("model", 14),
     ],
 )
 def test_a_tick_with_a_field_of_the_wrong_type_is_refused(field: str, value: Any) -> None:
@@ -885,10 +887,22 @@ def test_a_damaged_nested_object_is_refused(where: str, field: str, value: Any) 
 
 def test_optional_tick_fields_take_their_defaults() -> None:
     data = tick_to_dict(make_tick())
-    for name in ("latency_ms", "input_tokens", "simulated", "error"):
+    for name in ("latency_ms", "input_tokens", "simulated", "error", "model"):
         del data[name]
     back = tick_from_dict(data)
-    assert (back.latency_ms, back.input_tokens, back.simulated, back.error) == (None, None, False, "")
+    assert (back.latency_ms, back.input_tokens, back.simulated, back.error, back.model) == (None, None, False, "", "")
+
+
+def test_a_tick_keeps_the_model_that_answered_and_an_older_recording_without_it_still_loads() -> None:
+    """`jev-latest` is an alias, so the recording says which model gave each answer."""
+    record = make_tick(model="jev-1.14.0")
+    data = tick_to_dict(record)
+    assert data["model"] == "jev-1.14.0"
+    assert tick_from_dict(json.loads(json.dumps(data))) == record
+    assert tick_to_dict(make_tick())["model"] == "", "a tick whose request failed names no model"
+    older = {name: value for name, value in data.items() if name != "model"}
+    assert tick_from_dict(older).model == ""
+    assert tick_from_dict(older) == make_tick()
 
 
 def test_a_line_of_another_kind_is_not_a_tick_or_an_event() -> None:

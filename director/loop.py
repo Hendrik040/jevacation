@@ -100,6 +100,11 @@ class Director:
         self.input_tokens = 0
         self.manual = False
         """True after `errors_before_manual` failures in a row, until a request succeeds again."""
+        self.answered_by: list[str] = []
+        """The models that answered so far, as the responses named them, in the order they first did.
+        Normally one name. It is the name to put into the settings before the talk, because the
+        name that is asked for can be an alias. Two names mean the alias moved during the run.
+        Empty until an answer names its model, and always empty with simulated answers."""
 
         self._n = 0
         self._asked_version = -1
@@ -117,6 +122,7 @@ class Director:
 
     @property
     def model(self) -> str:
+        """The model that is asked for, or "simulated". `answered_by` has the models that answered."""
         return "simulated" if self.jev.simulated else self.settings.jev.model
 
     def hello_messages(self) -> list[dict[str, Any]]:
@@ -387,6 +393,7 @@ class Director:
         latency_ms: float | None = None
         tokens: int | None = None
         error = ""
+        model = ""
         backoff = 0.0
         try:
             result = await self.jev.ask(state, questions, timeout=self.settings.tick.timeout_s)
@@ -404,6 +411,9 @@ class Director:
             latency_ms = result.latency_ms
             tokens = result.input_tokens
             answers = read_answers(raw)
+            model = result.model if isinstance(result.model, str) else ""
+            if model and not self.jev.simulated and model not in self.answered_by:
+                self.answered_by.append(model)
 
         now = self.clock.now()
         if answers is None:
@@ -450,6 +460,7 @@ class Director:
             input_tokens=tokens,
             simulated=self.jev.simulated,
             error=error,
+            model=model,
         )
         self.recorder.tick(record)
 

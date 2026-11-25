@@ -318,6 +318,10 @@ class TickRecord:
     input_tokens: int | None = None
     simulated: bool = False
     error: str = ""
+    model: str = ""
+    """The model that gave the answers, as the response named it. Empty when the request failed, when
+    the client did not say, and in recordings made before this was kept. It can differ from the
+    name that was asked for: `jev-latest` is an alias."""
 
 
 # ---------------------------------------------------------------------- clock

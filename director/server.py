@@ -231,6 +231,7 @@ def build_app(
                 "instance": director.instance,
                 "jev": "simulated" if director.jev.simulated else "live",
                 "model": director.model,
+                "answered_by": list(director.answered_by),
                 "on_screen": director.rules.on_screen,
                 "mode": director.rules.mode,
                 "paused": director.rules.paused,

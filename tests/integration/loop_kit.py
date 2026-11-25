@@ -232,8 +232,11 @@ class ScriptedJev:
         simulated: bool = False,
         default: Behaviour = STILL,
         clock: VirtualClock | None = None,
+        model: str = "scripted",
     ) -> None:
         self.simulated = simulated
+        self.model = model
+        """The model name on every result from now on. A test may change it between requests."""
         self.default: Behaviour = default
         self.calls: list[Call] = []
         self.closed = 0
@@ -293,7 +296,7 @@ class ScriptedJev:
                 answers=behaviour.build(questions),
                 latency_ms=behaviour.latency_ms,
                 input_tokens=behaviour.input_tokens,
-                model="scripted",
+                model=self.model,
                 simulated=self.simulated,
             )
         finally:
