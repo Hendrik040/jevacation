@@ -3,7 +3,7 @@
 This is the only module that knows how a question to Jev is worded. It has three functions:
 
 - `build_state` makes the small JSON state: what was just said, what has been said on this
-  slide, and the title and topic of what is on screen.
+  slide (when a question reads it), and the title and topic of what is on screen.
 - `build_questions` makes every question for one tick, as plain dictionaries in the TypeSafe
   wire format. All of them go to Jev in one request.
 - `read_answers` turns the raw answers into a `TickAnswers` of plain numbers.
@@ -123,23 +123,41 @@ _LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 # ------------------------------------------------------------------------------ state
 
 
-def build_state(*, just_said: str, on_this_slide: str, title: str, topic: str) -> dict[str, Any]:
+def reads_slide_text(questions: Mapping[str, Any]) -> bool:
+    """True when one of these questions is about `on_this_slide`. Only the coverage questions are."""
+    return any(isinstance(name, str) and keys.parse_key(name)[0] == _COVERED for name in questions)
+
+
+def build_state(
+    *,
+    just_said: str,
+    on_this_slide: str,
+    title: str,
+    topic: str,
+    questions: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """The JSON state for one tick: the content Jev judges every question against.
 
     `just_said` is the last few seconds of speech, and `on_this_slide` is what has been said since
     this slide came up. `title` and `topic` describe what is on screen: a deck slide's own, or for
     a composed slide its headline and the topics of its blocks.
 
+    `questions` are the questions the state is sent with. `on_this_slide` goes along only when one
+    of them reads it. So a request in Q&A mode, and one for a slide whose talking points are all
+    covered, does not carry up to `on_this_slide_max_words` words that nothing asks about: TypeSafe
+    says accuracy falls as the state grows with content unrelated to the decision. Without
+    `questions` the state is complete.
+
     The texts are sent as they are, with one exception. Half of a surrogate pair, which a browser
     can send when it cuts an emoji in two, cannot be written as UTF-8. It is replaced by the
     replacement character U+FFFD. Without that the request could not be encoded, and every tick
     would fail for as long as the character stayed in the window.
     """
-    return {
-        "just_said": _sendable(just_said),
-        "on_this_slide": _sendable(on_this_slide),
-        "on_screen": {"title": _sendable(title), "topic": _sendable(topic)},
-    }
+    state: dict[str, Any] = {"just_said": _sendable(just_said)}
+    if questions is None or reads_slide_text(questions):
+        state["on_this_slide"] = _sendable(on_this_slide)
+    state["on_screen"] = {"title": _sendable(title), "topic": _sendable(topic)}
+    return state
 
 
 def _sendable(text: str) -> str:

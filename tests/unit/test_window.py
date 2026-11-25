@@ -25,7 +25,7 @@ from hypothesis import strategies as st
 
 from director.config import Window as WindowSettings
 from director.types import TranscriptEvent
-from director.window import IN_PROGRESS_SOURCES, REMEMBERED_FINALS, Window
+from director.window import BOUNDARY_REACH, IN_PROGRESS_SOURCES, REMEMBERED_FINALS, Window
 from tests.helpers import make_deck, make_settings
 
 SOAK = int(os.environ.get("WINDOW_SOAK", "0"))
@@ -906,14 +906,80 @@ def test_cut_words_stay_forgotten_when_the_utterance_is_kept_as_it_is() -> None:
     assert window.on_this_slide() == "three next"
 
 
-def test_a_revision_of_a_cut_word_makes_the_words_from_there_on_new() -> None:
+def test_a_revision_of_a_cut_word_stays_forgotten() -> None:
     window = make_window()
     window.add(interim("one two three", 1.0))
     assert window.cut(2.0) is True
     assert window.on_this_slide() == ""
-    # "won" differs from "one", so every word from there on counts as heard at the new time.
-    assert window.add(interim("won two three", 3.0)) is True
-    assert window.on_this_slide() == "won two three"
+    # The engine now hears "won" for "one". The presenter did not say the words again.
+    version = window.version
+    assert window.add(interim("won two three", 3.0)) is False
+    assert window.on_this_slide() == "" and window.version == version
+    assert window.add(interim("won two three four", 4.0)) is True
+    assert window.on_this_slide() == "four"
+    assert window.add(final("Won, two three four five.", 5.0)) is True
+    assert window.on_this_slide() == "four five."
+    assert first_heard(window, 4.0, 5.0) == [("four", 4.0), ("five.", 5.0)]
+
+
+def test_words_said_before_a_slide_change_do_not_come_back_when_the_engine_revises_one_of_them() -> None:
+    """The sentence of the slide that just left must not be said again on the slide that just arrived."""
+    window = make_window()
+    window.add(interim("the price is quoted per million input tokens", 1.0))
+    window.add(interim("the price is quoted per million input tokens and now three answer types", 5.0))
+    window.cut(3.0)
+    assert window.on_this_slide() == "and now three answer types"
+    # The engine joins "price is" into "prices": the forgotten part is one word shorter now.
+    window.add(interim("the prices quoted per million input tokens and now three answer types", 6.0))
+    assert window.on_this_slide() == "and now three answer types"
+    window.add(final("The prices quoted per million input tokens. And now three answer types.", 7.0))
+    assert window.on_this_slide() == "And now three answer types."
+    assert window.just_said(7.0) == "And now three answer types."
+
+
+def test_the_forgotten_part_may_grow_by_a_word_when_the_engine_splits_one() -> None:
+    window = make_window()
+    window.add(interim("prices quoted per million", 1.0))
+    window.add(interim("prices quoted per million and now the answer types", 5.0))
+    window.cut(3.0)
+    window.add(interim("price is quoted per million and now the answer types", 6.0))
+    assert window.on_this_slide() == "and now the answer types"
+
+
+def test_without_the_following_words_to_go_by_the_forgotten_part_keeps_its_number_of_words() -> None:
+    window = make_window()
+    window.add(interim("one two three", 1.0))
+    window.add(interim("one two three four five", 5.0))
+    window.cut(3.0)
+    # A forgotten word was revised, and so were the words after the forgotten part.
+    window.add(interim("won two three for fife six", 6.0))
+    assert window.on_this_slide() == "for fife six"
+
+
+def test_the_end_of_the_forgotten_part_moves_by_a_few_words_at_most() -> None:
+    window = make_window()
+    old = "a b c d e f g h i j"
+    window.add(interim(old, 1.0))
+    window.add(interim(old + " next topic", 5.0))
+    window.cut(3.0)
+    assert window.on_this_slide() == "next topic"
+    # The engine throws nine of the ten old words away. "next topic" now begins further from the old
+    # end of the forgotten part than BOUNDARY_REACH, so the window goes by the number of words.
+    assert 10 - 1 > BOUNDARY_REACH
+    revised = "z next topic and more words follow here now ok"
+    window.add(interim(revised, 6.0))
+    assert window.on_this_slide() == ""
+    window.add(interim(revised + " and then", 7.0))
+    assert window.on_this_slide() == "and then"
+
+
+def test_a_word_said_after_the_cut_stays_when_the_engine_drops_a_forgotten_word() -> None:
+    window = make_window()
+    window.add(interim("um so the price", 1.0))
+    window.add(interim("um so the price next the answer types", 5.0))
+    window.cut(3.0)
+    window.add(interim("so the price next the answer types now", 6.0))
+    assert window.on_this_slide() == "next the answer types now"
 
 
 def test_a_revision_that_only_moves_a_word_in_time_still_changes_the_version() -> None:
@@ -1658,10 +1724,18 @@ class Reference:
             same = 0
             while same < min(len(words), len(earlier)) and plain_form(words[same]) == plain_form(earlier[same][0]):
                 same += 1
+            forgotten = len([word for word in earlier if word[1] < self.cut_at])
+            stays = same
+            if same < forgotten:
+                stays = self.forgotten_end([text for text, _, _ in earlier], words, same, forgotten)
             revised: list[tuple[str, float, int]] = []
             for index, word in enumerate(words):
                 if index < same:
                     revised.append((word, earlier[index][1], earlier[index][2]))
+                elif index < stays:
+                    # A word in the part of the utterance that a cut has forgotten: it stays forgotten.
+                    was = earlier[min(index, forgotten - 1)]
+                    revised.append((word, was[1], was[2]))
                 else:
                     revised.append((word, heard, self.place))
                     self.place += 1
@@ -1675,6 +1749,31 @@ class Reference:
         changed = self.in_order(still_held + added + self.in_progress()) != before
         self.version += changed
         return changed
+
+    @staticmethod
+    def forgotten_end(earlier: list[str], words: list[str], same: int, forgotten: int) -> int:
+        """How many leading words of the new version `words` belong to the forgotten part.
+
+        As many as before, unless the words that came after the forgotten part are found again up
+        to `BOUNDARY_REACH` words from there. Of all places allowed, the one where most of those
+        words follow each other wins, then the one nearest to the old end, then the later one.
+        """
+        usual = min(forgotten, len(words))
+        after = [plain_form(word) for word in earlier[forgotten:]]
+        new = [plain_form(word) for word in words]
+
+        def run(end: int) -> int:
+            count = 0
+            for theirs, mine in zip(after, new[end:]):
+                if theirs != mine:
+                    break
+                count += 1
+            return count
+
+        places = [end for end in range(len(words) + 1) if end >= same and abs(end - usual) <= BOUNDARY_REACH]
+        longest = max(run(end) for end in places)
+        nearest = min(abs(end - usual) for end in places if run(end) == longest)
+        return max(end for end in places if run(end) == longest and abs(end - usual) == nearest)
 
     def cut(self, at: float) -> bool:
         if at <= self.cut_at:
@@ -1914,6 +2013,41 @@ def test_no_word_first_heard_before_the_latest_cut_is_returned(talk: list[tuple[
         for now in (clock, clock + 2.0, clock + ROOMY.just_said_s, clock + ROOMY.just_said_s + 1.0):
             since = max(latest_cut, now - ROOMY.just_said_s)
             assert window.just_said(now).split() == [word for word, seen in first_seen.items() if seen >= since]
+
+
+OLD_WORDS = ("price", "is", "quoted", "per", "million", "input", "tokens", "prices", "the", "um")
+"""Words for the part of an utterance that a cut forgets."""
+LATER_WORDS = ("and", "now", "three", "answer", "types", "yes", "no", "choice", "score", "next")
+"""Words for what is said after the cut. None of them is an old word."""
+
+
+@check
+@given(data=st.data())
+def test_revising_the_forgotten_part_of_an_utterance_never_changes_what_was_said_after_it(data: st.DataObject) -> None:
+    """The engine may change the forgotten words and, by a little, their number. They stay forgotten,
+    and the words said after the cut are returned exactly as before."""
+    before = data.draw(st.lists(st.sampled_from(OLD_WORDS), min_size=1, max_size=12), label="said before the cut")
+    after = data.draw(st.lists(st.sampled_from(LATER_WORDS), min_size=1, max_size=8, unique=True), label="said after it")
+    length = st.integers(max(0, len(before) - BOUNDARY_REACH), len(before) + BOUNDARY_REACH)
+    revised = data.draw(length.flatmap(lambda n: st.lists(st.sampled_from(OLD_WORDS), min_size=n, max_size=n)), label="revised")
+    more = data.draw(st.lists(st.sampled_from(OLD_WORDS + LATER_WORDS), max_size=4), label="said last")
+    if len(revised) > len(before) and revised[: len(before)] == before:
+        # The forgotten part was left alone and words were put in behind it. Those are words heard anew.
+        return
+
+    window = Window(ROOMY)
+    window.add(TranscriptEvent(" ".join(before), False, 1.0, 1))
+    window.add(TranscriptEvent(" ".join(before + after), False, 5.0, 1))
+    assert window.cut(3.0) is True
+    assert window.on_this_slide() == " ".join(after)
+
+    window.add(TranscriptEvent(" ".join(revised + after), False, 6.0, 1))
+    assert window.on_this_slide() == " ".join(after)
+    assert window.just_said(6.0) == " ".join(after)
+
+    window.add(TranscriptEvent(" ".join(revised + after + more), True, 7.0, 1))
+    assert window.on_this_slide() == " ".join(after + more)
+    assert window.snapshot(7.0)["words"] == len(after) + len(more)
 
 
 @check

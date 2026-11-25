@@ -222,10 +222,13 @@ def cmd_check(args: argparse.Namespace) -> int:
     busiest = max(deck.slides, key=lambda s: len(s.points))
     words = " ".join(["word"] * settings.window.just_said_max_words)
     long_words = " ".join(["word"] * settings.window.on_this_slide_max_words)
-    state = build_state(just_said=words, on_this_slide=long_words, title=busiest.title, topic=busiest.topic)
     price = settings.jev.price_per_million_input_tokens_usd
     for mode in ("talk", "qa"):
         questions = build_questions(deck=deck, on_screen=busiest.id, mode=mode, covered=(), tick=0)  # type: ignore[arg-type]
+        # The state as the loop sends it with these questions: in Q&A mode without the slide's running text.
+        state = build_state(
+            just_said=words, on_this_slide=long_words, title=busiest.title, topic=busiest.topic, questions=questions
+        )
         size = len(json.dumps({"state": state, "questions": questions}))
         tokens = size / 4  # a rough rule of thumb; the API reports the real number on every answer
         per_talk = tokens * 45 * 60 * price / 1_000_000

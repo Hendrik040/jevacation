@@ -1358,7 +1358,8 @@ ROWS = ChoiceRead("rows", 0.9, 0.9)
 ONE_STAT_TWO_CAVEATS = {"b-price": 0.9, "b-maths": 0.95, "b-count": 0.8}
 """Too few figures for the layout `numbers`, enough blocks for the layout `rows`."""
 
-STATS_BY_SCORE = ("b-speed", "b-price", "b-limit")
+BEST_FIRST = ("b-maths", "b-speed", "b-price", "b-limit")
+"""The four blocks of a question that a warning matches best and three figures match less well, best first."""
 
 
 def test_a_composed_slide_is_offered_on_the_tick_that_completes_the_count_and_is_not_shown() -> None:
@@ -1519,7 +1520,11 @@ def test_a_deck_without_layouts_or_without_blocks_never_composes() -> None:
         ({"b-maths": 0.9, "b-count": 0.8}, None, "rows", ("b-maths", "b-count")),
         (ONE_STAT_TWO_CAVEATS, None, "rows", ("b-maths", "b-price", "b-count")),
         (ALL_SIX, None, "numbers", ("b-price", "b-speed", "b-limit")),
-        ({"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.95, "b-limit": 0.75}, None, "numbers", STATS_BY_SCORE),
+        # The figures match best, and a warning matches less well: the layout for figures shows the figures.
+        ({"b-price": 0.9, "b-speed": 0.8, "b-maths": 0.75}, None, "numbers", ("b-price", "b-speed")),
+        # A warning matches best, or sits between two figures: only the layout that takes any block shows the best ones.
+        ({"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.95, "b-limit": 0.75}, None, "rows", BEST_FIRST),
+        ({"b-price": 0.95, "b-maths": 0.9, "b-speed": 0.8}, None, "rows", ("b-price", "b-maths", "b-speed")),
         (TWO_STATS, ChoiceRead("rows", below(0.7), 1.0), "numbers", ("b-price", "b-speed")),
         (TWO_STATS, ChoiceRead("rows", 1.0, below(0.7)), "numbers", ("b-price", "b-speed")),
         (TWO_STATS, ChoiceRead("rows", 1.0, None), "numbers", ("b-price", "b-speed")),
@@ -1535,6 +1540,13 @@ def test_a_deck_without_layouts_or_without_blocks_never_composes() -> None:
         (TWO_STATS, ChoiceRead("", 1.0, 1.0), "numbers", ("b-price", "b-speed")),
         ({"b-maths": 0.9, "b-count": 0.8}, ChoiceRead("numbers", 1.0, 1.0), "rows", ("b-maths", "b-count")),
         (ONE_STAT_TWO_CAVEATS, ChoiceRead("numbers", 1.0, 1.0), "rows", ("b-maths", "b-price", "b-count")),
+        # A readable Choice for a layout that would leave out the best block: deck order again.
+        (
+            {"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.95, "b-limit": 0.75},
+            ChoiceRead("numbers", 1.0, 1.0),
+            "rows",
+            BEST_FIRST,
+        ),
     ],
 )
 def test_the_layout_and_the_blocks_it_takes(
@@ -1544,6 +1556,26 @@ def test_the_layout_and_the_blocks_it_takes(
     d = offered(r, blocks=blocks, layout=choice)
     assert d.rule == "compose" and d.offer is not None
     assert (d.offer.layout, d.offer.blocks) == (layout, taken)
+
+
+@pytest.mark.parametrize("choice", [None, ChoiceRead("numbers", 0.75, 0.8)], ids=["no choice", "Jev picks numbers"])
+def test_a_layout_never_leaves_out_a_block_that_matches_better_than_the_ones_it_shows(choice: ChoiceRead | None) -> None:
+    """A question about warnings that also touches two figures is not answered with the two figures alone."""
+    r = new("price", "qa")
+    d = offered(r, blocks={"b-maths": 0.95, "b-count": 0.93, "b-speed": 0.75, "b-price": 0.72}, layout=choice)
+    assert d.offer is not None
+    assert (d.offer.layout, d.offer.blocks) == ("rows", ("b-maths", "b-count", "b-speed", "b-price"))
+
+
+def test_a_deck_whose_only_layout_takes_figures_offers_nothing_when_another_block_matches_best() -> None:
+    deck = make_deck()
+    figures_only = Deck(slides=deck.slides, blocks=deck.blocks, headlines=deck.headlines, layouts=deck.layouts[:1])
+    assert [layout.id for layout in figures_only.layouts] == ["numbers"]
+    r = new("price", "qa", deck=figures_only)
+    mixed = answers(blocks={"b-maths": 0.95, "b-speed": 0.9, "b-price": 0.8})
+    assert rule_ids(repeat(r, mixed, 5)) == ["stay"] * 5 and r.offer is None
+    r = new("price", "qa", deck=figures_only)
+    assert offered(r, blocks={"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.75}).offer is not None
 
 
 @pytest.mark.parametrize("value, read", [(0.5, True), (below(0.5), False)])
@@ -1660,18 +1692,54 @@ def test_the_same_composed_slide_is_not_offered_twice() -> None:
     [
         (
             dict(headline=ChoiceRead("h-numbers", 0.9, 0.9)),
-            ComposedOffer(("b-price", "b-speed"), "numbers", "h-numbers", T0 + 1),
+            ComposedOffer(("b-price", "b-speed"), "numbers", "h-numbers", T0),
         ),
-        (dict(layout=ROWS), ComposedOffer(("b-price", "b-speed"), "rows", "", T0 + 1)),
+        (dict(layout=ROWS), ComposedOffer(("b-price", "b-speed"), "rows", "", T0)),
     ],
 )
-def test_a_different_composed_slide_replaces_the_waiting_one(change: dict[str, Any], expected: ComposedOffer) -> None:
+def test_the_same_blocks_under_another_headline_or_layout_replace_the_waiting_slide_and_keep_its_time(
+    change: dict[str, Any], expected: ComposedOffer
+) -> None:
     r = new("price", "qa")
     first = offered(r).offer
     d = r.tick(answers(blocks=TWO_STATS, **change), T0 + 1)
     assert outcome(d) == ("offer_composed", "compose", None)
     assert d.offer == expected and d.offer != first
     assert r.offer is d.offer
+    assert d.offer.made_at == T0, "The blocks have been waiting since the first offer, whatever they are called now."
+
+
+def test_blocks_that_change_places_do_not_make_a_new_composed_slide() -> None:
+    """Two blocks that match about equally well swap rank from tick to tick. That is the slide already waiting."""
+    r = new("price", "qa")
+    first = offered(r).offer
+    assert first is not None and first.blocks == ("b-price", "b-speed")
+    swapped = answers(blocks={"b-price": 0.8, "b-speed": 0.9})
+    for step in range(1, 9):
+        d = r.tick(swapped if step % 2 else answers(blocks=TWO_STATS), T0 + step)
+        assert d.rule == "stay" and d.offer is None
+        assert r.offer is first, "The waiting slide keeps its order and the time it was made."
+
+
+def test_a_slide_whose_blocks_keep_changing_places_still_leaves_the_tray_after_offer_ttl_s() -> None:
+    r = new("price", "qa", compose={"offer_ttl_s": 5.0})
+    first = offered(r).offer
+    swapped = answers(blocks={"b-price": 0.8, "b-speed": 0.9})
+    for step in range(1, 6):
+        r.tick(swapped if step % 2 else answers(blocks=TWO_STATS), T0 + step)
+        assert r.offer is first
+    d = r.tick(answers(blocks=TWO_STATS), T0 + 5.5)
+    assert r.offer is not first, "After offer_ttl_s the first offer is gone."
+    assert d.offer is not None and d.offer.made_at == T0 + 5.5, "What is offered then is a new offer."
+
+
+def test_the_same_blocks_shown_in_another_order_are_the_slide_on_screen() -> None:
+    r = new("price", "qa")
+    offered(r)
+    assert r.accept_offer(T0 + 1) is not None and r.on_screen == COMPOSED
+    later = T0 + 60
+    swapped = answers(blocks={"b-price": 0.8, "b-speed": 0.9})
+    assert [d.offer for d in repeat(r, swapped, 5, end=later)] == [None] * 5 and r.offer is None
 
 
 def test_a_block_that_joins_later_makes_a_new_composed_slide() -> None:

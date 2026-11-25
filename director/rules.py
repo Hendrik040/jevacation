@@ -42,7 +42,7 @@ Three things only the presenter does
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Sequence
 
 from .config import Settings
@@ -125,8 +125,18 @@ def offer_title(deck: Deck, offer: ComposedOffer) -> str:
     return deck.block(offer.blocks[0]).label if offer.blocks else ""
 
 
+def _same_blocks(a: ComposedOffer | None, b: ComposedOffer | None) -> bool:
+    """True when both slides are made of the same blocks, in whatever order."""
+    return a is not None and b is not None and frozenset(a.blocks) == frozenset(b.blocks)
+
+
 def _same_slide(a: ComposedOffer | None, b: ComposedOffer | None) -> bool:
-    return a is not None and b is not None and (a.blocks, a.layout, a.headline) == (b.blocks, b.layout, b.headline)
+    """True when both are the same composed slide: the same blocks, layout and headline.
+
+    The order of the blocks does not count. It is the order of this tick's probabilities, and two
+    blocks that match about equally well change places from one tick to the next.
+    """
+    return _same_blocks(a, b) and a is not None and b is not None and (a.layout, a.headline) == (b.layout, b.headline)
 
 
 class Rules:
@@ -559,6 +569,11 @@ class Rules:
         offer = self._build_offer([block for _, _, block in ready], a, now)
         if offer is None or _same_slide(offer, self.offer) or _same_slide(offer, self.showing):
             return None
+        if _same_blocks(offer, self.offer):
+            # The blocks that are waiting, under another headline or in another layout. They keep
+            # their order and the time they have waited, so `offer_ttl_s` counts from the first offer.
+            assert self.offer is not None
+            offer = replace(offer, blocks=self.offer.blocks, made_at=self.offer.made_at)
         if self._like_dismissed(offer):
             # The evidence tells this stay apart from a plain one, for a report or a recording.
             return Decision(
@@ -588,9 +603,17 @@ class Rules:
         cap = self.settings.compose.max_blocks
 
         def take(layout: Layout) -> tuple[str, ...] | None:
+            """The blocks this layout would show, or None when it cannot show the best-matching ones."""
             accepted = [block.id for block in ranked if not layout.kinds or block.kind in layout.kinds]
             accepted = accepted[: min(layout.max_blocks, cap)]
-            return tuple(accepted) if len(accepted) >= max(layout.min_blocks, t.blocks_min) else None
+            if len(accepted) < max(layout.min_blocks, t.blocks_min):
+                return None
+            # A layout takes the best blocks or none. One that only takes some kinds of block would
+            # otherwise leave out a block that matches better than the ones it shows, and the slide
+            # would answer with what fits the layout instead of what fits the question.
+            if accepted != [block.id for block in ranked[: len(accepted)]]:
+                return None
+            return tuple(accepted)
 
         chosen: tuple[Layout, tuple[str, ...]] | None = None
         if self._readable(a.layout):

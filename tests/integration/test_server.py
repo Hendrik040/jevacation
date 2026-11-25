@@ -821,8 +821,13 @@ async def test_pause_reaches_the_director_and_stops_the_ticks(tmp_path: Path) ->
 
         await ws.send_json({"type": "pause", "paused": False})
         assert (await read_until(ws, "status"))["paused"] is False
+        # What was said during the pause is not asked about after it. The next words are.
+        assert await drain(ws, quiet_s=0.3) == []
+        assert (await rig.health())["ticks"] == 0
+        after = "so back to the slide and to what a call costs"
+        await ws.send_json({"type": "transcript", "text": after, "final": True, "utterance": 2})
         tick = await read_until(ws, "tick")
-        assert tick["just_said"] == ENOUGH_WORDS
+        assert tick["just_said"] == after
         health = await rig.health()
         assert health["paused"] is False and health["ticks"] == 1
 
@@ -843,9 +848,12 @@ async def test_accept_composed_reaches_the_director(tmp_path: Path) -> None:
         await ws.send_json({"type": "mode", "mode": "qa"})
         await read_until(ws, "status", mode="qa")
 
-        # Nothing is waiting: accepting changes nothing.
+        # Nothing is waiting: accepting changes nothing here. The page, which draws a composed slide the
+        # moment Enter is pressed, is told which slide is on screen.
         await ws.send_json({"type": "accept_composed"})
-        assert await drain(ws) == []
+        back = await drain(ws)
+        assert [(m["type"], m["slide"], m["cause"]) for m in back] == [("show", "price", "sync")]
+        assert "html" not in back[0]
         assert (await rig.health())["on_screen"] == "price"
 
         waiting_offer(rig)
@@ -886,10 +894,13 @@ async def test_dismiss_composed_reaches_the_director(tmp_path: Path) -> None:
         await until(lambda: rig.director.rules.offer is None, what="the composed slide to be dismissed")
         _, after = await hello_page(rig)
         assert after[2] == {"type": "composed", "offer": None}
-        # Dismissing shows nothing new, and an accept afterwards finds nothing to accept.
-        await ws.send_json({"type": "accept_composed"})
+        # Dismissing shows nothing new. An accept afterwards finds nothing to accept, so the page is
+        # sent back to the slide on screen, and a second dismissal says nothing.
         await ws.send_json({"type": "dismiss_composed"})
         assert [m for m in await drain(ws) if m["type"] == "show"] == []
+        await ws.send_json({"type": "accept_composed"})
+        shows = [m for m in await drain(ws) if m["type"] == "show"]
+        assert [(m["slide"], m["cause"]) for m in shows] == [("intro", "sync")]
         health = await rig.health()
         assert health["on_screen"] == "intro" and health["mode"] == "qa"
 
@@ -1532,8 +1543,10 @@ async def test_a_flood_from_one_page_does_not_starve_the_tick_loop(tmp_path: Pat
     async with running(tmp_path) as rig:
         ws, _ = await hello_page(rig)
         await ws.send_json({"type": "transcript", "text": ENOUGH_WORDS, "final": True, "utterance": 1})
-        for number in range(300):
-            await ws.send_json({"type": "pause", "paused": number % 2 == 1})
+        for _ in range(299):
+            await ws.send_json({"type": "pause", "paused": False})  # no change: the director is not paused
+        # Once this last frame is handled no tick can start, so the tick must have started in between.
+        await ws.send_json({"type": "pause", "paused": True})
         tick = await read_until(ws, "tick", timeout=WAIT_S)
         assert tick["just_said"] == ENOUGH_WORDS
         assert (await rig.health())["pages"] == 1

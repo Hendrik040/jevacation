@@ -220,7 +220,12 @@ async def test_no_request_while_paused(make: Callable[..., Kit]) -> None:
 
     await kit.director.set_paused(False)
     await kit.advance(1.0)
+    assert kit.jev.calls == [], "what was said during the pause is not asked about after it"
+
+    said = await kit.say_words(8, start=10)
+    await kit.advance(1.0)
     assert len(kit.jev.calls) == 1
+    assert kit.jev.calls[0].state["just_said"] == said
 
 
 @pytest.mark.parametrize("floor_s", [0.4, 1.0])
@@ -326,10 +331,31 @@ async def test_the_state_comes_from_the_window_and_the_slide_on_screen(make: Cal
 
 async def test_the_state_includes_the_utterance_in_progress(make: Callable[..., Kit]) -> None:
     kit = make()
+    await goto(kit, "price")
     await kit.say(words(8), final=False)
     await kit.tick()
     assert kit.jev.calls[0].state["just_said"] == words(8)
     assert kit.jev.calls[0].state["on_this_slide"] == words(8)
+
+
+async def test_the_words_said_on_the_slide_are_sent_only_when_a_question_reads_them(make: Callable[..., Kit]) -> None:
+    """Only the coverage questions read `on_this_slide`, so the other requests go out without it."""
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.spoken_tick()
+    assert "on_this_slide" in kit.jev.calls[-1].state, "talk mode on a slide with talking points to cover"
+
+    await goto(kit, "limits")
+    await kit.spoken_tick()
+    assert any(name.startswith("covered__") for name in kit.jev.calls[-1].questions) is False
+    assert "on_this_slide" not in kit.jev.calls[-1].state, "this slide has no talking points"
+
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    record = await kit.spoken_tick()
+    assert list(record.state) == ["just_said", "on_screen"], "no Q&A question reads the words said on the slide"
+    assert kit.jev.calls[-1].state == record.state
+    assert kit.lines("tick")[-1]["state"] == record.state, "the recording holds the state exactly as it was sent"
 
 
 async def test_talk_mode_asks_the_talk_questions_about_the_slide_on_screen(make: Callable[..., Kit]) -> None:
@@ -559,6 +585,7 @@ async def test_unusual_speech_reaches_jev_the_page_and_the_recording(make: Calla
 
 async def test_very_long_speech_gives_a_small_state(make: Callable[..., Kit]) -> None:
     kit = make()
+    await goto(kit, "price")
     await kit.say(" ".join(f"word{i}" for i in range(5000)))
     await kit.say("x" * 20000 + " tail")
     await kit.tick()
@@ -594,6 +621,31 @@ async def test_a_change_by_rule_keeps_only_the_words_of_the_last_carry_s(
     assert later["on_this_slide"] == expected + " there is yes or no"
     assert later["on_screen"] == {"title": "Three Answer Types", "topic": "the three types of answer the model returns"}
     assert ("old" in later["just_said"].split()) == kept
+
+
+@pytest.mark.parametrize("answer_takes_s", [0.1, 1.5])
+async def test_the_carried_words_are_counted_back_from_the_question_not_from_the_answer(
+    make: Callable[..., Kit], answer_takes_s: float
+) -> None:
+    """A slow answer must not eat into the opening words of the new slide."""
+    kit = make(settings=fast_settings(window={"carry_s": 3.0, "just_said_s": 60.0}))
+    await goto(kit, "price")
+    await kit.say("old words about the price")
+    await kit.clock.advance(10.0)
+    await kit.say("so there are three answer types")
+    await kit.clock.advance(2.0)
+    await kit.say("yes or no a choice and a score")
+    kit.jev.script(started("types"))
+    kit.jev.hold()
+    task = kit.begin_tick()
+    await kit.jev.wait_for_request()
+    await kit.clock.advance(answer_takes_s)
+    kit.jev.release()
+    record = await asyncio.wait_for(task, WAIT_S)
+
+    assert record is not None and record.decision.target == "types"
+    assert record.t == pytest.approx(kit.clock.now()), "the change itself is timed at the answer"
+    assert kit.director.window.on_this_slide() == "so there are three answer types yes or no a choice and a score"
 
 
 async def test_after_a_cut_the_carried_words_are_asked_about_for_the_new_slide(make: Callable[..., Kit]) -> None:
@@ -753,7 +805,8 @@ async def test_a_key_press_during_a_request_makes_the_answer_stale(make: Callabl
     assert record is not None and record.on_screen == "limits"
     call = kit.jev.calls[-1]
     assert call.state["on_screen"]["title"] == "Where It Fails"
-    assert call.state["on_this_slide"] == words(8, start=10)
+    assert call.state["just_said"] == words(8, start=10)
+    assert kit.director.window.on_this_slide() == words(8, start=10)
     assert "started__limits" not in call.questions and "started__price" in call.questions
 
 
@@ -817,11 +870,94 @@ async def test_pause_and_resume_tell_the_page_and_the_recording(make: Callable[.
     assert len(kit.outbox.messages) == 1, "pausing twice is one pause"
     assert await kit.tick() is None
 
+    await kit.clock.advance(2.0)
     await kit.director.handle(protocol.parse({"type": "pause", "paused": False}))
     assert kit.director.rules.paused is False
     assert kit.outbox.messages == [status_message(paused=True), status_message(paused=False)]
-    assert await kit.tick() is not None, "the words said during the pause are asked about after it"
+    assert await kit.tick() is None, "nothing said before the talk resumed is asked about"
+    await kit.clock.advance(1.0)
+    await kit.say_words(8, start=10)
+    assert await kit.tick() is not None
     assert [(line["kind"], line["paused"]) for line in kit.lines("pause")] == [("pause", True), ("pause", False)]
+
+
+async def test_what_was_said_during_a_pause_does_not_move_the_deck_after_it(make: Callable[..., Kit]) -> None:
+    """A pause is for an aside. An aside about the next slide must not bring that slide up after the pause."""
+    # Whenever this Jev is asked without a script, it says the presenter started on the next slide.
+    kit = make(settings=fast_settings(), default=started("types"))
+    await goto(kit, "price")
+    await kit.clock.advance(20.0)
+    await kit.say("the price is quoted per million input tokens")
+    kit.jev.script(Reply(still=0.95))
+    assert await kit.tick() is not None
+
+    await kit.clock.advance(1.0)
+    await kit.director.set_paused(True)
+    await kit.clock.advance(1.0)
+    await kit.say("we get to the three answer types in a minute they are yes no choice and score")
+    await kit.clock.advance(2.0)
+    kit.outbox.clear()
+    await kit.director.set_paused(False)
+
+    assert await kit.tick() is None, "the aside is not asked about"
+    assert kit.director.rules.on_screen == "price" and kit.outbox.of("show") == []
+    assert kit.director.window.just_said(kit.clock.now()) == ""
+    assert kit.director.window.on_this_slide() == "", "the window starts again when the talk resumes"
+
+    await kit.clock.advance(1.0)
+    back = "so back to the price it is quoted per million"
+    await kit.say(back)
+    kit.jev.script(Reply(still=0.95))
+    record = await kit.tick()
+    assert record is not None and record.state["just_said"] == back and record.state["on_this_slide"] == back
+    assert kit.director.rules.on_screen == "price"
+
+
+async def test_an_utterance_that_runs_through_the_end_of_a_pause_keeps_only_its_later_words(
+    make: Callable[..., Kit],
+) -> None:
+    """The engine sends the whole utterance every time. The part said during the pause stays out."""
+    kit = make()
+    await kit.director.set_paused(True)
+    await kit.clock.advance(1.0)
+    aside = "one moment please i need a sip of water"
+    await kit.say(aside, final=False, utterance=7)
+    await kit.clock.advance(2.0)
+    await kit.director.set_paused(False)
+    await kit.clock.advance(1.0)
+    await kit.say(aside + " right so the price is quoted per million", final=False, utterance=7)
+    assert kit.director.window.just_said(kit.clock.now()) == "right so the price is quoted per million"
+    await kit.clock.advance(1.0)
+    await kit.say(aside + " right so the price is quoted per million input tokens", final=True, utterance=7)
+    assert kit.director.window.on_this_slide() == "right so the price is quoted per million input tokens"
+
+
+@pytest.mark.parametrize(("before", "after"), [("talk", "qa"), ("qa", "talk")])
+async def test_a_mode_switch_starts_the_window_again(make: Callable[..., Kit], before: str, after: str) -> None:
+    """The end of the talk is not a question from the audience, and a question is not the next part of the talk."""
+    kit = make(settings=fast_settings())
+    await goto(kit, "price")
+    await kit.director.set_mode(before)  # type: ignore[arg-type]
+    await kit.clock.advance(20.0)
+    await kit.say_words(8)
+    kit.jev.script(Reply(still=0.95))
+    assert await kit.tick() is not None
+
+    await kit.clock.advance(1.0)
+    await kit.say("these words about the answer types were said just before the switch")
+    await kit.clock.advance(1.0)
+    kit.jev.script(Reply(still=0.05, started={"types": 0.95}))
+    await kit.director.set_mode(after)  # type: ignore[arg-type]
+
+    assert await kit.tick() is None, "nothing said before the switch is asked about in the new mode"
+    assert kit.director.window.on_this_slide() == ""
+    assert kit.director.rules.on_screen == "price"
+
+    await kit.clock.advance(1.0)
+    said = await kit.say_words(8, start=10)
+    kit.jev.script(Reply(still=0.95))
+    record = await kit.tick()
+    assert record is not None and record.mode == after and record.state["just_said"] == said
 
 
 async def test_resuming_when_not_paused_changes_nothing(make: Callable[..., Kit]) -> None:
@@ -896,7 +1032,9 @@ async def test_a_mode_switch_during_a_request_makes_the_answer_stale(
     assert kit.director.rules.on_screen == "price" and kit.director.rules.offer is None
     assert kit.outbox.kinds() == ["status", "tick"]
 
-    # The same words are asked about again, with the questions of the new mode.
+    # The next words are asked about with the questions of the new mode.
+    await kit.clock.advance(1.0)
+    await kit.say_words(8, start=10)
     record = await kit.tick()
     assert record is not None and record.mode == after
     assert (keys.LAYOUT in kit.jev.calls[-1].questions) == (after == "qa")
@@ -1017,10 +1155,14 @@ async def test_accepting_shows_the_composed_slide_and_empties_the_tray_slot(make
     assert lines[0]["event"] == "accepted" and (lines[1]["slide"], lines[1]["cause"]) == ("composed", "composed")
     assert kit.director.window.on_this_slide() == "", "accepting is the presenter's change: nothing is carried over"
 
-    # Accepting again finds nothing, and says nothing.
+    # Accepting again finds nothing waiting. The page is told what is on screen, which is this slide still.
     kit.outbox.clear()
     await kit.director.accept_composed()
-    assert kit.outbox.messages == [] and kit.director.rules.on_screen == COMPOSED
+    assert kit.outbox.messages == [
+        {"type": "show", "slide": "composed", "cause": "sync", "rule": "", "reason": "", "html": html,
+         "t": pytest.approx(kit.clock.now())},
+    ]
+    assert kit.director.rules.on_screen == COMPOSED
 
     # The next tick tells Jev what is on screen: the headline, and the topics of the blocks.
     await kit.clock.advance(1.0)
@@ -1052,7 +1194,15 @@ async def test_a_rule_can_leave_a_composed_slide_for_a_deck_slide(make: Callable
     assert "html" not in kit.outbox.last("show")
 
 
-async def test_accepting_with_nothing_in_the_tray_changes_nothing(make: Callable[..., Kit]) -> None:
+def sync_show(kit: Kit, slide: str) -> dict[str, Any]:
+    """The message that brings a page back to the deck slide the director has on screen."""
+    return {"type": "show", "slide": slide, "cause": "sync", "rule": "", "reason": "", "t": pytest.approx(kit.clock.now())}
+
+
+async def test_accepting_with_nothing_in_the_tray_brings_the_page_back_to_the_slide_on_screen(
+    make: Callable[..., Kit],
+) -> None:
+    """The page draws a composed slide the moment Enter is pressed. When the director has none, the page must leave it."""
     kit = make()
     await goto(kit, "price")
     for mode in ("talk", "qa"):
@@ -1060,10 +1210,12 @@ async def test_accepting_with_nothing_in_the_tray_changes_nothing(make: Callable
         kit.outbox.clear()
         lines = kit.lines()
         await kit.director.accept_composed()
+        assert kit.outbox.messages == [sync_show(kit, "price")]
+        kit.outbox.clear()
         await kit.director.dismiss_composed()
         assert kit.outbox.messages == []
         assert kit.director.rules.on_screen == "price"
-        assert kit.lines() == lines
+        assert kit.lines() == lines, "nothing happened, so nothing is recorded"
 
 
 async def test_dismissing_empties_the_tray_slot(make: Callable[..., Kit]) -> None:
@@ -1079,8 +1231,9 @@ async def test_dismissing_empties_the_tray_slot(make: Callable[..., Kit]) -> Non
     assert [line["event"] for line in kit.lines("composed")] == ["offered", "dismissed"]
 
     await kit.director.dismiss_composed()
+    assert len(kit.outbox.messages) == 1, "dismissing twice is one dismissal"
     await kit.director.accept_composed()
-    assert len(kit.outbox.messages) == 1 and kit.director.rules.on_screen == "price"
+    assert kit.outbox.messages[1:] == [sync_show(kit, "price")] and kit.director.rules.on_screen == "price"
 
 
 async def test_a_dismissed_slide_stays_out_of_the_tray_until_the_quiet_time_is_over(make: Callable[..., Kit]) -> None:
@@ -1212,16 +1365,22 @@ async def test_an_offer_expires_under_run_and_a_new_page_sees_it_meanwhile(make:
     assert kit.director.rules.on_screen == "price"
 
 
-async def test_accepting_an_offer_that_has_expired_shows_nothing(make: Callable[..., Kit]) -> None:
+async def test_accepting_an_offer_that_has_expired_brings_the_page_back_to_the_slide_on_screen(
+    make: Callable[..., Kit],
+) -> None:
+    """The page still had the offer in its tray and drew it on Enter. The director had dropped it."""
     kit = make(settings=fast_settings(compose={"offer_ttl_s": 10.0}))
     await goto(kit, "price")
     await kit.director.set_mode("qa")
     await offer_numbers(kit)
     await kit.clock.advance(10.5)
     kit.outbox.clear()
+    lines = kit.lines()
     await kit.director.accept_composed()
     assert kit.director.rules.on_screen == "price"
-    assert kit.outbox.messages == [{"type": "composed", "offer": None}]
+    assert kit.outbox.messages == [{"type": "composed", "offer": None}, sync_show(kit, "price")]
+    assert kit.director.rules.hold_left(kit.clock.now()) == 0.0, "nothing was accepted, so nothing is held"
+    assert kit.lines() == lines
 
 
 def undrawable_deck() -> Any:
@@ -1716,7 +1875,10 @@ async def test_a_long_session_stays_bounded() -> None:
     assert set(kit.director.rules.streaks()) <= set(SLIDE_IDS)
     state = kit.jev.calls[-1].state
     assert len(state["just_said"].split()) <= window.just_said_max_words
-    assert len(state["on_this_slide"].split()) <= window.on_this_slide_max_words
+    assert all(
+        len(call.state.get("on_this_slide", "").split()) <= window.on_this_slide_max_words for call in kit.jev.calls
+    )
+    assert any("on_this_slide" in call.state for call in kit.jev.calls), "the session never asked about coverage"
     assert all(len(call.questions) <= 20 for call in kit.jev.calls[-200:])
 
 

@@ -1408,14 +1408,15 @@ def estimate(
         nonlocal requests, tokens
         count = max(1, math.ceil(words * word_s / every))
         slide = deck.slide(slide_id)
+        questions = build_questions(
+            deck=deck, on_screen=slide_id, mode=mode, covered=(), tick=0  # type: ignore[arg-type]
+        )
         state = build_state(
             just_said=" ".join(["word"] * heard),
             on_this_slide=" ".join(["word"] * min(settings.window.on_this_slide_max_words, max(heard, words // 2))),
             title=slide.title,
             topic=slide.topic,
-        )
-        questions = build_questions(
-            deck=deck, on_screen=slide_id, mode=mode, covered=(), tick=0  # type: ignore[arg-type]
+            questions=questions,
         )
         requests += count
         tokens += count * len(json.dumps({"state": state, "questions": questions})) / 4

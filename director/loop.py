@@ -191,16 +191,20 @@ class Director:
         self._changed.set()
 
     async def set_mode(self, mode: Mode) -> None:
-        """Switch between talk mode and Q&A mode."""
+        """Switch between talk mode and Q&A mode.
+
+        The window starts again from the switch. What was said in the talk is not a question from
+        the audience, and what was said in the Q&A is not the next part of the talk.
+        """
         now = self.clock.now()
         if mode == self.rules.mode:
             return
         back_to = self.rules.set_mode(mode, now)
         self._epoch += 1
         self._asked_version = -1
+        self.window.cut(now)
         self.recorder.mode(t=now, mode=mode)
         if back_to is not None:
-            self.window.cut(now)
             self.recorder.show(t=now, slide=back_to, cause="sync")
             await self._send(protocol.show(slide=back_to, cause="sync", t=now))
         await self._sync_offer(now)
@@ -208,13 +212,20 @@ class Director:
         self._changed.set()
 
     async def set_paused(self, paused: bool) -> None:
-        """Pause or resume. While paused nothing is asked and nothing changes."""
+        """Pause or resume. While paused nothing is asked and nothing changes.
+
+        The window starts again when the talk resumes. A pause is for an aside or an interruption,
+        and what was said in it must not move the deck afterwards. The words said on this slide
+        before the pause go too. The talking points they covered stay covered.
+        """
         now = self.clock.now()
         if paused == self.rules.paused:
             return
         self.rules.set_paused(paused)
         self._epoch += 1
         self._asked_version = -1
+        if not paused:
+            self.window.cut(now)
         self.recorder.pause(t=now, paused=paused)
         await self._send(self._status_message())
         self._changed.set()
@@ -224,7 +235,11 @@ class Director:
         now = self.clock.now()
         offer = self.rules.accept_offer(now)
         if offer is None:
+            # The page shows a composed slide the moment Enter is pressed. Here it was gone already:
+            # it had waited too long, or a slide change had removed it and the page did not know yet.
+            # So the page is told what is on screen, or it would stay on a slide the director never showed.
             await self._sync_offer(now)
+            await self._send(protocol.show(slide=self.rules.on_screen, cause="sync", t=now, html=self._showing_html()))
             return
         self._presenter_changed_slide(now)
         self._offer_sent = None
@@ -342,12 +357,6 @@ class Director:
         mode = self.rules.mode
         epoch = self._epoch
         title, topic = self._on_screen_words()
-        state = build_state(
-            just_said=self.window.just_said(now),
-            on_this_slide=self.window.on_this_slide(),
-            title=title,
-            topic=topic,
-        )
         questions = build_questions(
             deck=self.deck,
             on_screen=on_screen,
@@ -355,8 +364,16 @@ class Director:
             covered=self.rules.covered,
             tick=self._n,
         )
+        state = build_state(
+            just_said=self.window.just_said(now),
+            on_this_slide=self.window.on_this_slide(),
+            title=title,
+            topic=topic,
+            questions=questions,
+        )
         self._n += 1
         n = self._n
+        asked_at = now
         self._asked_version = self.window.version
         self._last_request_at = now
 
@@ -432,8 +449,10 @@ class Director:
         self.recorder.tick(record)
 
         if changed and decision.target is not None:
-            # The words that caused the change belong to the new slide; older words do not.
-            self.window.cut(now - self.settings.window.carry_s)
+            # The words that caused the change belong to the new slide; older words do not. They are
+            # the last words of the text Jev was asked about, so the time counts back from the moment
+            # of asking. Counted from the answer, a slow answer would eat into the new slide's opening.
+            self.window.cut(asked_at - self.settings.window.carry_s)
             self.recorder.show(t=now, slide=decision.target, cause="rule", rule=decision.rule, reason=decision.reason)
             await self._send(
                 protocol.show(slide=decision.target, cause="rule", t=now, rule=decision.rule, reason=decision.reason)

@@ -25,7 +25,7 @@ from hypothesis import strategies as st
 
 from director import keys
 from director import questions as wording
-from director.questions import build_questions, build_state, read_answers
+from director.questions import build_questions, build_state, read_answers, reads_slide_text
 from director.rules import COMPOSED, Rules
 from director.types import Block, ChoiceRead, Deck, Headline, Layout, Slide, TalkingPoint, TickAnswers
 from tests.helpers import make_deck, make_settings
@@ -252,8 +252,9 @@ def sdk() -> Any:
 
 def test_the_three_functions_have_the_signatures_the_loop_calls() -> None:
     state = inspect.signature(build_state).parameters
-    assert list(state) == ["just_said", "on_this_slide", "title", "topic"]
+    assert list(state) == ["just_said", "on_this_slide", "title", "topic", "questions"]
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in state.values())
+    assert state["questions"].default is None
 
     questions = inspect.signature(build_questions).parameters
     assert list(questions) == ["deck", "on_screen", "mode", "covered", "tick"]
@@ -285,6 +286,45 @@ def test_state_has_the_speech_and_what_is_on_screen() -> None:
         "on_this_slide": "welcome everyone so that is the price",
         "on_screen": {"title": "What It Costs", "topic": "what a call to the model costs"},
     }
+
+
+def state_for(questions: Any) -> dict[str, Any]:
+    """The state for a request with these questions, with every text filled in."""
+    return build_state(just_said="just said", on_this_slide="said on this slide", title="T", topic="t", questions=questions)
+
+
+def test_the_slide_text_goes_along_only_when_a_question_reads_it() -> None:
+    """Jev judges every question against the whole state, so text that nothing asks about stays out of it."""
+    whole = {"just_said": "just said", "on_this_slide": "said on this slide", "on_screen": {"title": "T", "topic": "t"}}
+    without = {"just_said": "just said", "on_screen": {"title": "T", "topic": "t"}}
+    assert state_for(None) == whole, "without questions the state is complete"
+    assert state_for({"covered__price.cost": {}}) == whole
+    assert state_for({"still_on_topic": {}, "started__types": {}, "covered__price.cost": {}}) == whole
+    assert state_for({}) == without
+    assert state_for({"still_on_topic": {}, "started__types": {}, "about__b-price": {}, "layout": {}}) == without
+    assert state_for({"covered__": {}, "covered": {}, "uncovered__x": {}, 7: {}}) == without, "these are not coverage questions"
+    assert list(state_for(None)) == ["just_said", "on_this_slide", "on_screen"], "the order Jev reads the state in"
+
+
+def test_only_the_coverage_questions_name_the_slide_text() -> None:
+    """The rule in `reads_slide_text` is right only as long as no other wording mentions `on_this_slide`."""
+    deck = make_deck()
+    for mode in ("talk", "qa"):
+        questions = build_questions(deck=deck, on_screen="price", mode=mode, covered=set(), tick=0)  # type: ignore[arg-type]
+        for name, question in questions.items():
+            names_it = "`on_this_slide`" in json.dumps(question)
+            assert names_it == name.startswith("covered__"), name
+        assert reads_slide_text(questions) == (mode == "talk")
+
+
+def test_a_talk_request_for_a_slide_with_nothing_left_to_cover_carries_no_slide_text() -> None:
+    deck = make_deck()
+    every_point = {point.id for point in deck.slide("price").points}
+    assert every_point, "the slide in this test needs talking points"
+    open_points = build_questions(deck=deck, on_screen="price", mode="talk", covered=set(), tick=0)
+    all_covered = build_questions(deck=deck, on_screen="price", mode="talk", covered=every_point, tick=0)
+    assert "on_this_slide" in state_for(open_points) and "on_this_slide" not in state_for(all_covered)
+    assert "on_this_slide" not in state_for(build_questions(deck=deck, on_screen="price", mode="qa", covered=set(), tick=0))
 
 
 def test_state_keeps_empty_text() -> None:

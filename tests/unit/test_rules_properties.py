@@ -1831,17 +1831,22 @@ def test_the_first_composed_slide_is_offered_exactly_when_enough_blocks_are_read
     That is the first tick on which the blocks have been at or above `block_about` for `block_ticks`
     ticks and the slide has been up for `min_on_screen_s`, provided that the presenter is not still on
     topic, no slide is above `no_slide_above`, at least `blocks_min` blocks are ready and some layout
-    can carry them. When no layout can carry even its own least number of blocks, nothing is ever offered.
+    can carry the best of them. When no layout can carry even its own least number of blocks without
+    leaving out a better one, nothing is ever offered.
     """
     name, given_overrides, start, a, gap = session
     deck, cfg = DECKS[name], _settings(given_overrides)
     t, timers, cap = cfg.thresholds, cfg.timers, cfg.compose.max_blocks
     here = deck.slides[start].id
     ready = [block for block in deck.blocks if _yes(a.blocks.get(block.id), t.block_about)]
+    # Best first. Python's sort keeps the deck's order among blocks with the same number.
+    ranked = sorted(ready, key=lambda block: -a.blocks[block.id])
 
     def can_carry(layout: Layout, at_least: int) -> bool:
-        takes = sum(1 for block in ready if not layout.kinds or block.kind in layout.kinds)
-        return max(layout.min_blocks, at_least) <= min(layout.max_blocks, cap, takes)
+        takes = [block for block in ranked if not layout.kinds or block.kind in layout.kinds]
+        takes = takes[: max(0, min(layout.max_blocks, cap))]
+        # A layout shows the best blocks or none: it never leaves out a block that ranks above one it shows.
+        return len(takes) >= max(layout.min_blocks, at_least) and takes == ranked[: len(takes)]
 
     open_road = (
         not _yes(a.still_on_topic, t.still_on_topic)

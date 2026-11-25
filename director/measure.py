@@ -559,7 +559,10 @@ def build_plan(
 ) -> tuple[PlannedRequest, ...]:
     """Every request of the run, in the order it is sent: one per size, then the real tick in talk and Q&A mode.
 
-    All of them carry the same state, built from `passage` the way the loop builds it.
+    The requests of the sizes all carry the same complete state, built from `passage`, so that
+    only the number of questions differs between them. The two real ticks carry the state the
+    loop sends with their questions: in Q&A mode that is the state without `on_this_slide`,
+    which no Q&A question reads.
     """
     if isinstance(repeats, bool) or not isinstance(repeats, int) or repeats < 1:
         raise MeasureError(f"Every request is sent at least once, but --repeats was {repeats!r}.")
@@ -590,7 +593,13 @@ def build_plan(
                 key=f"tick-{mode}",
                 kind="tick",
                 title=f"the real tick in {words}",
-                state=state,
+                state=build_state(
+                    just_said=passage.just_said,
+                    on_this_slide=passage.on_this_slide,
+                    title=slide.title,
+                    topic=slide.topic,
+                    questions=questions,
+                ),
                 questions=questions,
                 repeats=repeats,
                 mode=mode,

@@ -668,8 +668,12 @@ def test_build_plan_holds_the_sizes_and_the_real_tick_in_both_modes() -> None:
         title="What It Costs",
         topic="what a call to the model costs",
     )
-    assert all(request.state == state for request in plan)
-    # The real tick is exactly what the loop sends: nothing covered yet, tick number 0.
+    # The sizes share one complete state, so only the number of questions differs between them.
+    assert all(request.state == state for request in plan[:3])
+    # The real tick is exactly what the loop sends: nothing covered yet, tick number 0. In Q&A mode
+    # no question reads the words said on the slide, so the loop leaves them out, and so does the plan.
+    assert plan[3].state == {name: value for name, value in state.items() if name != "on_this_slide"}
+    assert list(plan[3].state) == ["just_said", "on_screen"] and "on_this_slide" in plan[2].state
     assert plan[2].questions == build_questions(deck=deck, on_screen="price", mode="talk", covered=(), tick=0)
     assert plan[3].questions == build_questions(deck=deck, on_screen="price", mode="qa", covered=(), tick=0)
     assert plan[2].types == {"noul": 6, "score": 3}

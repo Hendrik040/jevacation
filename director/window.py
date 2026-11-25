@@ -19,6 +19,8 @@ How events are read
    text is compared with the previous text word by word from the start, ignoring letter case
    and punctuation at the two ends of a word. The unchanged leading words keep their times.
    Every word from the first difference onward counts as heard at the time of the new event.
+   There is one exception: the part of an utterance that a cut has forgotten stays forgotten
+   when the engine changes its mind about a word in it (see "Forgetting").
 3. A final event is always accepted, even when its utterance number was finalised before,
    because a client that never numbers its utterances sends 0 every time. An interim event
    for an utterance that was already finalised is ignored, so a late interim cannot say the
@@ -47,11 +49,20 @@ heard, and no word is counted twice.
 Forgetting
 ----------
 `cut(at)` forgets every word first heard before `at`. The loop calls it when the slide
-changes. Words that can never be returned again are dropped at once, so memory stays the
-same size however long the talk runs: at most as many committed words as the longer of the
-two texts may hold, plus one utterance in progress for each source that is talking. At most
-`IN_PROGRESS_SOURCES` sources have one at a time, counting the same source on two connections
-as two.
+changes, when the talk resumes after a pause and when the mode changes. Words that can never
+be returned again are dropped at once, so memory stays the same size however long the talk
+runs: at most as many committed words as the longer of the two texts may hold, plus one
+utterance in progress for each source that is talking. At most `IN_PROGRESS_SOURCES` sources
+have one at a time, counting the same source on two connections as two.
+
+A cut can fall in the middle of an utterance that is still in progress. The words of it that
+were heard before the cut are its forgotten part, and they are always its leading words. When
+a later version of the utterance changes a word in that part, the part stays forgotten: the
+engine changed its mind about a word, the presenter did not say it again. The forgotten part
+of the new version normally has as many words as it had before. A revision can also change
+the number of words there ("price is" becomes "prices"). So when the words that followed the
+forgotten part are found again up to `BOUNDARY_REACH` words earlier or later, the part ends
+where they begin.
 """
 
 from __future__ import annotations
@@ -69,6 +80,10 @@ from .types import TranscriptEvent
 
 REMEMBERED_FINALS = 256
 """How many finalised utterances are remembered, so that a late interim event for one of them is ignored."""
+
+BOUNDARY_REACH = 4
+"""How many words the end of the forgotten part of an utterance may move when the engine revises
+a word in that part. A revision of earlier words changes their number by one or two."""
 
 IN_PROGRESS_SOURCES = 8
 """How many sources may have an utterance in progress at the same time. A source is one engine on
@@ -286,13 +301,20 @@ class Window:
             del self._in_progress[source]
 
         earlier = mine[1] if mine is not None and in_progress else []
+        plains = [_plain(text) for text in texts]
+        same = 0
+        while same < len(plains) and same < len(earlier) and earlier[same].plain == plains[same]:
+            same += 1
+        forgotten = sum(1 for word in earlier if word.heard < self._cut_at)
+        # The first difference lies in the part a cut has forgotten: that part stays forgotten.
+        stays = self._forgotten_end(earlier, plains, same, forgotten) if same < forgotten else same
         words: list[_Word] = []
-        unchanged = True
-        for index, text in enumerate(texts):
-            plain = _plain(text)
-            unchanged = unchanged and index < len(earlier) and earlier[index].plain == plain
-            if unchanged:
+        for index, (text, plain) in enumerate(zip(texts, plains)):
+            if index < same:
                 words.append(_Word(text, plain, earlier[index].heard, earlier[index].order))
+            elif index < stays:
+                was = earlier[min(index, forgotten - 1)]
+                words.append(_Word(text, plain, was.heard, was.order))
             else:
                 words.append(_Word(text, plain, heard, self._order))
                 self._order += 1
@@ -322,8 +344,9 @@ class Window:
         """Forget every word first heard before `at`. Returns True when at least one word was dropped.
 
         The loop calls this when the slide changes. No word first heard before `at` is returned
-        again, including the unchanged leading words of an utterance that is still in progress and
-        is revised or finalised later. A cut with an earlier time than a previous cut changes nothing.
+        again, including the leading words of an utterance that is still in progress and is
+        revised or finalised later, whether the later version repeats them or changes them.
+        A cut with an earlier time than a previous cut changes nothing.
         """
         moment = _number(at)
         if moment is None or moment <= self._cut_at:
@@ -340,6 +363,28 @@ class Window:
         return self._changed(dropped)
 
     # ---------------------------------------------------------------- internals
+
+    @staticmethod
+    def _forgotten_end(earlier: list[_Word], plains: list[str], same: int, forgotten: int) -> int:
+        """How many leading words of a new version of an utterance belong to its forgotten part.
+
+        `earlier` is the previous version, whose first `forgotten` words a cut has forgotten.
+        `plains` is the new version, and its first `same` words are unchanged, with `same` below
+        `forgotten`. The answer is `forgotten` again, unless the words that followed the forgotten
+        part begin somewhere else within `BOUNDARY_REACH` words of that place. The place where
+        most of them follow each other wins, then the nearer place, then the later one: forgetting
+        a word too many does less harm than bringing a forgotten word back.
+        """
+        usual = min(forgotten, len(plains))
+        after = [word.plain for word in earlier[forgotten:]]
+        best, best_found = usual, -1
+        for end in range(max(same, usual - BOUNDARY_REACH), min(len(plains), usual + BOUNDARY_REACH) + 1):
+            found = 0
+            while found < len(after) and end + found < len(plains) and plains[end + found] == after[found]:
+                found += 1
+            if (found, -abs(end - usual), end) > (best_found, -abs(best - usual), best):
+                best, best_found = end, found
+        return best
 
     def _changed(self, changed: bool) -> bool:
         if changed:
