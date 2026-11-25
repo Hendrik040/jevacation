@@ -1624,7 +1624,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
 
 def _measure(args: argparse.Namespace) -> int:
     """The body of `cmd_measure`, with the request loggers already quieted."""
-    from .__main__ import _plain, load_env_file
+    from .__main__ import _plain, load_env_file, missing_key_reason
     from .deck import DeckError, load_deck
 
     try:
@@ -1655,10 +1655,12 @@ def _measure(args: argparse.Namespace) -> int:
         return fail(f"Cannot measure: {_plain(error)}")
 
     if not secret:
+        # The reason describes the .env file by line numbers and never quotes it.
         return fail(
-            f"Nothing was sent, because no API key was found. Set the environment variable {KEY_NAME} "
-            f"(for example: export {KEY_NAME}=<your key>), or put a line {KEY_NAME}=<your key> into a file "
-            f"named .env in this folder ({Path.cwd()}), and run the command again."
+            f"Nothing was sent, because no API key was found. {missing_key_reason()}\n"
+            f"The key goes into a line {KEY_NAME}=<your key> in a file named .env in this folder ({Path.cwd()}), "
+            f"or into the environment variable {KEY_NAME} (for example: export {KEY_NAME}=<your key>). "
+            "Then run the command again."
         )
 
     total = sum(request.repeats for request in plan)

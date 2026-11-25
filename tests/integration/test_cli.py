@@ -318,7 +318,7 @@ def test_serve_simulated_banner_health_page_and_interrupt(tmp_path: Path) -> Non
 
         out = serve.out
         assert f"http://localhost:{port}/" in out
-        assert "SIMULATED" in out
+        assert "Jev:         SIMULATED, because --simulate was given." in out
         assert "not Jev's answers" in out
         assert "29 slides" in out
         assert "Recording:   off" in out
@@ -938,7 +938,43 @@ def test_an_env_file_without_a_key_means_simulated(tmp_path: Path) -> None:
     ) as serve:
         health = serve.wait_ready()
         assert health["jev"] == "simulated"
-        assert "SIMULATED" in serve.out
+        assert "Jev:         SIMULATED, because no API key was found. " in serve.out
+        assert "Its line 3 has TYPESAFE_API_KEY= with no key after the equals sign." in serve.out
+        assert "nothing here yet" not in serve.text
+        code, _ = serve.interrupt()
+        assert code == 0
+
+
+def test_serve_says_what_is_wrong_with_an_env_file_that_holds_the_key_alone_and_shows_none_of_it(tmp_path: Path) -> None:
+    """The mistake that is easiest to make: the key pasted into `.env` without the name in front."""
+    work = tmp_path / "work"
+    work.mkdir()
+    mark = "-".join(["made", "up", "mark"] * 5)
+    (work / ".env").write_text(f"{mark}\n", encoding="utf-8")
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--no-record"], port=free_port(), work_dir=tmp_path / "logs", cwd=work
+    ) as serve:
+        health = serve.wait_ready()
+        assert health["jev"] == "simulated"
+        out = serve.out
+        assert "Jev:         SIMULATED, because no API key was found. The environment variable TYPESAFE_API_KEY is not set." in out
+        assert "was read, and no line in it starts with TYPESAFE_API_KEY=." in out
+        assert "Line 1 does not start with a name and an equals sign." in out
+        assert "write TYPESAFE_API_KEY= directly in front of it, on the same line." in out
+        assert "mark" not in serve.text, "no part of the file may be shown"
+        code, _ = serve.interrupt()
+        assert code == 0
+
+
+def test_serve_without_a_key_and_without_an_env_file_says_that_there_is_none(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--no-record"], port=free_port(), work_dir=tmp_path / "logs", cwd=work
+    ) as serve:
+        serve.wait_ready()
+        assert "Jev:         SIMULATED, because no API key was found. The environment variable TYPESAFE_API_KEY is not set." in serve.out
+        assert "There is no file named .env in this folder (" in serve.out
         code, _ = serve.interrupt()
         assert code == 0
 
@@ -1055,6 +1091,192 @@ def test_load_env_file_reads_a_file_that_starts_with_a_byte_order_mark(tmp_path:
     path.write_bytes(b"\xef\xbb\xbf" + f"{a}=value\n".encode("utf-8"))
     assert cli.load_env_file(path) == [a]
     assert os.environ[a] == "value"
+
+
+def test_a_blank_variable_in_the_environment_does_not_hide_the_value_in_the_file(
+    tmp_path: Path, env_names: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An empty TYPESAFE_API_KEY left over in a shell must not win over the key in the file."""
+    a, b, c = env_names[:3]
+    monkeypatch.setenv(a, "")
+    monkeypatch.setenv(b, "   ")
+    monkeypatch.setenv(c, "  ")
+    path = tmp_path / ".env"
+    path.write_text(f"{a}=from the file\n{b}=also from the file\n{c}=\n", encoding="utf-8")
+    assert cli.load_env_file(path) == [a, b], "a blank value in the file replaces nothing"
+    assert os.environ[a] == "from the file" and os.environ[b] == "also from the file" and os.environ[c] == "  "
+    assert cli.load_env_file(path) == []
+
+
+MARK = "-".join(["made", "up", "mark"] * 5)
+"""Stands for a key in a `.env` file. It is built from pieces, and no message may ever hold it."""
+
+
+def test_a_line_that_is_not_a_variable_never_becomes_a_name_in_the_environment(tmp_path: Path, env_names: list[str]) -> None:
+    """A key written alone on a line can hold equals signs. What stands before them is not a name."""
+    a = env_names[0]
+    path = tmp_path / ".env"
+    path.write_text(f"{MARK}==\n{MARK}=x\n1{a}=x\n{a}.b=x\n{a} b=x\n\u200b{a}=x\n{a}=kept\n", encoding="utf-8")
+    assert cli.load_env_file(path) == [a]
+    assert os.environ[a] == "kept"
+    assert not [name for name in os.environ if MARK in name or (a in name and name != a)]
+
+
+@pytest.fixture
+def key_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No key in the environment, and whatever a test's `.env` file sets under these names is undone afterwards."""
+    for name in (cli.KEY_NAME, cli.KEY_NAME.lower(), "ANOTHER_NAME_IN_A_TEST", "ONE_MORE_NAME_IN_A_TEST"):
+        monkeypatch.setenv(name, "placeholder")
+        monkeypatch.delenv(name)
+
+
+KEY = "TYPESAFE_API_KEY"
+NOT_SET = f"The environment variable {KEY} is not set. "
+NO_LINE = f"was read, and no line in it starts with {KEY}=. "
+IN_FRONT = f"write {KEY}= directly in front of it, on the same line. "
+NOT_SHOWN = "No part of the file is shown here."
+
+REASONS: list[tuple[str, str, list[str]]] = [
+    (
+        "the key alone",
+        f"{MARK}\n",
+        [NOT_SET, NO_LINE + "Line 1 does not start with a name and an equals sign. If that line is the key, " + IN_FRONT + NOT_SHOWN],
+    ),
+    (
+        "the key alone, and it ends in equals signs",
+        f"{MARK}==\n",
+        [NO_LINE + "Line 1 does not start with a name and an equals sign. If that line is the key, " + IN_FRONT + NOT_SHOWN],
+    ),
+    (
+        "a colon instead of the equals sign",
+        f"{KEY}: {MARK}\n",
+        [NO_LINE + "Line 1 starts with that name, but no equals sign follows it. " + NOT_SHOWN],
+    ),
+    (
+        "a space instead of the equals sign, in small letters",
+        f"export {KEY.lower()} {MARK}\n",
+        [NO_LINE + "Line 1 starts with that name, but no equals sign follows it. " + NOT_SHOWN],
+    ),
+    (
+        "the name on one line and the key on the next",
+        f"\n# the key\n{KEY}\n{MARK}\n",
+        [
+            NO_LINE + "Line 3 starts with that name, but no equals sign follows it. "
+            "Line 4 does not start with a name and an equals sign. If that line is the key, " + IN_FRONT + NOT_SHOWN
+        ],
+    ),
+    (
+        "another name",
+        f"ANOTHER_NAME_IN_A_TEST={MARK}\n",
+        [NOT_SET, NO_LINE + "Line 1 sets another name. " + NOT_SHOWN],
+    ),
+    (
+        "two other names and a comment between them",
+        f"ANOTHER_NAME_IN_A_TEST={MARK}\n# {MARK}\nONE_MORE_NAME_IN_A_TEST='{MARK}'\n",
+        [NO_LINE + "Lines 1 and 3 set other names. " + NOT_SHOWN],
+    ),
+    (
+        "the name in small letters",
+        f"{KEY.lower()}={MARK}\n",
+        [NO_LINE + f"Line 1 has the name, but not exactly. It has to be {KEY} in capitals, with nothing else before the equals sign. "],
+    ),
+    (
+        "a character that cannot be seen in front of the name",
+        f"\u200b{KEY}={MARK}\n",
+        [NO_LINE + "Line 1 has the name, but not exactly. "],
+    ),
+    (
+        "nothing after the equals sign",
+        f"# nothing here yet\n\n{KEY}=\n",
+        [f"was read. Its line 3 has {KEY}= with no key after the equals sign. The key belongs on that same line."],
+    ),
+    (
+        "empty quotes after the equals sign",
+        f'{KEY}=""\n',
+        [f"was read. Its line 1 has {KEY}= with no key after the equals sign. The key belongs on that same line."],
+    ),
+    (
+        "the key on the line below the name and the equals sign",
+        f"{KEY}=\n{MARK}\n",
+        [f"was read. Its line 1 has {KEY}= with no key after the equals sign. The key belongs on that same line."],
+    ),
+    ("only a comment", f"# {MARK}\n\n", [NOT_SET, "was read, and it holds no line with text."]),
+    ("an empty file", "", [NOT_SET, "was read, and it holds no line with text."]),
+    (
+        "five lines without a name",
+        "".join(f"{MARK}{n}\n" for n in range(5)),
+        [
+            NO_LINE + "Lines 1, 2 and 3 do not start with a name and an equals sign. If one of them is the key, "
+            + IN_FRONT + "There are 2 more lines with text. " + NOT_SHOWN
+        ],
+    ),
+    (
+        "four lines of three kinds",
+        f"{MARK}\nANOTHER_NAME_IN_A_TEST={MARK}\n{MARK}{MARK}\n{KEY}:{MARK}\n",
+        [
+            NO_LINE + "Lines 1 and 3 do not start with a name and an equals sign. If one of them is the key, " + IN_FRONT
+            + "Line 2 sets another name. There is 1 more line with text. " + NOT_SHOWN
+        ],
+    ),
+]
+
+
+@pytest.mark.parametrize("text, expected", [case[1:] for case in REASONS], ids=[case[0] for case in REASONS])
+def test_the_reason_for_a_missing_key_says_what_the_file_looks_like_and_shows_none_of_it(
+    tmp_path: Path, key_names: None, capsys: pytest.CaptureFixture[str], text: str, expected: list[str]
+) -> None:
+    path = tmp_path / ".env"
+    path.write_text(text, encoding="utf-8")
+    cli.load_env_file(path)
+    assert not (os.environ.get(cli.KEY_NAME) or "").strip(), "these files hold no key that the director can find"
+    reason = cli.missing_key_reason(path)
+    for part in expected:
+        assert part in reason
+    assert f"The file .env in this folder ({tmp_path}) " in reason
+    # Nothing of the file is in the message: no value, no other name, no comment.
+    shown = reason.replace(str(tmp_path), "")
+    assert "mark" not in shown and "ANOTHER" not in shown and "ONE_MORE" not in shown and "nothing here yet" not in shown
+    assert "\u200b" not in shown
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err == "", "the reason is returned, never printed by itself"
+
+
+def test_the_reason_for_a_missing_key_without_a_file(
+    tmp_path: Path, key_names: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / ".env"
+    assert cli.missing_key_reason(path) == NOT_SET + f"There is no file named .env in this folder ({tmp_path})."
+    monkeypatch.chdir(tmp_path)
+    assert cli.missing_key_reason() == NOT_SET + f"There is no file named .env in this folder ({tmp_path})."
+    monkeypatch.setenv(cli.KEY_NAME, "   ")
+    assert cli.missing_key_reason(path) == (
+        f"The environment variable {KEY} is set, but it is empty. There is no file named .env in this folder ({tmp_path})."
+    )
+    monkeypatch.delenv(cli.KEY_NAME)
+    path.mkdir()
+    assert cli.missing_key_reason(path) == NOT_SET + f"What is named .env in this folder ({tmp_path}) is a folder, not a file."
+
+
+def test_the_reason_for_a_missing_key_when_the_file_is_not_text(tmp_path: Path, key_names: None) -> None:
+    path = tmp_path / ".env"
+    path.write_bytes(b"\xa4\xb5\xc6 " + MARK.encode("ascii"))
+    reason = cli.missing_key_reason(path)
+    assert reason == NOT_SET + f"The file .env in this folder ({tmp_path}) is not text in UTF-8 or UTF-16, so it cannot be read."
+
+
+def test_the_reason_for_a_missing_key_follows_a_link_but_names_the_folder_the_link_is_in(tmp_path: Path, key_names: None) -> None:
+    kept = tmp_path / "elsewhere"
+    kept.mkdir()
+    (kept / "keys.txt").write_text(f"{MARK}\n", encoding="utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    link = work / ".env"
+    try:
+        link.symlink_to(kept / "keys.txt")
+    except (OSError, NotImplementedError):
+        pytest.skip("this system cannot make a link")
+    reason = cli.missing_key_reason(link)
+    assert f"The file .env in this folder ({work}) was read" in reason and "elsewhere" not in reason and "keys.txt" not in reason
 
 
 # ----------------------------------------------------------------------- the key never leaks

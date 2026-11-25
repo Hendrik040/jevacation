@@ -22,6 +22,7 @@ import errno
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Iterator, Sequence
@@ -29,6 +30,10 @@ from typing import Iterator, Sequence
 from .config import Settings, SettingsError, load_settings
 
 KEY_NAME = "TYPESAFE_API_KEY"
+
+_VARIABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+"""What the name of an environment variable looks like. A `.env` line with anything else before
+the equals sign is not a variable: it may be a key that happens to hold an equals sign."""
 
 
 def _plain(error: BaseException) -> str:
@@ -55,13 +60,38 @@ def _decode_env(data: bytes) -> str:
     return data.decode("utf-8-sig")
 
 
+def _env_entries(text: str) -> Iterator[tuple[int, str, str | None]]:
+    """The lines of a `.env` file that hold something, as (line number, name, value).
+
+    A line without an equals sign has the value None, and its name is then the whole line.
+    """
+    for number, line in enumerate(text.splitlines(), start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        if "=" not in line:
+            yield number, line, None
+            continue
+        name, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        yield number, name.strip(), value
+
+
 def load_env_file(path: Path) -> list[str]:
     """Read `NAME=value` lines from a `.env` file into the environment. Returns the names it set.
 
-    A variable that is already set wins. Values are never printed, and no message quotes a line of
-    the file, because the file is where the API key lives. A file that cannot be read as text
-    raises SettingsError: someone who put a key there expects Jev, so ignoring the file and going
-    on without the key would hide the mistake.
+    A variable that is already set wins, unless it is blank and the file has a value for it: an
+    empty TYPESAFE_API_KEY left over in a shell would otherwise hide the key in the file. A line
+    whose name is not the name of a variable is left out, so that a key written alone on a line
+    never becomes a name in the environment. Values are never printed, and no message quotes a
+    line of the file, because the file is where the API key lives. A file that cannot be read as
+    text raises SettingsError: someone who put a key there expects Jev, so ignoring the file and
+    going on without the key would hide the mistake. `missing_key_reason` says what the file
+    looks like when no key came out of it.
     """
     if not path.is_file():
         return []
@@ -74,27 +104,123 @@ def load_env_file(path: Path) -> list[str]:
     except OSError as error:
         raise SettingsError(f"{path}: {_plain(error)}") from None
     names: list[str] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
+    for number, name, value in _env_entries(text):
+        if value is None:
             continue
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        name, _, value = line.partition("=")
-        name = name.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
         if "\x00" in name or "\x00" in value:
             # What UTF-16 without a mark looks like when it is read as UTF-8.
             raise SettingsError(
                 f"{path}, line {number}: the line holds a character that cannot be part of a variable. "
                 "The file may have been saved as UTF-16: save it as UTF-8 and start again."
             )
-        if name and name not in os.environ:
+        if not _VARIABLE_NAME.match(name):
+            continue
+        held = os.environ.get(name)
+        if held is None or (not held.strip() and value.strip()):
             os.environ[name] = value
             names.append(name)
     return names
+
+
+MISSING_KEY_LINES = 3
+"""How many lines of a `.env` file `missing_key_reason` describes one by one."""
+
+
+def _is_the_key_name(name: str) -> bool:
+    """Whether `name` is the key's name written loosely: other case, or with characters that cannot be seen."""
+    return "".join(ch for ch in name if ch.isascii() and (ch.isalnum() or ch == "_")).upper() == KEY_NAME
+
+
+def missing_key_reason(path: Path | None = None) -> str:
+    """Why no API key was found, in a few sentences for the message that says so.
+
+    Call it after `load_env_file`, when the environment holds no key. It describes the `.env` file
+    by line numbers only. It never repeats a name, a value or any other part of a line, because
+    whatever stands in that file may be the key or a piece of it. The one name it does say is
+    TYPESAFE_API_KEY, which is public.
+    """
+    path = Path(".env") if path is None else path
+    folder = Path(os.path.abspath(path)).parent
+    held = os.environ.get(KEY_NAME)
+
+    def with_environment(about_file: str) -> str:
+        if held is None:
+            return f"The environment variable {KEY_NAME} is not set. {about_file}"
+        return f"The environment variable {KEY_NAME} is set, but it is empty. {about_file}"
+
+    if not path.is_file():
+        if path.is_dir():
+            return with_environment(f"What is named {path.name} in this folder ({folder}) is a folder, not a file.")
+        try:
+            listed = path.name in os.listdir(folder)
+        except OSError:
+            listed = False
+        if listed:
+            return with_environment(
+                f"A file named {path.name} is listed in this folder ({folder}), but this program cannot open it. "
+                "A permission or a sandbox may be in the way."
+            )
+        return with_environment(f"There is no file named {path.name} in this folder ({folder}).")
+    try:
+        text = _decode_env(path.read_bytes())
+    except UnicodeError:
+        return with_environment(
+            f"The file {path.name} in this folder ({folder}) is not text in UTF-8 or UTF-16, so it cannot be read."
+        )
+    except OSError as error:
+        return with_environment(f"The file {path.name} in this folder ({folder}) cannot be read: {_plain(error)}.")
+
+    entries = list(_env_entries(text))
+    file = f"The file {path.name} in this folder ({folder})"
+    empty = [number for number, name, value in entries if value is not None and name == KEY_NAME]
+    if empty:
+        # The loader took the name from the file, so the environment part would only repeat this.
+        return (
+            f"{file} was read. Its line {empty[0]} has {KEY_NAME}= with no key after the equals sign. "
+            "The key belongs on that same line."
+        )
+    if not entries:
+        return with_environment(f"{file} was read, and it holds no line with text.")
+
+    # Lines of one kind are said together, in the order in which each kind first appears.
+    kinds: dict[str, list[int]] = {}
+    for number, name, value in entries[:MISSING_KEY_LINES]:
+        if value is None and _is_the_key_name(name[: len(KEY_NAME)]):
+            kind = "no equals sign"
+        elif value is not None and _is_the_key_name(name):
+            kind = "not exactly"
+        elif value is not None and _VARIABLE_NAME.match(name):
+            kind = "another name"
+        else:
+            kind = "no name"
+        kinds.setdefault(kind, []).append(number)
+    said: list[str] = []
+    for kind, numbers in kinds.items():
+        one = len(numbers) == 1
+        lines = f"Line {numbers[0]}" if one else f"Lines {', '.join(map(str, numbers[:-1]))} and {numbers[-1]}"
+        if kind == "no equals sign":
+            said.append(f"{lines} start{'s' if one else ''} with that name, but no equals sign follows it.")
+        elif kind == "not exactly":
+            said.append(
+                f"{lines} {'has' if one else 'have'} the name, but not exactly. It has to be {KEY_NAME} in capitals, "
+                "with nothing else before the equals sign."
+            )
+        elif kind == "another name":
+            said.append(f"{lines} set{'s another name' if one else ' other names'}.")
+        else:
+            said.append(
+                f"{lines} {'does' if one else 'do'} not start with a name and an equals sign. "
+                f"If {'that line' if one else 'one of them'} is the key, write {KEY_NAME}= directly in front of it, "
+                "on the same line."
+            )
+    more = len(entries) - MISSING_KEY_LINES
+    if more > 0:
+        said.append(f"There {'is' if more == 1 else 'are'} {more} more line{'' if more == 1 else 's'} with text.")
+    if any("\x00" in name for _number, name, _value in entries):
+        said.append("The file may have been saved as UTF-16 without a mark. Save it as UTF-8.")
+    return with_environment(
+        f"{file} was read, and no line in it starts with {KEY_NAME}=. {' '.join(said)} No part of the file is shown here."
+    )
 
 
 def _port(text: str) -> int:
@@ -174,7 +300,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print(f"Stage page:  http://{shown_host}:{args.port}/")
     print(f"Deck:        {len(deck.slides)} slides, {sum(len(s.points) for s in deck.slides)} talking points, {len(deck.blocks)} blocks")
     if client.simulated:
-        print(f"Jev:         SIMULATED. No {KEY_NAME} was found, or --simulate was given.")
+        if args.simulate:
+            print("Jev:         SIMULATED, because --simulate was given.")
+        else:
+            print(f"Jev:         SIMULATED, because no API key was found. {missing_key_reason()}")
         print("             The numbers on screen come from word matching. They are not Jev's answers.")
     else:
         print(f"Jev:         live, model {settings.jev.model}")

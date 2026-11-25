@@ -1542,7 +1542,7 @@ def _rehearse(
     wall_floor_s: float | None,
 ) -> int:
     """The body of `cmd_rehearse`, with the request loggers already quieted."""
-    from .__main__ import _fail, _plain, _settings, load_env_file
+    from .__main__ import _fail, _plain, _settings, load_env_file, missing_key_reason
     from .config import SettingsError
     from .deck import DeckError, load_deck
     from .jev import make_client
@@ -1569,6 +1569,12 @@ def _rehearse(
         await client.aclose()
 
     progress: Callable[[str], None] | None = None
+    if client.simulated and not args.simulate:
+        # Someone who left out --simulate may expect Jev. The reason never quotes the .env file.
+        print(
+            f"No API key was found, so the answers of this rehearsal are simulated and nothing is sent. {missing_key_reason()}",
+            file=sys.stderr,
+        )
     if not client.simulated:
         sizes = estimate(deck, settings, script, wpm=args.wpm, qa=bool(args.qa))
         plan = _announce(sizes, settings, script, bool(args.qa))

@@ -1413,8 +1413,41 @@ def test_command_without_a_key_says_how_to_set_it_and_sends_nothing(stage: Stage
     assert stage.made == 0 and stage.wire.requests == [] and stage.prompts == [] and stage.files() == []
     assert "TYPESAFE_API_KEY" in err and ".env" in err and "environment variable" in err
     assert str(stage.folder) in err, "the message names the folder the .env file belongs in"
-    assert "Nothing was sent" in err
+    assert "Nothing was sent, because no API key was found. The environment variable TYPESAFE_API_KEY is not set." in err
+    assert f"There is no file named .env in this folder ({stage.folder})." in err
+    assert "The key goes into a line TYPESAFE_API_KEY=<your key> in a file named .env in this folder" in err
     assert out == ""
+
+
+def test_command_with_a_key_file_that_holds_the_key_alone_says_so_and_shows_none_of_it(stage: Stage) -> None:
+    """The mistake that is easiest to make: the key pasted into `.env` without the name in front."""
+    stage.monkeypatch.delenv("TYPESAFE_API_KEY")
+    (stage.folder / ".env").write_text(f"{MARKER_KEY}\n", encoding="utf-8")
+    code, out, err = stage.run("--yes")
+    assert code == 2
+    assert stage.made == 0 and stage.wire.requests == [] and stage.prompts == [] and stage.files() == []
+    assert "Nothing was sent, because no API key was found." in err
+    assert f"The file .env in this folder ({stage.folder}) was read, and no line in it starts with TYPESAFE_API_KEY=." in err
+    assert "Line 1 does not start with a name and an equals sign. If that line is the key, write TYPESAFE_API_KEY= " in err
+    assert MARKER_KEY not in out + err and out == ""
+
+
+def test_command_with_a_key_file_whose_line_has_no_key_names_the_line(stage: Stage) -> None:
+    stage.monkeypatch.delenv("TYPESAFE_API_KEY")
+    (stage.folder / ".env").write_text(f"# the key\nTYPESAFE_API_KEY=\n{MARKER_KEY}\n", encoding="utf-8")
+    code, out, err = stage.run("--yes")
+    assert code == 2 and stage.made == 0 and stage.wire.requests == []
+    assert "Its line 2 has TYPESAFE_API_KEY= with no key after the equals sign. The key belongs on that same line." in err
+    assert MARKER_KEY not in out + err
+
+
+def test_an_empty_key_in_the_environment_does_not_hide_the_key_in_the_file(stage: Stage) -> None:
+    stage.monkeypatch.setenv("TYPESAFE_API_KEY", "")
+    (stage.folder / ".env").write_text(f"TYPESAFE_API_KEY={MARKER_KEY}\n", encoding="utf-8")
+    code, out, err = stage.run("--yes")
+    assert code == 0
+    assert MARKER_KEY in stage.wire.requests[0].headers["authorization"]
+    assert MARKER_KEY not in out + err
 
 
 @pytest.mark.parametrize("blank", ["", "   "])

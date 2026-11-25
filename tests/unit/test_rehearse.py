@@ -817,6 +817,36 @@ def test_a_simulated_run_asks_nothing_prints_the_report_and_exits_0(
     assert asked.prompts == [] and made[0].closed
 
 
+def test_a_run_without_simulate_and_without_a_key_says_why_its_answers_are_simulated(
+    workspace: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Someone who left out --simulate may expect Jev. The key was pasted into `.env` without its name."""
+    mark = "-".join(["made", "up", "mark"] * 5)
+    monkeypatch.setenv("TYPESAFE_API_KEY", "placeholder")
+    monkeypatch.delenv("TYPESAFE_API_KEY")
+    monkeypatch.chdir(workspace)
+    (workspace / ".env").write_text(f"{mark}\n", encoding="utf-8")
+
+    def make(deck: Deck, settings: Settings, *, simulate: bool = False) -> ScriptedJev:
+        return ScriptedJev(simulated=True)  # what `make_client` hands out when there is no key
+
+    code = run_cmd(args_for(workspace, "--yes"), make=make, ask=Asked(AssertionError("must not ask")), interactive=True)
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out.splitlines()[0] == SIMULATED_LINE
+    assert captured.err.startswith(
+        "No API key was found, so the answers of this rehearsal are simulated and nothing is sent. "
+        "The environment variable TYPESAFE_API_KEY is not set. "
+    )
+    assert "Line 1 does not start with a name and an equals sign." in captured.err
+    assert mark not in captured.out + captured.err
+
+    # With --simulate nobody expects Jev, so there is nothing to explain.
+    code = run_cmd(args_for(workspace, "--simulate"), make=make)
+    captured = capsys.readouterr()
+    assert code == 0 and captured.err == ""
+
+
 def test_a_live_run_prints_the_plan_and_sends_nothing_when_the_answer_is_no(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

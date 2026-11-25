@@ -45,7 +45,7 @@ On the page, `m` turns the microphone on (Chrome asks for permission once) and `
 
 ## With the real Jev
 
-1. Copy `.env.example` to `.env` and put your TypeSafe API key after the equals sign. `.env` is git-ignored. Never commit a key and never paste one into a chat or an issue.
+1. Copy `.env.example` to `.env` and put your TypeSafe API key after the equals sign, so that the line reads `TYPESAFE_API_KEY=` and then the key. `.env` is git-ignored. Never commit a key and never paste one into a chat or an issue. When the director finds no key, `serve`, `measure` and `rehearse` say why: whether the file is there, and which line is not of that form, by its number and without showing any part of the file.
 2. Start `python -m director serve` without `--simulate`. The terminal then reports Jev as live, with the model name, and the yellow badge is gone.
 3. `python -m director measure` times real requests. It prints what it will send and asks before it sends anything.
 
