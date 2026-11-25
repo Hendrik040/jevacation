@@ -86,7 +86,7 @@ flowchart LR
 ```
 
 1. The stage page turns speech into text and sends every interim and final transcript to the director.
-2. The director keeps two windows: `just_said` (the last 12 seconds) and `on_this_slide` (what has been said since the slide came up). Both start again when the slide changes, when the presenter resumes after a pause, and when the mode changes, so an aside said during a pause never moves the deck afterwards.
+2. The director keeps two windows: `just_said` (the last 12 seconds) and `on_this_slide` (what has been said since the slide came up). Both start again when the slide changes, when the presenter resumes after a pause, and when the mode changes, so an aside said during a pause does not count afterwards. A speech engine keeps revising what it heard and moves words from one utterance to the next. The window follows that, so that words from before such a moment stay out. `director/window.py` lists the three edge cases in which a word can still slip through.
 3. When there is new speech, and at least 0.4 seconds after the last request, it sends one request with a small state and all questions.
 4. A request that takes longer than 2 seconds is dropped: a late answer is about speech that is no longer current.
 5. The rules read the numbers and change the slide at most once per tick.

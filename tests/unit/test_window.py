@@ -25,7 +25,7 @@ from hypothesis import strategies as st
 
 from director.config import Window as WindowSettings
 from director.types import TranscriptEvent
-from director.window import BOUNDARY_REACH, IN_PROGRESS_SOURCES, REMEMBERED_FINALS, Window
+from director.window import BOUNDARY_REACH, IN_PROGRESS_SOURCES, MOVED_WORDS_S, REMEMBERED_FINALS, Window
 from tests.helpers import make_deck, make_settings
 
 SOAK = int(os.environ.get("WINDOW_SOAK", "0"))
@@ -982,6 +982,84 @@ def test_a_word_said_after_the_cut_stays_when_the_engine_drops_a_forgotten_word(
     assert window.on_this_slide() == "next the answer types now"
 
 
+def test_the_last_forgotten_words_say_where_the_forgotten_part_ends_when_nothing_followed_it_yet() -> None:
+    """The first words after a cut can arrive in the same event as a revision of the words before it."""
+    window = make_window()
+    window.add(interim("the price is very low", 1.0))
+    assert window.cut(3.0) is True
+    # The engine joins "price is" into "prices" while the presenter goes on: one forgotten word fewer.
+    window.add(interim("the prices very low and quoted", 4.0))
+    assert window.on_this_slide() == "and quoted"
+    assert first_heard(window, 4.0) == [("and", 4.0), ("quoted", 4.0)]
+    window.add(final("The prices very low and quoted per million.", 5.0))
+    assert window.on_this_slide() == "and quoted per million."
+
+
+def test_the_last_forgotten_words_say_where_the_forgotten_part_ends_when_it_grew() -> None:
+    window = make_window()
+    window.add(interim("the prices are low", 1.0))
+    assert window.cut(3.0) is True
+    # The engine splits "prices" into "price is": one forgotten word more.
+    window.add(interim("the price is are low and now", 4.0))
+    assert window.on_this_slide() == "and now"
+
+
+def test_the_last_forgotten_words_are_asked_only_when_the_following_words_are_not_found() -> None:
+    window = make_window()
+    window.add(interim("so the price is low", 1.0))
+    window.add(interim("so the price is low is low and high", 5.0))
+    window.cut(3.0)
+    assert window.on_this_slide() == "is low and high"
+    # "is low" was said twice, once on each side of the cut. The words that followed the forgotten part
+    # are found where they were, so the forgotten part is not taken to reach to the second "is low".
+    window.add(interim("so a price is low is low and high", 6.0))
+    assert window.on_this_slide() == "is low and high"
+
+
+def test_unchanged_leading_words_do_not_say_where_the_forgotten_part_ends() -> None:
+    window = make_window()
+    window.add(interim("a b c b", 1.0))
+    assert window.cut(3.0) is True
+    # The new version ends its unchanged part with "b", which is also the last forgotten word. That is
+    # no sign that the forgotten part ends there: the engine revised "c b", nobody said "x y" anew.
+    assert window.add(interim("a b x y", 4.0)) is False
+    assert window.on_this_slide() == ""
+    window.add(interim("a b x y z", 5.0))
+    assert window.on_this_slide() == "z"
+
+
+@pytest.mark.parametrize(
+    ("before", "revised", "held"),
+    [
+        # "price is" becomes "prices": the part keeps three words, and "quoted" is forgotten with them.
+        ("the price is", "the prices quoted per million", "per million"),
+        # "prices" becomes "price is": the part keeps two words, and the forgotten "is" comes back.
+        ("the prices", "the price is quoted per million", "is quoted per million"),
+    ],
+)
+def test_a_revision_of_the_very_last_forgotten_words_leaves_the_part_its_number_of_words(
+    before: str, revised: str, held: str
+) -> None:
+    """The open case the module docstring names: nothing in the new text says where the part ends."""
+    window = make_window()
+    window.add(interim(before, 1.0))
+    assert window.cut(3.0) is True
+    window.add(interim(revised, 4.0))
+    assert window.on_this_slide() == held
+
+
+def test_a_revision_on_both_sides_of_the_edge_leaves_the_forgotten_part_its_number_of_words() -> None:
+    """The open case the module docstring names, with the word right after the forgotten part revised as well."""
+    window = make_window()
+    window.add(interim("a b c", 1.0))
+    window.cut(3.0)
+    window.add(interim("a b c dee e", 4.0))
+    assert window.on_this_slide() == "dee e"
+    # "b c" becomes "bc" and "dee" becomes "d". The part keeps three words, so "d" is forgotten with it.
+    window.add(interim("a bc d e", 5.0))
+    assert window.on_this_slide() == "e"
+
+
 def test_a_revision_that_only_moves_a_word_in_time_still_changes_the_version() -> None:
     window = make_window(just_said_s=2.0)
     window.add(interim("one", 1.0))
@@ -1550,6 +1628,260 @@ def test_every_kind_of_white_space_separates_words() -> None:
     assert window.on_this_slide() == "a b c d e f g"
 
 
+# ======================================================================= 15. words moved to the next utterance
+#
+# stage/stt/chrome.js joins the results Chrome is still unsure of into one interim. When Chrome makes the
+# steady first part final, the adapter sends the final with that part only and the rest as the interim of
+# the next number (tests/e2e/stt_chrome.mjs pins that order). The Whisper adapter does the same when its
+# server commits the first words of its buffer (tests/e2e/stt_core.mjs).
+
+ASIDE = "sorry let me check one thing the limits slide has the rate limit"
+STEADY = "Sorry, let me check one thing."
+SHAKY = "the limits slide has the rate limit"
+
+
+def test_words_the_adapter_moves_to_the_next_utterance_stay_forgotten_after_a_cut_at_the_moment() -> None:
+    """A cut at the moment it happens: the talk resumes, the mode changes or a slide key is pressed."""
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    assert window.cut(3.0) is True
+    assert window.on_this_slide() == ""
+
+    assert window.add(final(STEADY, 3.3, utterance=7)) is False
+    assert window.add(interim(f"{SHAKY} okay so", 3.3, utterance=8)) is True
+    assert window.on_this_slide() == "okay so"
+    assert window.just_said(3.3) == "okay so"
+
+    window.add(interim(f"{SHAKY} okay so back to the price", 4.0, utterance=8))
+    assert window.on_this_slide() == "okay so back to the price"
+    window.add(final("The limits slide has the rate limit. Okay, so back to the price.", 4.5, utterance=8))
+    assert window.on_this_slide() == "Okay, so back to the price."
+    assert window.just_said(4.5) == "Okay, so back to the price."
+    assert window.snapshot(4.5)["words"] == 6
+
+
+def test_words_the_adapter_moves_to_the_next_utterance_keep_their_side_of_a_cut_in_the_past() -> None:
+    """A slide change by a rule cuts a little in the past, so the words that caused it stay."""
+    window = make_window()
+    window.add(interim("sorry let me check one thing", 1.0, utterance=7))
+    window.add(interim("sorry let me check one thing the limits slide has", 2.0, utterance=7))
+    window.add(interim(ASIDE, 4.0, utterance=7))
+    assert window.cut(3.0) is True
+    assert window.on_this_slide() == "the rate limit"
+
+    window.add(final(STEADY, 5.5, utterance=7))
+    window.add(interim(f"{SHAKY} okay so", 5.5, utterance=8))
+    assert window.on_this_slide() == "the rate limit okay so"
+    assert first_heard(window, 4.0, 5.5) == [("the", 4.0), ("rate", 4.0), ("limit", 4.0), ("okay", 5.5), ("so", 5.5)]
+
+    window.add(final("The limits slide has the rate limit. Okay, so back to the price.", 6.0, utterance=8))
+    assert window.on_this_slide() == "the rate limit. Okay, so back to the price."
+
+
+def test_words_moved_to_the_next_utterance_stay_forgotten_when_a_cut_falls_between_the_two() -> None:
+    """Moved words carry the times they were first heard, so a cut does not need to drop them."""
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.add(final(STEADY, 2.0, utterance=7))
+    assert window.on_this_slide() == STEADY
+    assert window.cut(2.5) is True
+    window.add(interim(f"{SHAKY} okay so", 3.0, utterance=8))
+    assert window.on_this_slide() == "okay so"
+
+
+def test_words_the_whisper_adapter_moves_to_the_next_utterance_stay_forgotten_after_a_cut() -> None:
+    # The order of tests/e2e/stt_core.mjs: the buffer is the interim, then the server commits part of it.
+    window = make_window()
+    window.add(interim("Hello wor", 1.0, utterance=1, source="whisper"))
+    window.add(interim("Hello world how", 1.5, utterance=1, source="whisper"))
+    assert window.cut(2.0) is True
+    window.add(final("Hello world", 2.5, utterance=1, source="whisper"))
+    window.add(interim("how are", 2.5, utterance=2, source="whisper"))
+    assert window.on_this_slide() == "are"
+    window.add(final("how are you", 3.0, utterance=2, source="whisper"))
+    assert window.on_this_slide() == "are you"
+
+
+def test_a_moved_word_ages_in_just_said_from_the_moment_it_was_first_heard() -> None:
+    window = make_window(just_said_s=12.0)
+    window.add(interim("so the limits slide has the rate limit", 1.0, utterance=1))
+    window.add(final("So the limits slide.", 5.0, utterance=1))
+    window.add(interim("has the rate limit and more", 5.0, utterance=2))
+    assert window.on_this_slide() == "So the limits slide. has the rate limit and more"
+    assert first_heard(window, 1.0, 5.0) == [
+        ("So", 1.0), ("the", 1.0), ("limits", 1.0), ("slide.", 1.0),
+        ("has", 1.0), ("the", 1.0), ("rate", 1.0), ("limit", 1.0), ("and", 5.0), ("more", 5.0),
+    ]
+    assert window.just_said(13.5) == "and more"
+
+
+def test_two_finals_at_once_pass_the_moved_words_on_to_the_utterance_after_them() -> None:
+    # Chrome makes two of three unsure results final in one event: final, final, then the interim of the third.
+    window = make_window()
+    window.add(interim("one two three four five six", 1.0, utterance=1))
+    window.cut(2.0)
+    window.add(final("One two.", 2.5, utterance=1))
+    window.add(final("Three four.", 2.5, utterance=2))
+    window.add(interim("five six seven", 2.5, utterance=3))
+    assert window.on_this_slide() == "seven"
+
+
+def test_moved_words_are_found_when_the_final_joined_two_words_into_one() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    # "let me" became "lemme": the final has one word fewer than the part of the interim it stands for.
+    window.add(final("Sorry, lemme check one thing.", 3.3, utterance=7))
+    window.add(interim(f"{SHAKY} okay so", 3.3, utterance=8))
+    assert window.on_this_slide() == "okay so"
+
+
+def test_moved_words_are_found_when_the_final_split_a_word_in_two() -> None:
+    window = make_window()
+    window.add(interim(f"sorry lemme check one thing {SHAKY}", 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    window.add(interim(f"{SHAKY} okay so", 3.3, utterance=8))
+    assert window.on_this_slide() == "okay so"
+
+
+def test_a_revised_word_among_the_moved_words_leaves_them_forgotten() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    # The engine changes its mind about two of the moved words in the same event that moves them.
+    window.add(interim("the limits slide had a rate limit okay so", 3.3, utterance=8))
+    assert window.on_this_slide() == "okay so"
+    window.add(final("The limits slide had a great limit. Okay, so back.", 4.0, utterance=8))
+    assert window.on_this_slide() == "Okay, so back."
+
+
+@pytest.mark.parametrize(("left_out", "held"), [
+    (BOUNDARY_REACH, "is low and it is quoted per million"),
+    (BOUNDARY_REACH + 1, "quoted per million"),
+])
+def test_the_edge_of_the_moved_words_is_looked_for_within_reach_of_their_number(left_out: int, held: str) -> None:
+    """The open case the module docstring names: a final that is many words shorter than what it stands for."""
+    window = make_window()
+    steady = "a b c d e f g h".split()
+    window.add(interim(" ".join(steady) + " now the price", 1.0, utterance=7))
+    window.cut(3.0)
+    # The final stands for the eight steady words, with `left_out` words fewer. So the words it left
+    # out, counted from its end, seem to begin that many words early.
+    window.add(final(" ".join(steady[left_out:]), 3.3, utterance=7))
+    window.add(interim("now the price is low and it is quoted per million", 3.3, utterance=8))
+    assert window.on_this_slide() == held
+
+
+def test_what_arrives_with_the_final_is_the_rest_even_when_the_engine_changed_every_word() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    # No presenter says seven words in no time: this is what the engine now makes of the same sound.
+    window.add(interim("a limit slight as a great limb", 3.3, utterance=8))
+    assert window.on_this_slide() == ""
+    window.add(interim("a limit slight as a great limb okay so", 4.0, utterance=8))
+    assert window.on_this_slide() == "okay so"
+
+
+@pytest.mark.parametrize("rest", [
+    "a limits slide has the rate limit okay so",
+    "the limit slide has the rate limit okay so",
+    "okay the limits slide has the rate limit okay so",
+    "limits slide has the rate limit okay so",
+])
+def test_the_rest_stays_forgotten_when_the_engine_changes_its_first_words_as_it_moves(rest: str) -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    window.add(interim(rest, 3.3, utterance=8))
+    assert window.on_this_slide() == "okay so"
+
+
+def test_a_single_moved_word_stays_forgotten() -> None:
+    window = make_window()
+    window.add(interim("sorry let me check one thing okay", 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    window.add(interim("okay so the price", 3.3, utterance=8))
+    assert window.on_this_slide() == "so the price"
+
+
+@pytest.mark.parametrize(("later", "held"), [(0.5, ""), (MOVED_WORDS_S + 0.5, "okay so")])
+def test_new_words_right_after_a_final_that_dropped_forgotten_words_are_taken_for_them(later: float, held: str) -> None:
+    """The open case the module docstring names: the engine dropped the words, it did not move them."""
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    window.add(interim("okay so", 3.3 + later, utterance=8))
+    assert window.on_this_slide() == held
+    # Whatever happened to the first two words, the ones that follow are heard.
+    window.add(interim("okay so back to the price", 3.3 + later + 1.0, utterance=8))
+    assert window.on_this_slide() == f"{held} back to the price".strip()
+
+
+def test_moved_words_are_taken_up_by_one_utterance_only() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7))
+    window.add(final(SHAKY, 3.3, utterance=8))
+    assert window.on_this_slide() == ""
+    window.add(final(SHAKY, 3.5, utterance=9))
+    assert window.on_this_slide() == SHAKY
+
+
+@pytest.mark.parametrize(("later", "hidden"), [(0.0, True), (MOVED_WORDS_S, True), (MOVED_WORDS_S + 0.5, False)])
+def test_moved_words_are_offered_only_for_a_short_while_after_the_final(later: float, hidden: bool) -> None:
+    """Words a presenter says again some time later are heard again."""
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(STEADY, 4.0, utterance=7))
+    window.add(interim(f"{SHAKY} okay so", 4.0 + later, utterance=8))
+    assert window.on_this_slide() == ("okay so" if hidden else f"{SHAKY} okay so")
+
+
+def test_moved_words_belong_to_one_connection_and_one_source() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7, page=1))
+    window.cut(3.0)
+    window.add(final(STEADY, 3.3, utterance=7, page=1))
+    # Another page that uses the same numbers, and a typed line on the same page: neither takes the moved words.
+    window.add(interim("the limits slide is next", 3.3, utterance=8, page=2))
+    window.add(final("the limits slide, typed", 3.3, utterance=8, source="typed", page=1))
+    assert window.on_this_slide() == "the limits slide is next the limits slide, typed"
+    # Nor did they drop them: the microphone on the first page still finds its own moved words.
+    window.add(interim(f"{SHAKY} okay so", 3.4, utterance=8, page=1))
+    assert window.on_this_slide() == "the limits slide is next the limits slide, typed okay so"
+
+
+def test_an_unchanged_final_leaves_no_moved_words() -> None:
+    window = make_window()
+    window.add(interim(ASIDE, 1.0, utterance=7))
+    window.cut(3.0)
+    window.add(final(ASIDE, 3.3, utterance=7))
+    window.add(interim(f"{SHAKY} again", 3.3, utterance=8))
+    assert window.on_this_slide() == f"{SHAKY} again"
+
+
+def test_moved_words_are_kept_for_a_bounded_number_of_sources() -> None:
+    window = make_window()
+    for page in range(3 * IN_PROGRESS_SOURCES):
+        window.add(interim("one two three", 1.0, utterance=1, page=page))
+        window.add(final("one", 1.0, utterance=1, page=page))
+    # White box: the moved words of the sources that spoke last are the ones kept.
+    assert list(window._moved) == [(page, "chrome") for page in range(2 * IN_PROGRESS_SOURCES, 3 * IN_PROGRESS_SOURCES)]
+    assert all(len(words) == 2 for _, words in window._moved.values())
+    window.cut(2.0)
+    window.add(interim("two three four", 2.0, utterance=2, page=3 * IN_PROGRESS_SOURCES - 1))
+    assert window.on_this_slide() == "four"
+
+
 # ==================================================================================================
 # Property tests
 # ==================================================================================================
@@ -1612,8 +1944,55 @@ def cuts(offsets: tuple[float, ...] = (-30.0, -6.0, -3.0, -1.0, 0.0, 0.0, 1.0, 4
     return st.builds(Cut, offset=st.sampled_from(offsets))
 
 
-scripts = st.lists(st.one_of(says(), says(), says(), cuts()), max_size=40)
-"""Made-up talks: mostly events, now and then a cut."""
+@st.composite
+def splits(draw: st.DrawFn) -> list[Say | Cut]:
+    """What a speech adapter sends when the recogniser makes the first part of its guess final.
+
+    The whole guess as an interim, then the final with the first part only, then the rest as the
+    next utterance (rule 7 of the window's module docstring). Now and then a cut falls between
+    them, the final has a word more or a word fewer than the part it stands for, a word of the
+    rest is revised, or the rest comes too late.
+    """
+    words = draw(st.lists(st.sampled_from(WORDS), min_size=2, max_size=5))
+    at = draw(st.integers(1, len(words) - 1))
+    first, rest = list(words[:at]), list(words[at:])
+    change = draw(st.sampled_from(("none", "none", "none", "fewer", "more")))
+    if change == "fewer" and len(first) > 1:
+        first.pop(draw(st.integers(0, len(first) - 1)))
+    elif change == "more":
+        first.insert(draw(st.integers(0, len(first))), draw(st.sampled_from(WORDS)))
+    if draw(st.sampled_from((False, False, False, True))):
+        rest[draw(st.integers(0, len(rest) - 1))] = draw(st.sampled_from(WORDS))
+    rest += draw(st.lists(st.sampled_from(WORDS), max_size=2))
+    number = draw(st.integers(0, 2))
+    source = draw(st.sampled_from(("chrome", "chrome", "whisper")))
+    page = draw(st.sampled_from((1, 1, 1, 2)))
+    steps: list[Say | Cut] = [Say(" ".join(words), False, draw(st.sampled_from((0.0, 1.0, 2.0))), number, source, page)]
+    if draw(st.sampled_from((False, True))):
+        steps.append(Cut(draw(st.sampled_from((-1.0, 0.0, 0.0, 1.0)))))
+    steps.append(Say(" ".join(first), True, draw(st.sampled_from((0.0, 0.0, 1.0))), number, source, page))
+    if draw(st.sampled_from((False, False, True))):
+        steps.append(Cut(draw(st.sampled_from((-1.0, 0.0, 1.0)))))
+    late = draw(st.sampled_from((0.0, 0.0, 0.0, 1.0, 5.0)))
+    steps.append(Say(" ".join(rest), draw(st.booleans()), late, number + 1, source, page))
+    return steps
+
+
+def flatten(steps: list[Say | Cut | list[Say | Cut]]) -> list[Say | Cut]:
+    """A made-up talk in which every split stands as the events it is made of."""
+    flat: list[Say | Cut] = []
+    for step in steps:
+        flat.extend(step if isinstance(step, list) else [step])
+    return flat
+
+
+def talks(max_size: int) -> st.SearchStrategy[list[Say | Cut]]:
+    """Made-up talks: mostly single events, now and then a cut or a split."""
+    return st.lists(st.one_of(says(), says(), says(), cuts(), splits()), max_size=max_size).map(flatten)
+
+
+scripts = talks(40)
+"""Made-up talks of up to forty steps."""
 
 configs = st.builds(
     WindowSettings,
@@ -1661,7 +2040,8 @@ class Reference:
     """The window written a second time in the plainest way, to check the real one against.
 
     It keeps every word since the latest cut, each with the time it was first heard and its place
-    in the order of hearing, and works everything out again on every call. Only two things are
+    in the order of hearing, and the words each source's latest final left out (rule 7 of the
+    module docstring), and works everything out again on every call. Only two things are
     taken over from the real window instead of from its rules: how many finalised utterances are
     remembered (the made-up talks have far fewer), and that a word further back than both caps is
     no longer held, which decides what a cut reports and which words an event is compared with.
@@ -1677,6 +2057,8 @@ class Reference:
         self.pending: dict[tuple[int, str], tuple[tuple[int, str, int], list[tuple[str, float, int]]]] = {}
         """For each source of each connection that has one: its utterance in progress and every word of it."""
         self.finalised: set[tuple[int, str, int]] = set()
+        self.moved: dict[tuple[int, str], tuple[float, list[tuple[str, float, int]]]] = {}
+        """For each source of each connection whose latest final left out words: when, and those words."""
         self.cut_at = -math.inf
         self.latest = -math.inf
         self.place = 0
@@ -1720,7 +2102,14 @@ class Reference:
                 added += self.seen(mine[1])
                 self.finalised.add(mine[0])
                 del self.pending[source]
-            earlier = mine[1] if mine is not None and in_progress else []
+            # The words the last final of this source left out are offered to the next utterance, once.
+            # It is compared with them when it follows that final soon enough.
+            moved = self.moved.pop(source, None)
+            earlier: list[tuple[str, float, int]] = []
+            if mine is not None and in_progress:
+                earlier = mine[1]
+            elif moved is not None and heard - moved[0] <= MOVED_WORDS_S:
+                earlier = moved[1]
             same = 0
             while same < min(len(words), len(earlier)) and plain_form(words[same]) == plain_form(earlier[same][0]):
                 same += 1
@@ -1743,6 +2132,8 @@ class Reference:
                 added += self.seen(revised)
                 self.finalised.add(key)
                 self.pending.pop(source, None)
+                if len(words) < len(earlier):
+                    self.moved[source] = (heard, earlier[len(words):])
             else:
                 self.pending[source] = (key, revised)
         self.committed = sorted(self.committed + added, key=lambda word: word[2])
@@ -1755,25 +2146,38 @@ class Reference:
         """How many leading words of the new version `words` belong to the forgotten part.
 
         As many as before, unless the words that came after the forgotten part are found again up
-        to `BOUNDARY_REACH` words from there. Of all places allowed, the one where most of those
-        words follow each other wins, then the one nearest to the old end, then the later one.
+        to `BOUNDARY_REACH` words from there, or, when none of those is found, the last words of
+        the forgotten part are, beyond the unchanged leading words. Of all places allowed, the one
+        where most of the words follow each other wins, then the one nearest to the old end, then
+        the later one.
         """
         usual = min(forgotten, len(words))
-        after = [plain_form(word) for word in earlier[forgotten:]]
+        old = [plain_form(word) for word in earlier]
         new = [plain_form(word) for word in words]
 
-        def run(end: int) -> int:
+        def begin_at(end: int) -> int:
             count = 0
-            for theirs, mine in zip(after, new[end:]):
+            for theirs, mine in zip(old[forgotten:], new[end:]):
+                if theirs != mine:
+                    break
+                count += 1
+            return count
+
+        def end_at(end: int) -> int:
+            count = 0
+            for theirs, mine in zip(reversed(old[:forgotten]), reversed(new[same:end])):
                 if theirs != mine:
                     break
                 count += 1
             return count
 
         places = [end for end in range(len(words) + 1) if end >= same and abs(end - usual) <= BOUNDARY_REACH]
-        longest = max(run(end) for end in places)
-        nearest = min(abs(end - usual) for end in places if run(end) == longest)
-        return max(end for end in places if run(end) == longest and abs(end - usual) == nearest)
+        for found in (begin_at, end_at):
+            longest = max(found(end) for end in places)
+            if longest:
+                nearest = min(abs(end - usual) for end in places if found(end) == longest)
+                return max(end for end in places if found(end) == longest and abs(end - usual) == nearest)
+        return usual
 
     def cut(self, at: float) -> bool:
         if at <= self.cut_at:
@@ -2051,7 +2455,43 @@ def test_revising_the_forgotten_part_of_an_utterance_never_changes_what_was_said
 
 
 @check
-@given(config=configs, script=st.lists(st.one_of(says(), says(), says(), cuts()), max_size=120))
+@given(data=st.data())
+def test_an_utterance_the_adapter_splits_in_two_keeps_every_word_at_the_time_it_was_first_heard(
+    data: st.DataObject,
+) -> None:
+    """Wherever the adapter splits an utterance, no forgotten word comes back and no later word changes its time."""
+    before = data.draw(st.lists(st.sampled_from(OLD_WORDS), min_size=1, max_size=8), label="said before the cut")
+    later = data.draw(st.permutations(LATER_WORDS), label="later words")
+    count = data.draw(st.integers(0, 4), label="how many of them were said after the cut")
+    after, more = later[:count], later[count : count + data.draw(st.integers(1, 4), label="how many follow")]
+    whole = before + after
+    split = data.draw(st.integers(1, len(whole) - 1), label="words in the final") if len(whole) > 1 else 0
+    if not split:
+        return
+    source = data.draw(st.sampled_from(("chrome", "whisper")), label="source")
+
+    def event(text: list[str], is_final: bool, t: float, utterance: int) -> TranscriptEvent:
+        return TranscriptEvent(" ".join(text), is_final, t, utterance, source, 1)
+
+    window = Window(ROOMY)
+    window.add(event(before, False, 1.0, 7))
+    window.add(event(whole, False, 5.0, 7))
+    assert window.cut(3.0) is True
+    assert window.on_this_slide() == " ".join(after)
+
+    window.add(event(whole[:split], True, 6.0, 7))
+    window.add(event(whole[split:] + more, False, 6.0, 8))
+    assert window.on_this_slide() == " ".join(after + more)
+    window.add(event(whole[split:] + more, True, 7.0, 8))
+    assert window.on_this_slide() == " ".join(after + more)
+    assert window.snapshot(7.0)["words"] == len(after) + len(more)
+    # ROOMY keeps words for four seconds: at 9.0 the words first heard at 5.0 are still there, at 10.0 no longer.
+    assert window.just_said(9.0) == " ".join(after + more)
+    assert window.just_said(10.0) == " ".join(more)
+
+
+@check
+@given(config=configs, script=talks(120))
 def test_the_number_of_words_held_stays_bounded(config: WindowSettings, script: list[Say | Cut]) -> None:
     window = Window(config)
     keep = max(config.just_said_max_words, config.on_this_slide_max_words)
@@ -2064,6 +2504,9 @@ def test_the_number_of_words_held_stays_bounded(config: WindowSettings, script: 
         for _, words in window._in_progress.values():
             assert len(words) <= 6, "an utterance in progress never holds more words than its last text"
         assert len(window._finalised) <= REMEMBERED_FINALS
+        assert len(window._moved) <= 4, "moved words are kept for one utterance of each source at most"
+        for _, words in window._moved.values():
+            assert 1 <= len(words) <= 6, "moved words are never more than the words of the version they came from"
 
 
 FIX_WORDS = ("jeff", "Jeff", "JEFF", "jeffrey", "type", "Type", "safe", "SAFE", "safety", "prototype", "s", "one", "x")

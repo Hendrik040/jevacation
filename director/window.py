@@ -36,6 +36,20 @@ How events are read
 6. Text is cleaned on arrival: runs of white space become one space, then the `fixes` are
    applied (see `Window`), then the text is split into words on white space. Punctuation
    stays attached to its word.
+7. A speech adapter can move words from the end of one utterance to the start of the next.
+   Chrome's adapter does it when Chrome makes the steady first part of its guess final: it
+   sends the final with that part only and the rest as the interim of the next number. The
+   Whisper adapter does the same when its server commits the first words of its buffer. So
+   when a final has fewer words than the version it replaces, the words it left out are kept
+   aside as moved words of that connection and source, each with the time it was first heard.
+   When the next utterance of that source begins within `MOVED_WORDS_S` seconds of that
+   final, it is compared with them as if it were a later version of the utterance they came
+   from, by rule 2 and the rule of the forgotten part (see "Forgetting"). Both adapters send
+   the rest in the same moment as the final, so what arrives that soon is the rest as the
+   engine hears it now, not new speech. So a moved word keeps the time it was first heard: a
+   cut hides it like any other word heard before the cut, and it ages in `just_said` from the
+   moment it was heard. The moved words are offered once, to the next utterance of that
+   source. A presenter who says the same words again later is heard again.
 
 Time
 ----
@@ -52,17 +66,40 @@ Forgetting
 changes, when the talk resumes after a pause and when the mode changes. Words that can never
 be returned again are dropped at once, so memory stays the same size however long the talk
 runs: at most as many committed words as the longer of the two texts may hold, plus one
-utterance in progress for each source that is talking. At most `IN_PROGRESS_SOURCES` sources
-have one at a time, counting the same source on two connections as two.
+utterance in progress for each source that is talking, plus the moved words of rule 7. At
+most `IN_PROGRESS_SOURCES` sources have an utterance in progress at a time, and at most as
+many have moved words, counting the same source on two connections as two. Moved words are
+not dropped by a cut: they carry the times they were first heard, so a cut hides those of
+them that were heard before it, also after they have moved.
 
 A cut can fall in the middle of an utterance that is still in progress. The words of it that
 were heard before the cut are its forgotten part, and they are always its leading words. When
 a later version of the utterance changes a word in that part, the part stays forgotten: the
 engine changed its mind about a word, the presenter did not say it again. The forgotten part
 of the new version normally has as many words as it had before. A revision can also change
-the number of words there ("price is" becomes "prices"). So when the words that followed the
-forgotten part are found again up to `BOUNDARY_REACH` words earlier or later, the part ends
-where they begin.
+the number of words there ("price is" becomes "prices"). So the end of the part is looked for
+up to `BOUNDARY_REACH` words earlier or later. The words that followed the forgotten part say
+where it ends: where they begin. When none of them is found again, or none followed yet, the
+last words of the forgotten part say it: where they end.
+
+What can still go wrong at that edge
+------------------------------------
+The window sees words, not sound, so three cases stay open. Each of them needs a cut that
+falls inside an utterance in progress, and a revision of its forgotten part afterwards. Each
+is pinned by a test, so that this list stays true.
+
+- The engine revises the very last words of the forgotten part, and the words right after
+  them are new or revised in the same event. Nothing then says where the part ends, and it
+  keeps its number of words. When the revision made the part shorter ("price is" becomes
+  "prices"), as many words said after the cut are forgotten with it. When it made the part
+  longer, as many forgotten words come back. Moved words (rule 7) are compared in the same
+  way, so the same holds for them.
+- The engine changes the number of forgotten words by more than `BOUNDARY_REACH` in one
+  revision, or a final has that many words more or fewer than the part of its utterance it
+  stands for. The same happens then, with more words.
+- The engine drops forgotten words for good, instead of moving them (rule 7), and the
+  presenter's next words arrive within `MOVED_WORDS_S` seconds of that final. As many of
+  those words as were dropped are taken for the forgotten ones.
 """
 
 from __future__ import annotations
@@ -84,6 +121,12 @@ REMEMBERED_FINALS = 256
 BOUNDARY_REACH = 4
 """How many words the end of the forgotten part of an utterance may move when the engine revises
 a word in that part. A revision of earlier words changes their number by one or two."""
+
+MOVED_WORDS_S = 1.0
+"""How long after a final the next utterance of the same source still counts as the words that
+final left out (rule 7 of the module docstring). Both speech adapters send those words in the same
+moment as the final, so this only has to allow for a recogniser that sends them in its next result,
+a fraction of a second later. In so short a time a presenter says two or three new words at most."""
 
 IN_PROGRESS_SOURCES = 8
 """How many sources may have an utterance in progress at the same time. A source is one engine on
@@ -211,6 +254,11 @@ class Window:
         of it. Words first heard before the latest cut stay here, unseen, because the next version of
         the utterance has to be compared with the whole text. The source whose utterance began first
         comes first."""
+        self._moved: dict[Hashable, tuple[float, list[_Word]]] = {}
+        """For every source whose latest final left out trailing words of the version it replaced: when
+        that final arrived, and the words it left out, each with the time it was first heard. The next
+        utterance of the source is compared with them (rule 7 of the module docstring). Nothing is
+        ever returned from here."""
         self._order = 0
         """How many words were given a time so far. The next word heard gets this as its place."""
         self._finalised: OrderedDict[Hashable, None] = OrderedDict()
@@ -300,8 +348,16 @@ class Window:
             self._remember(mine[0])
             del self._in_progress[source]
 
-        earlier = mine[1] if mine is not None and in_progress else []
         plains = [_plain(text) for text in texts]
+        # The words this event is compared with: the earlier version of the same utterance, or, for a new
+        # utterance that follows a final of this source at once, the words that final left out. They are
+        # offered to one utterance only, so they are taken away here whether or not it is in time.
+        moved = self._moved.pop(source, None)
+        earlier: list[_Word] = []
+        if mine is not None and in_progress:
+            earlier = mine[1]
+        elif moved is not None and heard - moved[0] <= MOVED_WORDS_S:
+            earlier = moved[1]
         same = 0
         while same < len(plains) and same < len(earlier) and earlier[same].plain == plains[same]:
             same += 1
@@ -323,6 +379,11 @@ class Window:
             self._commit(words)
             self._remember(key)
             self._in_progress.pop(source, None)
+            if len(words) < len(earlier):
+                # The final left words out. The adapter sends them as the next utterance of this source (rule 7).
+                self._moved[source] = (heard, earlier[len(words):])
+                while len(self._moved) > IN_PROGRESS_SOURCES:
+                    del self._moved[next(iter(self._moved))]
         else:
             self._in_progress[source] = (key, words)
             while len(self._in_progress) > IN_PROGRESS_SOURCES:
@@ -343,10 +404,14 @@ class Window:
     def cut(self, at: float) -> bool:
         """Forget every word first heard before `at`. Returns True when at least one word was dropped.
 
-        The loop calls this when the slide changes. No word first heard before `at` is returned
-        again, including the leading words of an utterance that is still in progress and is
-        revised or finalised later, whether the later version repeats them or changes them.
-        A cut with an earlier time than a previous cut changes nothing.
+        The loop calls this when the slide changes, when the talk resumes after a pause and when
+        the mode changes. No word first heard before `at` is returned again. That includes the
+        leading words of an utterance that is still in progress and is revised or finalised
+        later, whether the later version repeats them or changes them, and the words a speech
+        adapter moves from the end of that utterance to the start of the next one (rule 7 of
+        the module docstring). The module docstring lists the three cases in which a revision
+        can still bring such a word back or take a later word with it. A cut with an earlier
+        time than a previous cut changes nothing.
         """
         moment = _number(at)
         if moment is None or moment <= self._cut_at:
@@ -370,21 +435,45 @@ class Window:
 
         `earlier` is the previous version, whose first `forgotten` words a cut has forgotten.
         `plains` is the new version, and its first `same` words are unchanged, with `same` below
-        `forgotten`. The answer is `forgotten` again, unless the words that followed the forgotten
-        part begin somewhere else within `BOUNDARY_REACH` words of that place. The place where
-        most of them follow each other wins, then the nearer place, then the later one: forgetting
-        a word too many does less harm than bringing a forgotten word back.
+        `forgotten`. The answer is `forgotten` again, unless something says that the part ends at
+        another place within `BOUNDARY_REACH` words of there. The words that followed the forgotten
+        part are asked first: the part ends where they begin. When none of them is found, or none
+        followed, the last words of the forgotten part are asked: the part ends where they end.
+        The unchanged leading words are not counted for that, because they are where they were.
+        Either way the place where most of the words follow each other wins, then the nearer
+        place, then the later one: forgetting a word too many does less harm than bringing a
+        forgotten word back.
         """
         usual = min(forgotten, len(plains))
         after = [word.plain for word in earlier[forgotten:]]
-        best, best_found = usual, -1
-        for end in range(max(same, usual - BOUNDARY_REACH), min(len(plains), usual + BOUNDARY_REACH) + 1):
+
+        def begin_at(end: int) -> int:
+            """How many of the words that followed the forgotten part stand at `end`, one after the other."""
             found = 0
             while found < len(after) and end + found < len(plains) and plains[end + found] == after[found]:
                 found += 1
-            if (found, -abs(end - usual), end) > (best_found, -abs(best - usual), best):
-                best, best_found = end, found
-        return best
+            return found
+
+        def end_at(end: int) -> int:
+            """How many of the last words of the forgotten part stand before `end`, one before the other."""
+            found = 0
+            while (
+                found < forgotten
+                and end - found > same
+                and plains[end - found - 1] == earlier[forgotten - found - 1].plain
+            ):
+                found += 1
+            return found
+
+        for count in (begin_at, end_at):
+            best, best_found = usual, 0
+            for end in range(max(same, usual - BOUNDARY_REACH), min(len(plains), usual + BOUNDARY_REACH) + 1):
+                found = count(end)
+                if (found, -abs(end - usual), end) > (best_found, -abs(best - usual), best):
+                    best, best_found = end, found
+            if best_found:
+                return best
+        return usual
 
     def _changed(self, changed: bool) -> bool:
         if changed:
