@@ -494,11 +494,13 @@ def test_a_pause_that_is_never_lifted_keeps_every_later_tick_paused() -> None:
     assert result.decisions_changed == 2
 
 
-OFFER = {"blocks": ["b-price", "b-speed"], "layout": "numbers", "headline": "", "made_at": 12.0}
+OFFER = {"blocks": ["b-price", "b-speed"], "layout": "numbers", "headline": "", "made_at": 72.0}
+
+ASKED_ABOUT_BLOCKS = {"about__b-price": noul(0.9), "about__b-speed": noul(0.8), "about__b-maths": noul(0.1)}
 
 
 def composed_recording() -> list[Line]:
-    asked = {"about__b-price": noul(0.9), "about__b-speed": noul(0.8), "about__b-maths": noul(0.1)}
+    asked = ASKED_ABOUT_BLOCKS
     first_offer = {**OFFER, "made_at": 9.0}
     return [
         meta(),
@@ -510,32 +512,94 @@ def composed_recording() -> list[Line]:
         # The same slide is not offered twice while it waits in the tray.
         tick(4, 10.0, "intro", asked, "stay", "stay", mode="qa"),
         composed(11.0, "dismissed", first_offer),
-        # Once it is dismissed, the same answers offer it again.
-        tick(5, 12.0, "intro", asked, "offer_composed", "compose", mode="qa", offer=OFFER),
-        composed(12.0, "offered", OFFER),
-        composed(13.0, "accepted", OFFER),
-        show(13.0, "composed", "composed"),
-        tick(6, 14.0, "composed", asked, "stay", "manual_hold", mode="qa"),
+        # The presenter said no, so the same answers do not bring the slide back for a minute.
+        tick(5, 12.0, "intro", asked, "stay", "stay", mode="qa"),
+        # Exactly 60 seconds after the dismissal it still stays away. One second later it is offered again.
+        tick(6, 71.0, "intro", asked, "stay", "stay", mode="qa"),
+        tick(7, 72.0, "intro", asked, "offer_composed", "compose", mode="qa", offer=OFFER),
+        composed(72.0, "offered", OFFER),
+        composed(73.0, "accepted", OFFER),
+        show(73.0, "composed", "composed"),
+        tick(8, 74.0, "composed", asked, "stay", "manual_hold", mode="qa"),
         # Leaving Q&A mode while a composed slide is up goes back to the last deck slide.
-        mode(30.0, "talk"),
-        show(30.0, "intro", "sync"),
+        mode(90.0, "talk"),
+        show(90.0, "intro", "sync"),
     ]
 
 
 def test_composed_lines_are_applied_in_order() -> None:
     result = replay(composed_recording())
-    assert (result.ticks, result.decisions_changed, result.diverged_at) == (6, 0, None)
-    assert result.replayed == (Shown(13.0, "composed", "composed", ""), Shown(30.0, "intro", "sync", ""))
+    assert (result.ticks, result.decisions_changed, result.diverged_at) == (8, 0, None)
+    assert result.replayed == (Shown(73.0, "composed", "composed", ""), Shown(90.0, "intro", "sync", ""))
     assert result.recorded == result.replayed
-    assert result.replayed_rules == {"manual_hold": 1, "compose": 2, "stay": 3}
+    assert result.replayed_rules == {"manual_hold": 1, "compose": 2, "stay": 5}
 
 
-def test_without_the_dismissal_the_slide_is_not_offered_again() -> None:
+def test_without_the_dismissal_the_slide_comes_back_as_soon_as_it_has_left_the_tray() -> None:
     lines = [line for line in composed_recording() if line.get("event") != "dismissed"]
     result = replay(lines)
-    assert result.decisions_changed == 1
-    assert result.replayed_rules == {"manual_hold": 1, "compose": 1, "stay": 4}
-    assert result.diverged_at is None, "the slide offered first is still waiting, and it is the same slide"
+    # Nobody said no, so the slide waits out its 45 seconds, and the tick at 71 s offers it again at once.
+    # The tick at 72 s then finds the same slide waiting and offers nothing.
+    assert result.decisions_changed == 2
+    assert result.replayed_rules == {"manual_hold": 1, "compose": 2, "stay": 5}
+    assert result.diverged_at is None, "the slide the presenter accepts at 73 s is the same slide either way"
+
+
+def test_the_quiet_time_after_a_dismissal_is_a_setting_the_replay_can_try() -> None:
+    longer = replay(composed_recording(), compose={"dismiss_quiet_s": 90.0})
+    assert longer.diverged_at == 73.0
+    assert longer.divergence == (
+        "At 73.0 s (1:13) the recording showed a composed slide that the presenter accepted, but in the replay that "
+        "slide was held out of the tray, because the presenter had dismissed it or one much like it "
+        '(compose.dismiss_quiet_s had not passed), so the replay stayed on "intro".'
+    )
+    assert longer.decisions_changed == 1 and longer.replayed == ()
+
+    none = replay(composed_recording(), compose={"dismiss_quiet_s": 0.0})
+    # With no quiet time the slide is back on the first tick after the dismissal, as it was before
+    # the setting existed. It is then 59 seconds old at 71 s, leaves the tray, and comes back at once.
+    assert none.decisions_changed == 3
+    assert none.replayed_rules == {"manual_hold": 1, "compose": 3, "stay": 4}
+    assert none.diverged_at is None
+
+
+def old_composed_recording() -> list[Line]:
+    """A recording from before the quiet time existed: the dismissed slide was offered again on the next tick."""
+    asked = ASKED_ABOUT_BLOCKS
+    first_offer, second_offer = {**OFFER, "made_at": 9.0}, {**OFFER, "made_at": 12.0}
+    return [
+        meta(),
+        mode(1.0, "qa"),
+        tick(1, 7.0, "intro", asked, "stay", "stay", mode="qa"),
+        tick(2, 8.0, "intro", asked, "stay", "stay", mode="qa"),
+        tick(3, 9.0, "intro", asked, "offer_composed", "compose", mode="qa", offer=first_offer),
+        composed(9.0, "offered", first_offer),
+        tick(4, 10.0, "intro", asked, "stay", "stay", mode="qa"),
+        composed(11.0, "dismissed", first_offer),
+        tick(5, 12.0, "intro", asked, "offer_composed", "compose", mode="qa", offer=second_offer),
+        composed(12.0, "offered", second_offer),
+        composed(13.0, "accepted", second_offer),
+        show(13.0, "composed", "composed"),
+    ]
+
+
+def test_an_old_recording_shows_what_the_quiet_time_changes() -> None:
+    result = replay(old_composed_recording())
+    assert result.diverged_at == 13.0
+    assert "compose.dismiss_quiet_s had not passed" in result.divergence
+    assert result.decisions_changed == 1 and result.ticks == 5
+
+    as_it_was = replay(old_composed_recording(), compose={"dismiss_quiet_s": 0.0})
+    assert (as_it_was.ticks, as_it_was.decisions_changed, as_it_was.diverged_at) == (5, 0, None)
+    assert as_it_was.replayed == as_it_was.recorded == (Shown(13.0, "composed", "composed", ""),)
+
+
+def test_a_dismissal_without_a_time_cannot_be_replayed() -> None:
+    lines = composed_recording()
+    dismissed = next(line for line in lines if line.get("event") == "dismissed")
+    del dismissed["t"]
+    with pytest.raises(ReplayError, match="no usable time"):
+        replay(lines)
 
 
 def test_offered_and_expired_notes_change_nothing() -> None:
@@ -548,12 +612,12 @@ def test_offered_and_expired_notes_change_nothing() -> None:
 
 def test_accepting_a_slide_the_replay_never_offered_is_a_divergence() -> None:
     result = replay(composed_recording(), thresholds={"block_about": 0.95})
-    assert result.diverged_at == 13.0
+    assert result.diverged_at == 73.0
     assert result.divergence == (
-        "At 13.0 s the recording showed a composed slide that the presenter accepted, but in the replay no "
+        "At 73.0 s (1:13) the recording showed a composed slide that the presenter accepted, but in the replay no "
         'composed slide was waiting in the tray (rule "compose" had not offered one), so the replay stayed on "intro".'
     )
-    assert result.ticks == 5
+    assert result.ticks == 7
     assert result.decisions_changed == 2
     assert result.replayed == ()
     assert "compose" not in result.replayed_rules
@@ -561,7 +625,7 @@ def test_accepting_a_slide_the_replay_never_offered_is_a_divergence() -> None:
 
 def test_accepting_a_slide_that_has_left_the_tray_is_a_divergence() -> None:
     result = replay(composed_recording(), compose={"offer_ttl_s": 0.5})
-    assert result.diverged_at == 13.0
+    assert result.diverged_at == 73.0
     assert "compose.offer_ttl_s" in result.divergence
     assert 'stayed on "intro"' in result.divergence
     assert result.replayed == ()
@@ -572,13 +636,13 @@ def test_accepting_a_slide_that_was_built_differently_is_a_divergence() -> None:
     accepted = next(line for line in lines if line.get("event") == "accepted")
     accepted["offer"] = {**OFFER, "layout": "rows", "headline": "h-numbers"}
     result = replay(lines)
-    assert result.diverged_at == 13.0
+    assert result.diverged_at == 73.0
     assert result.divergence == (
-        "At 13.0 s the presenter accepted a composed slide: the recording showed b-price and b-speed in the "
+        "At 73.0 s (1:13) the presenter accepted a composed slide: the recording showed b-price and b-speed in the "
         'layout "rows" with the headline "h-numbers", but the replay showed b-price and b-speed in the layout '
         '"numbers" with no prepared headline (rule "compose" built it differently).'
     )
-    assert result.replayed == (Shown(13.0, "composed", "composed", ""),)
+    assert result.replayed == (Shown(73.0, "composed", "composed", ""),)
 
 
 def test_choice_answers_in_the_wire_format_pick_the_layout_and_the_headline() -> None:

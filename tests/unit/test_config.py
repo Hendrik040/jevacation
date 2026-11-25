@@ -64,7 +64,7 @@ DOCUMENTED_DEFAULTS: dict[str, dict[str, Any]] = {
         "carry_s": 3.0,
     },
     "jev": {"model": "jev-latest", "price_per_million_input_tokens_usd": 0.042},
-    "compose": {"max_blocks": 4, "offer_ttl_s": 45.0},
+    "compose": {"max_blocks": 4, "offer_ttl_s": 45.0, "dismiss_quiet_s": 60.0},
 }
 """The defaults as config.py and settings.toml document them, written out once more by hand."""
 
@@ -97,7 +97,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "carry_s": 2.5,
     },
     "jev": {"model": "jev-test", "price_per_million_input_tokens_usd": 0.05},
-    "compose": {"max_blocks": 3, "offer_ttl_s": 30.0},
+    "compose": {"max_blocks": 3, "offer_ttl_s": 30.0, "dismiss_quiet_s": 20.0},
 }
 """For every setting one other value that is valid on its own, next to all the other defaults."""
 

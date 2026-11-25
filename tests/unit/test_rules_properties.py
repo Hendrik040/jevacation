@@ -31,6 +31,12 @@ R4. An answer about the slide on screen itself is ignored. It is neither a candi
 R5. "Only previewing" means `only_previewing` at or above `yes_above`.
 R6. Accepting a composed slide may start the manual hold, as a key press does.
 
+Two promises are checked from more than one side. In talk mode no rule goes back to an earlier
+slide: the observer checks every jump, the reference model only allows later slides, and one test
+watches whole sessions in which no key is pressed. A composed slide the presenter dismissed stays
+out of the tray for `dismiss_quiet_s`, and so does one that takes half or more of its blocks from
+it: the observer checks every offer, and a boundary test hits the end of the quiet time exactly.
+
 The numbers. Probabilities are drawn from a short list that holds every threshold a test can set,
 the nearest float below it and the nearest float above it. Times and timers are multiples of a
 quarter of a second, so every sum and difference in these tests is exact and "exactly cooldown_s
@@ -243,6 +249,9 @@ STARTS = (0.0, 0.25, 100.0, 3600.0)
 LIFETIMES = (45.0, 4.0, 1.0, 0.0)
 """Values for `offer_ttl_s`."""
 
+QUIET_TIMES = (60.0, 4.0, 1.0, 0.0)
+"""Values for `dismiss_quiet_s`."""
+
 
 def _yes(p: float | None, bar: float) -> bool:
     """True when the answer is there and at or above the bar. A missing answer is never a yes."""
@@ -275,7 +284,11 @@ def overrides(draw: st.DrawFn) -> dict[str, dict[str, Any]]:
     }
     seconds = st.sampled_from(SECONDS)
     timers = {"min_on_screen_s": draw(seconds), "cooldown_s": draw(seconds), "manual_hold_s": draw(seconds)}
-    compose = {"max_blocks": draw(st.integers(1, 5)), "offer_ttl_s": draw(st.sampled_from(LIFETIMES))}
+    compose = {
+        "max_blocks": draw(st.integers(1, 5)),
+        "offer_ttl_s": draw(st.sampled_from(LIFETIMES)),
+        "dismiss_quiet_s": draw(st.sampled_from(QUIET_TIMES)),
+    }
     return {"thresholds": thresholds, "timers": timers, "compose": compose}
 
 
@@ -532,6 +545,10 @@ class Session:
         """When a slide key was last pressed."""
         self.accepted_at: float | None = None
         """When a composed slide was last accepted."""
+        self.dismissed: frozenset[str] = frozenset()
+        """The blocks of the composed slide the presenter last dismissed."""
+        self.dismissed_at: float | None = None
+        """When that slide was dismissed."""
         self.last_deck_slide = self.start
         self.covered: set[str] = set()
         self.row: list[TickAnswers | None] = []
@@ -607,6 +624,12 @@ class Session:
         if waiting is not None and self.now - waiting.made_at > self.cfg.compose.offer_ttl_s:
             return None
         return waiting
+
+    def quiet(self) -> frozenset[str]:
+        """The blocks of a dismissed slide whose quiet time is still running. At exactly `dismiss_quiet_s` it still runs."""
+        if self.dismissed_at is not None and self.now - self.dismissed_at <= self.cfg.compose.dismiss_quiet_s:
+            return self.dismissed
+        return frozenset()
 
     # --------------------------------------------------------------------- ticks
 
@@ -710,6 +733,11 @@ class Session:
             expect(nxt is not None and d.target == nxt.id, "An advance must go to the next slide in the script.")
         if d.action == "jump":
             expect(nxt is None or d.target != nxt.id, "A jump went to the next slide in the script. That is an advance.")
+            if mode == "talk":
+                expect(
+                    self.slide_ids.index(d.target) > self.slide_ids.index(before),
+                    "In talk mode a rule moved back to an earlier slide. Going back is the presenter's key.",
+                )
 
         # Still on topic: every slide's count goes back to zero, and only a hand-off may change the slide.
         if still:
@@ -771,6 +799,10 @@ class Session:
             assert d.offer is not None
             self.check_compose(d.offer, a, before)
 
+        expect(
+            rules.dismissed() == self.quiet(),
+            "After a tick, dismissed() must be the blocks of the dismissed slide while its quiet time runs, and empty after it.",
+        )
         self.check_tray(a)
         if moved:
             self.slide_changed()
@@ -827,6 +859,12 @@ class Session:
         expect(ready >= t.blocks_min, f"A composed slide was offered with {ready} blocks ready. It needs {t.blocks_min}.")
         above = [s for s, p in a.started.items() if deck.has_slide(s) and s != before and p > t.no_slide_above]
         expect(not above, f"A composed slide was offered although these slides are above no_slide_above: {above}.")
+        again = [block_id for block_id in offer.blocks if block_id in self.quiet()]
+        expect(
+            2 * len(again) < len(offer.blocks),
+            f"A composed slide was offered that takes {len(again)} of its {len(offer.blocks)} blocks from the slide "
+            "the presenter dismissed, before dismiss_quiet_s was over.",
+        )
 
         def readable(read: ChoiceRead | None) -> bool:
             return read is not None and _yes(read.fits, t.fits) and read.probability >= t.fits
@@ -907,6 +945,7 @@ class Session:
         expect(rules.on_screen == before and rules.covered == covered, "A failed request changed the slide or the covered points.")
         expect(self.every_count_is_zero(), "A failed request must set every count back to zero.")
         expect(rules.offer == self.kept_offer(waiting), "A failed request must leave the tray slot as it was.")
+        expect(rules.dismissed() == self.quiet(), "A failed request must end a quiet time that is over, and no other.")
 
     def do_stale(self, _: Any = None) -> None:
         """Answers for a situation that is gone are dropped: nothing is counted and nothing changes."""
@@ -1007,13 +1046,18 @@ class Session:
         self.slide_changed()
 
     def do_dismiss(self, _: Any = None) -> None:
-        """The presenter dismisses the composed slide in the tray."""
+        """The presenter dismisses the composed slide in the tray. Its quiet time starts now."""
         rules = self.rules
-        before, waiting = rules.on_screen, rules.offer
-        had = rules.dismiss_offer()
+        before, waiting, quiet_before = rules.on_screen, rules.offer, rules.dismissed()
+        had = rules.dismiss_offer(self.now)
         self.note(f"dismiss returned {had}")
         self.expect(had is (waiting is not None), "dismiss_offer must return True exactly when a composed slide was waiting.")
         self.expect(rules.offer is None and rules.on_screen == before, "After dismiss_offer the tray slot is empty and the slide is the same.")
+        if waiting is None:
+            self.expect(rules.dismissed() == quiet_before, "Dismissing nothing must leave an earlier dismissal as it was.")
+            return
+        self.dismissed, self.dismissed_at = frozenset(waiting.blocks), self.now
+        self.expect(rules.dismissed() == self.dismissed, "dismissed() must be the blocks of the slide that was just dismissed.")
 
     def do_expire(self, _: Any = None) -> None:
         """A composed slide that is older than `offer_ttl_s` leaves the tray. At exactly that age it stays."""
@@ -1034,6 +1078,10 @@ class Session:
         expect(on_screen != COMPOSED or rules.mode == "qa", "A composed slide is on screen outside Q&A mode.")
         expect((rules.showing is not None) == (on_screen == COMPOSED), "`showing` must be set exactly while a composed slide is on screen.")
         expect(rules.offer is None or rules.mode == "qa", "A composed slide is waiting in the tray outside Q&A mode.")
+        expect(
+            rules.dismissed() in (frozenset(), self.dismissed),
+            "dismissed() must be empty or the blocks of the slide the presenter last dismissed.",
+        )
         for offer in (rules.offer, rules.showing):
             if offer is not None:
                 self.check_offer(offer)
@@ -1099,6 +1147,7 @@ TALK_WALK = _walk(
         TickAnswers(started={"limits": 0.5}, covered={"types.three": 0.375}),
         TickAnswers(started={"price": 0.85, "end": 0.5}),
         TickAnswers(),
+        TickAnswers(started={"limits": 0.9, "types": 0.5}),
     ),
     (
         Step("tick", 1.0, 0),  # t=1   intro: an explicit hand-off needs no waiting at the start
@@ -1108,11 +1157,14 @@ TALK_WALK = _walk(
         Step("tick", 1.0, 2),  # t=8   the next slide for the first time
         Step("tick", 1.0, 2),  # t=9   and for the second time in a row: advance to types
         Step("tick", 6.0, 3),  # t=15  the one must-say point is covered and the next slide is at 0.5: advance to limits
-        Step("tick", 6.0, 4),  # t=21  another slide, first tick
+        Step("tick", 6.0, 4),  # t=21  an earlier slide, first tick
         Step("tick", 1.0, 4),  # t=22  second tick
-        Step("tick", 1.0, 4),  # t=23  third tick, 0.35 ahead of the next slide: jump to price
-        Step("key", 1.0, 4),  # t=24  the presenter goes to the last slide
+        Step("tick", 1.0, 4),  # t=23  third tick, 0.35 ahead of the next slide: in talk mode no rule goes back
+        Step("key", 1.0, 1),  # t=24  the presenter goes back to price with a key
         Step("tick", 1.0, 5),  # t=25  held
+        Step("tick", 9.0, 6),  # t=34  the hold is over: a slide after the next one, first tick
+        Step("tick", 1.0, 6),  # t=35  second tick
+        Step("tick", 1.0, 6),  # t=36  third tick, 0.4 ahead of the next slide: jump over types to limits
         Step("pause", 0.0, True),
         Step("tick", 0.0, 5),
         Step("pause", 0.0, False),
@@ -1120,7 +1172,9 @@ TALK_WALK = _walk(
         Step("stale", 0.0),
     ),
 )
-"""A talk-mode session that reaches every rule that can fire in talk mode, in a known order."""
+"""A talk-mode session that reaches every rule that can fire in talk mode, in a known order.
+
+It also holds the one thing no rule does in talk mode: three ticks for an earlier slide change nothing."""
 
 TALK_WALK_RULES = (
     "handoff",
@@ -1132,8 +1186,11 @@ TALK_WALK_RULES = (
     "finished",
     "stay",
     "stay",
-    "other_started",
+    "stay",
     "manual_hold",
+    "stay",
+    "stay",
+    "other_started",
     "paused",
     "no_answer",
     "stale",
@@ -1163,11 +1220,13 @@ QA_WALK = _walk(
         Step("tick", 6.0, 0),  # t=28
         Step("tick", 1.0, 0),  # t=29
         Step("tick", 1.0, 0),  # t=30  offered again, on the new slide
-        Step("dismiss", 0.0),
-        Step("tick", 1.0, 0),  # t=31  and again after it was dismissed
-        Step("expire", 45.0),  # t=76  exactly 45 seconds old: it stays
-        Step("expire", 0.25),  # older than 45 seconds: it leaves
+        Step("expire", 45.0),  # t=75  exactly 45 seconds old: it stays
+        Step("expire", 0.25),  # t=75.25  older than 45 seconds: it leaves
         Step("tick", 0.0, 0),  # the row was not broken, so it is offered again
+        Step("dismiss", 0.0),  # the presenter says no
+        Step("tick", 1.0, 0),  # t=76.25  the same blocks still match, and the slide stays out of the tray
+        Step("tick", 59.0, 0),  # t=135.25  exactly 60 seconds after the dismissal: still quiet
+        Step("tick", 0.25, 0),  # t=135.5  the quiet time is over, the row was not broken: offered again
         Step("accept", 1.0),
         Step("mode", 1.0, "talk"),  # leaving Q&A on a composed slide goes back to price
         Step("mode", 1.0, "qa"),
@@ -1175,7 +1234,22 @@ QA_WALK = _walk(
 )
 """A Q&A session that offers, accepts, dismisses and expires composed slides and jumps away from one."""
 
-QA_WALK_RULES = ("stay", "stay", "compose", "stay", "manual_hold", "stay", "other_started", "stay", "stay", "compose", "compose", "compose")
+QA_WALK_RULES = (
+    "stay",
+    "stay",
+    "compose",
+    "stay",
+    "manual_hold",
+    "stay",
+    "other_started",
+    "stay",
+    "stay",
+    "compose",
+    "compose",
+    "stay",
+    "stay",
+    "compose",
+)
 
 
 def test_the_two_scripted_sessions_reach_every_rule() -> None:
@@ -1189,7 +1263,7 @@ def test_the_two_scripted_sessions_reach_every_rule() -> None:
     assert tuple(d.rule for d in talk.decisions) == TALK_WALK_RULES
     assert tuple(d.rule for d in qa.decisions) == QA_WALK_RULES
     assert set(TALK_WALK_RULES) | set(QA_WALK_RULES) == set(RULE_IDS)
-    assert talk.rules.on_screen == "end" and talk.rules.covered == {"types.three"}
+    assert talk.rules.on_screen == "limits" and talk.rules.covered == {"types.three"}
     assert qa.rules.on_screen == "price" and qa.rules.mode == "qa" and qa.rules.offer is None
 
 
@@ -1206,9 +1280,11 @@ def test_every_step_of_a_random_session_keeps_the_promises_of_the_specification(
     Among them: a tick changes the slide at most once and only by advancing or jumping. Nothing changes
     while paused, during the manual hold or the cooldown, and only a hand-off changes a slide that has
     been up for less than min_on_screen_s. An advance goes to the next slide in talk mode, a jump never
-    goes to the slide on screen or the next one, and the target was asked about on this tick and meets
-    the bar of the rule that fired. Covered points only grow. A composed slide waits only in Q&A mode
-    and is built from blocks of the deck within both caps and its layout.
+    goes to the slide on screen or the next one, in talk mode never to an earlier one, and the target
+    was asked about on this tick and meets the bar of the rule that fired. Covered points only grow.
+    A composed slide waits only in Q&A mode, is built from blocks of the deck within both caps and its
+    layout, and is never offered while half or more of its blocks belong to a slide the presenter
+    dismissed less than dismiss_quiet_s ago.
     """
     Session(scenario).play(scenario.steps)
 
@@ -1232,6 +1308,29 @@ def test_a_slide_that_is_never_asked_about_is_never_shown_by_a_rule(scenario: Sc
     session = Session(replace(scenario, palette=palette)).play(scenario.steps)
     targets = [d.target for d in session.decisions if d.target is not None]
     assert silent_id not in targets, f'A rule moved to "{silent_id}" although Jev was never asked about it.'
+
+
+NO_KEY_KINDS = ("tick",) * 16 + ("pause",) * 2 + ("no_answer", "stale", "accept", "dismiss", "expire", "mode")
+"""The steps of a talk in which the presenter never presses a slide key."""
+
+
+@_profile(250)
+@given(scenario=scenarios(decks=("helpers", "odd", "long"), kinds=NO_KEY_KINDS, modes=("talk",)))
+def test_a_talk_that_is_left_alone_only_moves_forward(scenario: Scenario) -> None:
+    """With no slide key pressed, the slide on screen in talk mode is never an earlier one than before.
+
+    A presenter who recaps says the words of earlier slides again. Whatever Jev answers then, and
+    however often, only the presenter's own key takes the deck back.
+    """
+    session = Session(scenario)
+    order = session.slide_ids
+    at = order.index(session.rules.on_screen)
+    for step in scenario.steps:
+        session.play((step,))
+        now_at = order.index(session.rules.on_screen)
+        back = f'The deck went back from "{_short(order[at])}" to "{_short(order[now_at])}" with no key pressed.'
+        session.expect(now_at >= at, back)
+        at = now_at
 
 
 # ------------------------------------------------------------ the reference model
@@ -1293,8 +1392,16 @@ class ReferenceTalk:
         must = [point.id for point in self.deck.slide(self.on_screen).points if point.must]
         return bool(must) and all(point in self.covered for point in must)
 
+    def later(self, slide_id: str) -> bool:
+        """The slide comes after the one on screen in the script. In talk mode no rule goes back to an earlier one."""
+        order = [slide.id for slide in self.deck.slides]
+        return order.index(slide_id) > order.index(self.on_screen)
+
     def leads(self, slide_id: str, a: TickAnswers) -> bool:
-        """The slide is `other_lead` ahead of every other slide asked about on this tick (readings R2 and R4)."""
+        """The slide is `other_lead` ahead of every other slide asked about on this tick (readings R2 and R4).
+
+        An earlier slide is a rival like any other, although no rule can move to it.
+        """
         rivals = [p for other, p in a.started.items() if self.deck.has_slide(other) and other not in (slide_id, self.on_screen)]
         return a.started[slide_id] - max(rivals, default=0.0) >= self.t.other_lead
 
@@ -1327,7 +1434,10 @@ class ReferenceTalk:
             targets = frozenset(
                 slide.id
                 for slide in self.deck.slides
-                if slide.id not in (self.on_screen, nxt) and self.count(slide.id) >= t.other_ticks and self.leads(slide.id, a)
+                if slide.id not in (self.on_screen, nxt)
+                and self.later(slide.id)
+                and self.count(slide.id) >= t.other_ticks
+                and self.leads(slide.id, a)
             )
             if targets:
                 return Expected("jump", "other_started", targets)
@@ -1410,7 +1520,7 @@ def compare_with_reference(scenario: Scenario) -> None:
             nothing = {
                 "mode": lambda: rules.set_mode("talk", now),
                 "accept": lambda: rules.accept_offer(now),
-                "dismiss": lambda: rules.dismiss_offer() or None,
+                "dismiss": lambda: rules.dismiss_offer(now) or None,
                 "expire": lambda: rules.expire_offer(now) or None,
             }[step.what]()
             if nothing is not None:
@@ -1465,7 +1575,7 @@ def play(scenario: Scenario, *, palette: Sequence[TickAnswers] | None = None, sh
         elif step.what == "accept":
             out.append(rules.accept_offer(now))
         elif step.what == "dismiss":
-            out.append(rules.dismiss_offer())
+            out.append(rules.dismiss_offer(now))
         elif step.what == "expire":
             out.append(rules.expire_offer(now))
         else:  # a key press or a mode the director does not know: refused, and nothing happens
@@ -1631,6 +1741,50 @@ def test_a_composed_slide_leaves_the_tray_only_when_it_is_older_than_its_lifetim
 
     rules, offer = offered()
     assert rules.accept_offer(t0 + lifetime + 0.25) is None and rules.on_screen == "limits"
+
+
+@_profile(60)
+@given(quiet=st.sampled_from(QUIET_TIMES), ticks=st.integers(1, 3), t0=st.sampled_from(STARTS), timed=st.booleans())
+def test_a_dismissed_slide_stays_out_of_the_tray_until_its_quiet_time_is_over(
+    quiet: float, ticks: int, t0: float, timed: bool
+) -> None:
+    """At exactly `dismiss_quiet_s` the dismissed slide is still not offered. A quarter of a second later it is.
+
+    The quiet time runs from the time given with the dismissal. A dismissal that came without a
+    time is quiet from the next tick on.
+    """
+    deck = DECKS["helpers"]
+    cfg = _settings(
+        {
+            "compose": {"dismiss_quiet_s": quiet, "offer_ttl_s": 45.0},
+            "thresholds": {"block_ticks": ticks},
+            "timers": {"min_on_screen_s": 0},
+        }
+    )
+    blocks = TickAnswers(blocks={"b-maths": 1.0, "b-count": 1.0})
+    rules = Rules(deck, cfg, on_screen="limits", now=t0, mode="qa")
+    decisions = [rules.tick(blocks, t0) for _ in range(ticks)]
+    assert [d.action for d in decisions] == ["stay"] * (ticks - 1) + ["offer_composed"]
+    offer = decisions[-1].offer
+    assert offer is not None and set(offer.blocks) == {"b-maths", "b-count"}
+
+    if timed:
+        assert rules.dismiss_offer(t0) is True
+        since = t0
+    else:
+        assert rules.dismiss_offer() is True
+        since = t0 + 2.0
+        first = rules.tick(blocks, since)  # the quiet time starts with this tick
+        assert (first.action, first.rule) == ("stay", "stay") and rules.offer is None
+    assert rules.dismissed() == frozenset(offer.blocks)
+
+    at_the_end = rules.tick(blocks, since + quiet)
+    assert (at_the_end.action, at_the_end.rule) == ("stay", "stay"), "At exactly dismiss_quiet_s the slide is still quiet."
+    assert "dismissed" in at_the_end.reason and rules.offer is None
+
+    after = rules.tick(blocks, since + quiet + 0.25)
+    assert after.action == "offer_composed", "A quarter of a second after dismiss_quiet_s the same blocks may be offered again."
+    assert after.offer is not None and after.offer.blocks == offer.blocks and rules.dismissed() == frozenset()
 
 
 # ------------------------------------------------- when a composed slide is offered

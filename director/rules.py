@@ -24,6 +24,16 @@ sets every count back to zero, because "in a row" has to mean answers in a row.
 
 Every slide change, whoever caused it, sets the counts back to zero and removes a composed
 slide that was waiting in the tray.
+
+Two things only the presenter does
+----------------------------------
+- Going back. In talk mode a rule never moves the deck to an earlier slide. A presenter who
+  recaps says the words of earlier slides again, and that must not turn the deck back: the
+  arrow key does that. An earlier slide still counts as a rival when another slide wants to
+  lead. In Q&A mode a rule may go to any slide.
+- Saying no. A composed slide the presenter dismissed is not offered again for
+  `dismiss_quiet_s`, and neither is one that takes half or more of its blocks from it:
+  otherwise it would be back in the tray on the next tick, because the same blocks still match.
 """
 
 from __future__ import annotations
@@ -76,13 +86,15 @@ RULES: tuple[Rule, ...] = (
         "other_started",
         ("talk", "qa"),
         "Another slide's started was at or above other_started on other_ticks ticks in a row, it is "
-        "other_lead ahead of every other slide, and the presenter is not only previewing: jump.",
+        "other_lead ahead of every other slide, and the presenter is not only previewing: jump. "
+        "In talk mode only to a later slide.",
     ),
     Rule(
         "compose",
         ("qa",),
         "No slide's started is above no_slide_above and at least blocks_min blocks were at or above "
-        "block_about on block_ticks ticks in a row: put a composed slide in the tray.",
+        "block_about on block_ticks ticks in a row: put a composed slide in the tray, unless the "
+        "presenter dismissed that slide or one much like it within dismiss_quiet_s.",
     ),
     Rule("stay", ("talk", "qa"), "Nothing is clear enough to change the slide: stay."),
 )
@@ -157,6 +169,8 @@ class Rules:
         self._streak: dict[str, int] = {}
         self._block_streak: dict[str, int] = {}
         self._point_ids = {point.id for slide in deck.slides for point in slide.points}
+        self._dismissed: frozenset[str] = frozenset()
+        self._dismissed_at: float | None = None
 
     # ------------------------------------------------------------------ reading
 
@@ -176,6 +190,14 @@ class Rules:
             return False
         must = [point.id for point in self.deck.slide(slide_id).points if point.must]
         return bool(must) and all(point_id in self.covered for point_id in must)
+
+    def dismissed(self) -> frozenset[str]:
+        """The blocks of the composed slide the presenter last dismissed.
+
+        Empty when nothing was dismissed, and again once a tick or a failed request has found the
+        quiet time over.
+        """
+        return self._dismissed
 
     def hold_left(self, now: float) -> float:
         """Seconds until automatic changes resume after a key press. Zero when there is no hold."""
@@ -257,11 +279,20 @@ class Rules:
         self.hold_until = now + self.settings.timers.manual_hold_s
         return offer
 
-    def dismiss_offer(self) -> bool:
-        """The presenter dismissed the composed slide in the tray. Returns True when one was waiting."""
-        had = self.offer is not None
+    def dismiss_offer(self, now: float | None = None) -> bool:
+        """The presenter dismissed the composed slide in the tray. Returns True when one was waiting.
+
+        That slide, and any slide that takes half or more of its blocks from it, stays out of the
+        tray for `dismiss_quiet_s`. The time runs from `now`, or from the next tick when the
+        dismissal came without a time. A later dismissal replaces an earlier one.
+        """
+        offer = self.offer
+        if offer is None:
+            return False
         self.offer = None
-        return had
+        self._dismissed = frozenset(offer.blocks)
+        self._dismissed_at = now
+        return True
 
     def expire_offer(self, now: float) -> bool:
         """Drop a waiting composed slide that is older than `offer_ttl_s`. Returns True when one was dropped."""
@@ -300,6 +331,7 @@ class Rules:
     def no_answer(self, now: float) -> Decision:
         """The request to Jev failed or timed out. Stay, and start counting again."""
         self.expire_offer(now)
+        self._age_dismissal(now)
         self._streak.clear()
         self._block_streak.clear()
         return Decision("stay", NO_ANSWER.id, "No answer from Jev on this tick, so nothing changes.")
@@ -312,6 +344,7 @@ class Rules:
     def tick(self, answers: TickAnswers, now: float) -> Decision:
         """Read one set of answers and decide. The decision is already applied when this returns."""
         self.expire_offer(now)
+        self._age_dismissal(now)
         self._update_evidence(answers)
         decision = self._decide(answers, now)
         if decision.action in ("advance", "jump") and decision.target is not None:
@@ -321,6 +354,23 @@ class Rules:
         return decision
 
     # ---------------------------------------------------------------- internals
+
+    def _age_dismissal(self, now: float) -> None:
+        """Start the quiet time of a dismissal that came without a time, and forget one whose quiet time is over."""
+        if not self._dismissed:
+            return
+        if self._dismissed_at is None:
+            self._dismissed_at = now
+        elif now - self._dismissed_at > self.settings.compose.dismiss_quiet_s:
+            self._dismissed = frozenset()
+            self._dismissed_at = None
+
+    def _like_dismissed(self, offer: ComposedOffer) -> bool:
+        """True when half or more of the slide's blocks come from the slide the presenter dismissed."""
+        if not self._dismissed or not offer.blocks:
+            return False
+        shared = sum(1 for block_id in offer.blocks if block_id in self._dismissed)
+        return 2 * shared >= len(offer.blocks)
 
     def _show(self, slide_id: str, now: float) -> None:
         self.on_screen = slide_id
@@ -466,10 +516,15 @@ class Rules:
             for slide in self.deck.slides
             if slide.id != self.on_screen and slide.id in a.started
         ]
+        # Going back is the presenter's key. An earlier slide stays in `asked`, so it still counts as a rival.
+        here = self.deck.slide(self.on_screen).index if self.mode == "talk" and self.on_screen != COMPOSED else -1
         candidates = [
             (p, slide)
             for p, slide in asked
-            if (nxt is None or slide.id != nxt.id) and p >= t.other_started and self.streak(slide.id) >= t.other_ticks
+            if (nxt is None or slide.id != nxt.id)
+            and slide.index > here
+            and p >= t.other_started
+            and self.streak(slide.id) >= t.other_ticks
         ]
         if not candidates:
             return None
@@ -495,6 +550,13 @@ class Rules:
         offer = self._build_offer([block for _, _, block in ready], a, now)
         if offer is None or _same_slide(offer, self.offer) or _same_slide(offer, self.showing):
             return None
+        if self._like_dismissed(offer):
+            return Decision(
+                "stay",
+                "stay",
+                "Prepared blocks fit what was just said, but you dismissed that composed slide a moment ago, "
+                "so it stays out of the tray.",
+            )
         return Decision(
             "offer_composed",
             "compose",

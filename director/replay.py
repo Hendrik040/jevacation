@@ -380,7 +380,8 @@ class _Walk:
         rules = self._started()
         event = line.get("event")
         if event == "dismissed":
-            rules.dismiss_offer()
+            # The quiet time after a dismissal runs from the moment the presenter said no.
+            rules.dismiss_offer(_time(line, number))
         elif event == "accepted":
             self._accepted(rules, line, number)
 
@@ -390,7 +391,12 @@ class _Walk:
         waiting = rules.offer
         offer = rules.accept_offer(t)
         if offer is None:
-            if waiting is None:
+            if waiting is None and _held_back(rules, line.get("offer")):
+                why = (
+                    "in the replay that slide was held out of the tray, because the presenter had dismissed "
+                    "it or one much like it (compose.dismiss_quiet_s had not passed)"
+                )
+            elif waiting is None:
                 why = 'in the replay no composed slide was waiting in the tray (rule "compose" had not offered one)'
             else:
                 why = "in the replay that slide had already left the tray (compose.offer_ttl_s had passed)"
@@ -418,6 +424,15 @@ class _Walk:
         shown = _shown(line, number)
         if shown.slide != rules.on_screen:
             self._stop(shown.t, _unexplained(shown.t, shown.slide, rules.on_screen))
+
+
+def _held_back(rules: Rules, data: Any) -> bool:
+    """True when half or more of the recorded slide's blocks come from the slide the replay last saw dismissed."""
+    recorded = _recorded_offer(data)
+    if recorded is None or not recorded[0]:
+        return False
+    dismissed = rules.dismissed()
+    return 2 * sum(1 for block in recorded[0] if block in dismissed) >= len(recorded[0])
 
 
 def _recorded_offer(data: Any) -> tuple[tuple[str, ...], str, str] | None:

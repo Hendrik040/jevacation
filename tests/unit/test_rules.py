@@ -480,13 +480,18 @@ def test_in_qa_mode_the_next_slide_has_no_special_status() -> None:
 
 
 @pytest.mark.parametrize("mode", ["talk", "qa"])
-def test_the_last_slide_has_no_next_but_can_still_be_left_by_a_jump(mode: str) -> None:
+def test_the_last_slide_has_no_next_and_only_qa_mode_leaves_it_by_a_jump(mode: str) -> None:
+    """Seen from the last slide every other slide is an earlier one, and in talk mode no rule goes back."""
     r = new("end", mode)
     assert r.next_slide() is None
     assert rule_ids(repeat(r, answers(handing_off=1.0, covered={"end.ask": 1.0}), 3)) == ["stay"] * 3
     assert r.finished("end") is True
     decisions = repeat(r, answers(started={"price": 0.9}), 3, end=T0 + 10)
-    assert outcome(decisions[-1]) == ("jump", "other_started", "price")
+    if mode == "talk":
+        assert outcome(decisions[-1]) == ("stay", "stay", None)
+        assert r.on_screen == "end"
+    else:
+        assert outcome(decisions[-1]) == ("jump", "other_started", "price")
 
 
 @pytest.mark.parametrize(
@@ -1043,7 +1048,7 @@ def test_two_slides_that_are_both_clear_cancel_each_other() -> None:
     [
         ("talk", {"limits": 0.9, "end": 0.9}, "limits"),
         ("talk", {"end": 0.9, "limits": 0.9}, "limits"),  # the order of the answers does not matter
-        ("talk", {"intro": 0.9, "limits": 0.9, "end": 0.9}, "intro"),
+        ("talk", {"intro": 0.9, "limits": 0.9, "end": 0.9}, "limits"),  # intro is earlier: no candidate in talk mode
         ("qa", {"types": 0.9, "limits": 0.9}, "types"),
         ("qa", {"end": 1.0, "types": 0.9, "intro": 1.0}, "intro"),
     ],
@@ -1070,13 +1075,47 @@ def test_only_the_leading_slide_is_considered_even_when_it_has_no_count_yet() ->
     assert outcome(d) == ("stay", "stay", None)
 
 
-@pytest.mark.parametrize(
-    "on, mode, target", [("limits", "talk", "price"), ("limits", "qa", "intro"), ("end", "talk", "types")]
-)
-def test_a_jump_can_go_backwards(on: str, mode: str, target: str) -> None:
-    r = new(on, mode)
+@pytest.mark.parametrize("on, target", [("limits", "intro"), ("limits", "price"), ("end", "types")])
+def test_in_qa_mode_a_jump_can_go_backwards(on: str, target: str) -> None:
+    r = new(on, "qa")
     assert outcome(repeat(r, answers(started={target: 0.9}), 3)[-1]) == ("jump", "other_started", target)
     assert r.on_screen == target
+
+
+@pytest.mark.parametrize("on, target", [("limits", "price"), ("limits", "types"), ("end", "types"), ("types", "price")])
+def test_in_talk_mode_no_rule_goes_back_to_an_earlier_slide(on: str, target: str) -> None:
+    """A recap says the words of earlier slides again. Going back is the presenter's key, never a rule's."""
+    r = new(on, "talk")
+    decisions = repeat(r, answers(started={target: 1.0}), 8)
+    assert [outcome(d) for d in decisions] == [("stay", "stay", None)] * 8
+    assert r.on_screen == on
+    assert r.streak(target) == 8, "The evidence is still counted. It is only not acted on."
+
+
+def test_in_talk_mode_the_same_answers_jump_forward_but_not_back() -> None:
+    forward = new("price", "talk")
+    assert outcome(repeat(forward, answers(started={"limits": 0.9}), 3)[-1]) == ("jump", "other_started", "limits")
+    back = new("limits", "talk")
+    assert outcome(repeat(back, answers(started={"price": 0.9}), 3)[-1]) == ("stay", "stay", None)
+
+
+def test_in_talk_mode_an_earlier_slide_still_counts_as_a_rival_of_a_later_one() -> None:
+    """While the presenter may be recapping an earlier slide, nothing is clear enough to jump ahead."""
+    r = new("types", "talk", thresholds={"other_lead": 0.25})
+    # `end` leads `price` by an eighth only. `price` is earlier and cannot be the target, but it is a rival.
+    close = repeat(r, answers(started={"end": 1.0, "price": 0.875}), 4)
+    assert [outcome(d) for d in close] == [("stay", "stay", None)] * 4
+    clear = r.tick(answers(started={"end": 1.0, "price": 0.75}), T0 + 1)
+    assert outcome(clear) == ("jump", "other_started", "end")
+    assert dict(clear.evidence)["runner_up"] == 0.75
+
+
+def test_the_tray_in_talk_mode_may_still_list_an_earlier_slide() -> None:
+    """The tray shows where the talk seems to be. Pressing its key is the presenter's choice."""
+    r = new("limits", "talk")
+    repeat(r, answers(started={"price": 0.9}), 3)
+    assert r.on_screen == "limits"
+    assert "price" in [item.slide for item in r.tray(answers(started={"price": 0.9}))]
 
 
 def test_in_talk_mode_the_next_slide_is_reached_by_advance_and_never_by_jump() -> None:
@@ -1655,6 +1694,113 @@ def test_a_dismissed_composed_slide_does_not_come_straight_back() -> None:
     assert [outcome(d) for d in after] == [("stay", "stay", None)] * 3, (
         "The slide that was dismissed half a second ago was put back in the tray."
     )
+    assert r.offer is None
+
+
+def test_a_dismissed_composed_slide_is_offered_again_once_the_quiet_time_is_over() -> None:
+    """The quiet time runs from the dismissal. At exactly `dismiss_quiet_s` it still holds, a moment later it is over."""
+    r = new("price", "qa", compose={"dismiss_quiet_s": 20.0})
+    offered(r)
+    assert r.dismiss_offer(T0) is True
+    assert r.dismissed() == frozenset({"b-price", "b-speed"})
+    quiet = [r.tick(answers(blocks=TWO_STATS), T0 + after) for after in (1.0, 10.0, 19.0, 20.0)]
+    assert [outcome(d) for d in quiet] == [("stay", "stay", None)] * 4
+    assert r.offer is None and r.dismissed() == frozenset({"b-price", "b-speed"})
+    again = r.tick(answers(blocks=TWO_STATS), above(T0 + 20.0))
+    assert outcome(again) == ("offer_composed", "compose", None)
+    assert again.offer is not None and again.offer.blocks == ("b-price", "b-speed")
+    assert r.dismissed() == frozenset()
+
+
+def test_a_dismissal_without_a_time_starts_its_quiet_time_at_the_next_tick() -> None:
+    r = new("price", "qa", compose={"dismiss_quiet_s": 20.0})
+    offered(r)
+    assert r.dismiss_offer() is True
+    assert r.tick(answers(blocks=TWO_STATS), T0 + 5).rule == "stay"  # the quiet time starts here
+    assert r.tick(answers(blocks=TWO_STATS), T0 + 25).rule == "stay"  # exactly 20 seconds later: still quiet
+    assert r.tick(answers(blocks=TWO_STATS), above(T0 + 25)).rule == "compose"
+
+
+def test_a_failed_request_also_starts_and_ends_the_quiet_time() -> None:
+    r = new("price", "qa", compose={"dismiss_quiet_s": 20.0})
+    offered(r)
+    r.dismiss_offer()
+    assert r.no_answer(T0 + 5).rule == "no_answer"
+    assert r.dismissed() == frozenset({"b-price", "b-speed"})
+    assert r.no_answer(above(T0 + 25)).rule == "no_answer"
+    assert r.dismissed() == frozenset()
+
+
+def test_the_reason_says_why_the_dismissed_slide_stays_out() -> None:
+    r = new("price", "qa")
+    offered(r)
+    r.dismiss_offer(T0)
+    d = r.tick(answers(blocks=TWO_STATS), T0 + 1)
+    assert outcome(d) == ("stay", "stay", None)
+    assert "dismissed" in d.reason
+    assert not any(dash in d.reason for dash in DASHES)
+
+
+@pytest.mark.parametrize(
+    "blocks, layout, comes_back",
+    [
+        # The same two figures in the other order: the same slide.
+        ({"b-price": 0.8, "b-speed": 0.9}, None, False),
+        # One more figure next to the two dismissed ones: two of its three blocks are old.
+        ({"b-price": 0.9, "b-speed": 0.8, "b-limit": 0.7}, None, False),
+        # One old block and one new one: half of it is old.
+        ({"b-price": 0.9, "b-limit": 0.8}, None, False),
+        # One old block among three: less than half is old, so this is another slide.
+        ({"b-price": 0.9, "b-maths": 0.95, "b-count": 0.8}, None, True),
+        # Nothing in common.
+        ({"b-maths": 0.9, "b-count": 0.8}, None, True),
+    ],
+)
+def test_a_slide_much_like_the_dismissed_one_stays_out_and_another_slide_does_not(
+    blocks: dict[str, float], layout: ChoiceRead | None, comes_back: bool
+) -> None:
+    r = new("price", "qa")
+    offered(r)
+    r.dismiss_offer(T0)
+    decisions = repeat(r, answers(blocks=blocks, layout=layout), 3, end=T0 + 6)
+    if comes_back:
+        assert outcome(decisions[-1]) == ("offer_composed", "compose", None)
+        assert r.offer is not None
+    else:
+        assert [outcome(d) for d in decisions] == [("stay", "stay", None)] * 3
+        assert r.offer is None
+
+
+def test_a_later_dismissal_replaces_the_earlier_one() -> None:
+    r = new("price", "qa", compose={"dismiss_quiet_s": 30.0})
+    offered(r)
+    r.dismiss_offer(T0)
+    other = {"b-maths": 0.9, "b-count": 0.8}
+    assert repeat(r, answers(blocks=other), 3, end=T0 + 6)[-1].rule == "compose"
+    assert r.dismiss_offer(T0 + 7) is True
+    assert r.dismissed() == frozenset({"b-maths", "b-count"})
+    # The first slide is free again, the second one is quiet now.
+    assert repeat(r, answers(blocks=TWO_STATS), 3, end=T0 + 12)[-1].rule == "compose"
+    r.accept_offer(T0 + 13)
+    assert r.on_screen == COMPOSED
+
+
+def test_dismissing_nothing_does_not_start_a_quiet_time() -> None:
+    r = new("price", "qa")
+    assert r.dismiss_offer(T0) is False
+    assert r.dismissed() == frozenset()
+    assert offered(r).rule == "compose"
+
+
+def test_a_slide_change_and_a_mode_switch_keep_the_quiet_time() -> None:
+    """The presenter said no to that slide. Moving on by key does not make the answer a yes."""
+    r = new("price", "qa", timers={"manual_hold_s": 0.0, "cooldown_s": 0.0, "min_on_screen_s": 0.0})
+    offered(r)
+    r.dismiss_offer(T0)
+    r.key("types", T0 + 1)
+    r.set_mode("talk", T0 + 2)
+    r.set_mode("qa", T0 + 3)
+    assert [d.rule for d in repeat(r, answers(blocks=TWO_STATS), 3, end=T0 + 9)] == ["stay"] * 3
     assert r.offer is None
 
 
