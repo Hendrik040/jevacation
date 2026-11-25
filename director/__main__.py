@@ -15,6 +15,7 @@ the folder the command is run from. Without a key, `serve` uses a simulated clie
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import errno
 import json
@@ -22,7 +23,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Iterator, Sequence
 
 from .config import Settings, SettingsError, load_settings
 
@@ -301,6 +302,33 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "typesafe_sdk")
+"""Loggers that write a line for every request to TypeSafe at the INFO level. With a live key that
+is two or three lines a second for the whole talk, which buries the few lines the presenter needs."""
+
+
+@contextlib.contextmanager
+def quiet_request_logs(verbose: bool) -> Iterator[None]:
+    """Hold the per-request loggers at WARNING while a command runs, unless --verbose was given.
+
+    Warnings and errors from them still show. The levels are put back afterwards, so that other
+    commands and tests in the same process keep the levels they had.
+    """
+    if verbose:
+        yield
+        return
+    loggers = [logging.getLogger(name) for name in QUIET_LOGGERS]
+    levels = [logger.level for logger in loggers]
+    for logger in loggers:
+        if logger.getEffectiveLevel() < logging.WARNING:
+            logger.setLevel(logging.WARNING)
+    try:
+        yield
+    finally:
+        for logger, level in zip(loggers, levels):
+            logger.setLevel(level)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(
@@ -308,7 +336,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         datefmt="%H:%M:%S",
     )
-    return int(args.run(args) or 0)
+    with quiet_request_logs(args.verbose):
+        return int(args.run(args) or 0)
 
 
 if __name__ == "__main__":

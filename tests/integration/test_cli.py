@@ -685,6 +685,46 @@ async def test_live_requests_reach_typesafe_one_at_a_time(tmp_path: Path, fake: 
     assert after["on_screen"] == "cover"
 
 
+async def _serve_live_and_talk(serve: Serve, fake: FakeTypeSafe) -> None:
+    """Start a live director, talk until the fake has answered five requests, and stop it cleanly."""
+    await _start(serve)
+    async with Page(serve) as page:
+        await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+        talker = asyncio.create_task(page.keep_talking(SENTENCES))
+        try:
+            await wait_until_async(lambda: fake.count("ok") >= 5, timeout=20.0, what="five requests at the fake")
+        finally:
+            await _stop_talking(talker)
+    code, _ = await _interrupt(serve)
+    assert code == 0, serve.text
+
+
+async def test_live_requests_do_not_fill_the_terminal(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    """With a live key the SDK logs every request. The presenter's terminal must not get a line per tick."""
+    with Serve(["--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path, env=live_env(fake)) as serve:
+        await _serve_live_and_talk(serve, fake)
+        assert fake.count("ok") >= 5
+        assert "systemone" not in serve.text, serve.text
+        assert "typesafe_sdk" not in serve.text, serve.text
+        # The lines the presenter does need are still there.
+        assert "Jev:         live, model jev-latest" in serve.out
+        assert_no_traceback(serve.text)
+
+
+async def test_verbose_shows_every_live_request(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    """--verbose is how to see the request lines again. It also proves the test above can fail."""
+    with Serve(
+        ["--no-record", "--settings", fast_settings],
+        port=free_port(),
+        work_dir=tmp_path,
+        env=live_env(fake),
+        before=["--verbose"],
+    ) as serve:
+        await _serve_live_and_talk(serve, fake)
+        assert "systemone" in serve.text, serve.text
+        assert DUMMY_KEY not in serve.text, "not even --verbose may print the key"
+
+
 async def test_live_errors_lead_to_manual_mode_and_back(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
     """TypeSafe answers 429, then 500, then not at all. The director stays up, says so, and recovers."""
 

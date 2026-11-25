@@ -560,11 +560,13 @@ class Rules:
         if offer is None or _same_slide(offer, self.offer) or _same_slide(offer, self.showing):
             return None
         if self._like_dismissed(offer):
+            # The evidence tells this stay apart from a plain one, for a report or a recording.
             return Decision(
                 "stay",
                 "stay",
                 "Prepared blocks fit what was just said, but you dismissed that composed slide a moment ago, "
                 "so it stays out of the tray.",
+                evidence={"blocks": float(len(offer.blocks)), "top_slide": top_slide, "held_back": 1.0},
             )
         return Decision(
             "offer_composed",

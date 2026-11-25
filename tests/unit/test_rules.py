@@ -1805,6 +1805,11 @@ def test_the_reason_says_why_the_dismissed_slide_stays_out() -> None:
     assert outcome(d) == ("stay", "stay", None)
     assert "dismissed" in d.reason
     assert not any(dash in d.reason for dash in DASHES)
+    # The evidence tells it apart from a plain stay, so a report or a recording can say what was held back.
+    assert d.evidence == {"blocks": 2.0, "top_slide": 0.0, "held_back": 1.0}
+    assert d.offer is None
+    plain = new("price", "qa").tick(answers(), T0)
+    assert outcome(plain) == ("stay", "stay", None) and "held_back" not in plain.evidence
 
 
 @pytest.mark.parametrize(
