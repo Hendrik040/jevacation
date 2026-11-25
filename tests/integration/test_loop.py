@@ -1823,3 +1823,23 @@ async def test_a_long_unknown_slide_id_is_not_logged_in_full(
         await kit.director.on_key("goto", "x" * 50_000)
     assert kit.outbox.last("show")["slide"] == SLIDE_IDS[0]
     assert caplog.records and all(len(record.getMessage()) < 300 for record in caplog.records)
+
+
+async def test_run_waits_instead_of_spinning_while_a_direct_tick_is_in_progress(make: Callable[..., Kit]) -> None:
+    """run() must not loop without pause while another caller's tick holds the one request slot."""
+    kit = make()
+    kit.jev.hold()
+    await kit.say_words(8)
+    direct = kit.begin_tick()
+    await kit.jev.wait_for_request()
+    await kit.say_words(4, start=10)
+    # Checked before run() starts: a run() that spun would starve the event loop, and the test would hang.
+    asks = kit.director._should_ask(kit.clock.now())  # noqa: SLF001
+    assert not asks, "run() would try to tick while a tick is in progress"
+    task = kit.start()
+    await asyncio.wait_for(asyncio.sleep(0.05), WAIT_S)
+    assert kit.jev.most_in_flight == 1 and not task.done()
+    kit.jev.release()
+    assert await asyncio.wait_for(direct, WAIT_S) is not None
+    await kit.advance(1.0)
+    assert len(kit.jev.calls) == 2, "run() did not ask about the new words after the direct tick ended"

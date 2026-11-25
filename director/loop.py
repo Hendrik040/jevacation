@@ -294,8 +294,10 @@ class Director:
             self.recorder.close()
 
     def _should_ask(self, now: float) -> bool:
+        # A tick in progress (a direct call of tick_once) keeps run() waiting instead of spinning.
         return (
-            not self.rules.paused
+            not self._ticking
+            and not self.rules.paused
             and self.window.version != self._asked_version
             and self.window.enough(now)
         )
