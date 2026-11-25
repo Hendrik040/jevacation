@@ -11,7 +11,8 @@ WhisperLiveKit server that the presenter starts himself:
 
     wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO
 
-Its first start downloads the model file base.en.pt (about 140 MB) from openaipublic.azureedge.net.
+Its first start downloads two model files of about 140 MB each: base.en.pt from
+openaipublic.azureedge.net, and the same model in a second format from huggingface.co.
 
 Exit codes: 0 when the command did its work, 1 when a run failed (no server, no result in time, an
 engine error), 2 for wrong input (arguments, an unreadable file, a page that is not built yet).

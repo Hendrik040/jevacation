@@ -93,6 +93,10 @@ function phrasesSupported() {
  * This only asks. It never calls install(), which downloads a language pack: that is for
  * the person at the keyboard to decide.
  *
+ * For tests: in Playwright's default headless browser (the Chromium 158 headless shell) this
+ * question crashes the tab. The full Chromium of the same version answers "downloadable". A test
+ * that reaches this function needs a stand-in for SpeechRecognition, or the full browser.
+ *
  * @param {string} lang
  * @returns {Promise<"available" | "downloadable" | "downloading" | "unavailable" | "unknown">}
  */

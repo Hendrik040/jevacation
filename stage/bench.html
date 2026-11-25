@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speech-to-text benchmark</title>
+  <link rel="stylesheet" href="/stage/bench.css">
+  <script type="module" src="/stage/bench.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-title">
+      <h1>Speech-to-text benchmark</h1>
+      <p class="bar-note" id="phase-note">Loading the passage and the settings from the server.</p>
+    </div>
+    <div class="bar-controls">
+      <label class="label-field">
+        <span>Label</span>
+        <input id="label" type="text" maxlength="200" placeholder="for example: MacBook microphone, quiet room" autocomplete="off">
+      </label>
+      <span class="clock" id="clock" aria-live="off">0:00</span>
+      <button type="button" id="start" class="primary" disabled>Start</button>
+      <button type="button" id="stop" disabled>Stop</button>
+    </div>
+  </header>
+
+  <section class="outcome" id="outcome" hidden aria-live="polite"></section>
+
+  <main class="layout">
+    <section class="passage-panel" aria-labelledby="passage-heading">
+      <h2 id="passage-heading">Read this aloud</h2>
+      <p class="hint">Press Start, then read at your normal speaking pace. The underlined words are this talk's
+        terms. Press Stop when you have finished.</p>
+      <div class="passage" id="passage"></div>
+    </section>
+
+    <section class="engines" id="engines" aria-label="Speech-to-text engines"></section>
+  </main>
+
+  <footer class="foot">
+    <p>The words and terms shown here use a simple match, for watching the run live. The real scoring happens later
+      in Python, against the passage: <code>python -m director.bench score &lt;file&gt;</code>.</p>
+  </footer>
+
+  <template id="engine-template">
+    <article class="engine">
+      <header class="engine-head">
+        <h3 class="engine-label"></h3>
+        <span class="engine-state" data-state="idle">Not started</span>
+      </header>
+      <p class="engine-detail"></p>
+      <div class="engine-problem" hidden></div>
+      <p class="engine-needs"></p>
+      <p class="engine-caps"></p>
+      <div class="transcript" aria-live="off"><span class="empty">Nothing heard yet.</span></div>
+      <dl class="engine-stats">
+        <div><dt>Words</dt><dd class="stat-words">0</dd></div>
+        <div><dt>Last update</dt><dd><span class="stat-last">none yet</span> <span class="stat-ago"></span></dd></div>
+        <div><dt>Terms heard</dt><dd class="stat-terms">0</dd></div>
+      </dl>
+      <ul class="terms" aria-label="Terms of this talk"></ul>
+    </article>
+  </template>
+</body>
+</html>

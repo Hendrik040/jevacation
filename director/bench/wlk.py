@@ -4,8 +4,11 @@ The server is started by the presenter himself, never by this program:
 
     wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO
 
-Its first start downloads the model file base.en.pt (about 140 MB) from
-openaipublic.azureedge.net. Nothing here downloads a model or starts a server.
+Its first start downloads two model files: base.en.pt (about 140 MB) from
+openaipublic.azureedge.net, and the same model in a second format (about 140 MB) from
+huggingface.co, which is Systran/faster-whisper-base.en, or mlx-community/whisper-base.en-mlx
+on a Mac that has mlx-whisper installed (read from the source of WhisperLiveKit 0.2.28, not
+tried). Nothing here downloads a model or starts a server.
 
 THE PROTOCOL (WhisperLiveKit 0.2.28, read from its source, whisperlivekit/basic_server.py):
 
@@ -91,8 +94,10 @@ SERVER_COMMAND = "wlk --model base.en --language en --pcm-input --port 8000 --lo
 """The command that starts the Whisper server for this benchmark."""
 
 SERVER_DOWNLOAD_NOTE = (
-    "Its first start downloads the model file base.en.pt (about 140 MB) from openaipublic.azureedge.net."
+    "Its first start downloads two model files: base.en.pt (about 140 MB) from openaipublic.azureedge.net, "
+    "and the same model in a second format (about 140 MB) from huggingface.co."
 )
+"""What the first start of the server downloads, for every message that names the server command."""
 
 WRONG_INPUT_MODE = f"The Whisper server does not take raw audio. Start it with --pcm-input: {SERVER_COMMAND}"
 NO_WORDS_YET = "Connected. The Whisper server has not heard any words yet."
