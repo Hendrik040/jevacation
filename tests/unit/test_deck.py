@@ -19,7 +19,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from director.deck import BLOCK_KINDS, MAX_OPTIONS, DeckError, deck_page, load_deck
+from director.deck import BLOCK_KINDS, MAX_OPTIONS, DeckError, deck_page, load_deck, without_notes
 from director.rules import COMPOSED
 from director.types import Block, Deck, Headline, Layout, TalkingPoint
 from tests.helpers import SLIDE_IDS, make_deck
@@ -1144,3 +1144,87 @@ def test_number_with_thousands_of_digits_is_refused(deck_dir: Path) -> None:
     assert changed != text
     (deck_dir / "blocks.json").write_text(changed, encoding="utf-8")
     the_problem(load_deck, deck_dir, str(deck_dir / "blocks.json"), "too many digits")
+
+
+# ------------------------------------------------------------------ speaker notes stay with the presenter
+
+
+def page_of(*html: str) -> dict[str, Any]:
+    """A page payload with one slide per piece of HTML, shaped like the result of `deck_page`."""
+    return {
+        "title": "T",
+        "css": "/deck/project/deck.css",
+        "fonts": ["https://fonts.example/a.css"],
+        "slides": [{"id": f"s{n}", "title": f"S{n}", "section": "", "html": text} for n, text in enumerate(html)],
+    }
+
+
+def test_without_notes_cuts_the_notes_and_keeps_everything_else() -> None:
+    page = page_of(
+        '<section id="a"><h2>Title</h2>\n<aside>Say it twice. [private remark]</aside>\n</section>',
+        '<section id="b"><p>No notes here.</p></section>',
+    )
+    clean = without_notes(page)
+    assert clean["slides"][0]["html"] == '<section id="a"><h2>Title</h2>\n\n</section>'
+    assert clean["slides"][1]["html"] == '<section id="b"><p>No notes here.</p></section>'
+    assert {key: clean[key] for key in ("title", "css", "fonts")} == {key: page[key] for key in ("title", "css", "fonts")}
+    assert [(s["id"], s["title"], s["section"]) for s in clean["slides"]] == [("s0", "S0", ""), ("s1", "S1", "")]
+
+
+def test_without_notes_leaves_the_page_it_was_given_untouched() -> None:
+    page = page_of("<section><aside>secret</aside></section>")
+    before = json.dumps(page)
+    without_notes(page)
+    assert json.dumps(page) == before
+
+
+@pytest.mark.parametrize(
+    "notes",
+    [
+        "<aside>one line</aside>",
+        "<aside>several\nlines\nof notes</aside>",
+        '<aside class="notes" data-x="1">with attributes</aside>',
+        "<ASIDE>upper case</ASIDE>",
+        "<aside>first</aside><p>kept</p><aside>second</aside>",
+        "<aside></aside>",
+        "<aside>with a > sign and an &amp; entity</aside >",
+    ],
+)
+def test_without_notes_handles_every_way_notes_are_written(notes: str) -> None:
+    clean = without_notes(page_of(f"<section><h2>Kept</h2>{notes}</section>"))["slides"][0]["html"]
+    assert "aside" not in clean.lower()
+    for word in ("one line", "several", "attributes", "upper case", "first", "second", "entity"):
+        assert word not in clean
+    assert "<h2>Kept</h2>" in clean
+    if "<p>kept</p>" in notes:
+        assert "<p>kept</p>" in clean
+
+
+def test_without_notes_does_not_touch_words_that_only_start_like_the_tag() -> None:
+    html = '<section><p class="asides">An aside in the text, and &lt;aside&gt; written out.</p></section>'
+    assert without_notes(page_of(html))["slides"][0]["html"] == html
+
+
+def test_notes_without_an_end_are_refused_rather_than_shown() -> None:
+    page = page_of("<section>fine</section>", "<section><h2>T</h2><aside>never closed</section>")
+    with pytest.raises(DeckError) as caught:
+        without_notes(page)
+    message = str(caught.value)
+    assert "'s1'" in message and "</aside>" in message and "s0" not in message
+
+
+def test_without_notes_on_a_page_without_slides() -> None:
+    assert without_notes({"title": "T", "slides": []}) == {"title": "T", "slides": []}
+
+
+def test_the_real_deck_reaches_the_page_without_any_speaker_notes() -> None:
+    if not (REAL / "project").is_dir():
+        pytest.skip("the real deck is not there")
+    raw = deck_page(REAL)
+    assert any("<aside" in slide["html"] for slide in raw["slides"]), "the real slides carry notes, so this test checks something"
+    clean = without_notes(raw)
+    assert len(clean["slides"]) == len(raw["slides"])
+    for slide in clean["slides"]:
+        assert "<aside" not in slide["html"].lower(), slide["id"]
+        assert slide["html"].lstrip().startswith("<section"), slide["id"]
+        assert slide["html"].rstrip().endswith("</section>"), slide["id"]

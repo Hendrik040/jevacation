@@ -1,0 +1,276 @@
+/**
+ * A mock director for the stage page tests, and the helpers to open the page in a browser.
+ *
+ * The mock is an http server with the director's routes (GET /, /stage/..., /deck/..., /api/deck)
+ * and a scripted WebSocket at /ws: it records everything the page sends, and sends what the test
+ * tells it to. /api/deck is built from the repository's real deck files, in the shape that
+ * director.deck.deck_page documents.
+ *
+ * The speech-to-text module is a colleague's work in progress, so the mock serves its own small
+ * stand-in at /stage/stt/index.js (or nothing at all, to test a missing module).
+ */
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { WebSocketServer } from "ws";
+import { REPO, fixtures } from "./stage_fixtures.mjs";
+
+export { REPO, fixtures };
+
+/** Where screenshots go. The folder is ignored by git. */
+export const SHOTS = path.join(REPO, "tests", "e2e", "shots");
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+};
+
+/**
+ * A stand-in for stage/stt/index.js with the agreed interface. It remembers how it was created in
+ * `window.__fakeStt`, and a test speaks through `window.__fakeStt.emit({text, final, utterance})`.
+ */
+const FAKE_STT = `
+export function createAdapter(name, options) {
+  const adapter = {
+    onevent: null,
+    onstatus: null,
+    async start() {
+      window.__fakeStt.starts += 1;
+      adapter.onstatus?.({ state: "starting", detail: "" });
+      if (window.__fakeStt.failStart) throw new Error("The microphone is blocked.");
+      adapter.onstatus?.({ state: "listening", detail: "" });
+    },
+    async stop() {
+      window.__fakeStt.stops += 1;
+      adapter.onstatus?.({ state: "stopped", detail: "" });
+    },
+  };
+  const record = window.__fakeStt || (window.__fakeStt = { starts: 0, stops: 0, created: [], failStart: false });
+  record.created.push({ name, options });
+  record.emit = (event) => adapter.onevent?.(event);
+  record.status = (status) => adapter.onstatus?.(status);
+  return adapter;
+}
+`;
+
+/** The payload of GET /api/deck, built from deck/slides.json, deck/project/deck.json and the slide files. */
+export function deckPayload() {
+  const outline = JSON.parse(fs.readFileSync(path.join(REPO, "deck/slides.json"), "utf8"));
+  const index = JSON.parse(fs.readFileSync(path.join(REPO, "deck/project/deck.json"), "utf8"));
+  const fonts = [...new Set(Object.values(index.faces || {}).map((face) => face.href))];
+  const slides = outline.slides.map((slide) => {
+    let html = fs.readFileSync(path.join(REPO, "deck/project/slides", `${slide.id}.html`), "utf8");
+    for (const [blob, file] of Object.entries(outline.assets)) html = html.split(blob).join(`/deck/${file}`);
+    return { id: slide.id, title: slide.title, section: slide.section, html };
+  });
+  return { title: index.title, css: "/deck/project/deck.css", fonts, slides };
+}
+
+function sendFile(response, root, relative) {
+  const file = path.resolve(root, relative);
+  // A request must never climb out of the folder it is served from.
+  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Not found.");
+    return;
+  }
+  response.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
+  response.end(fs.readFileSync(file));
+}
+
+/**
+ * Start a mock director on a free port of this computer.
+ *
+ * Options: `stt` is "fake" (the stand-in adapter, the default) or "missing" (404);
+ * `greet` is the list of messages sent in answer to the page's hello (default: hello, a show of
+ * the cover, an empty composed slot and an ok status), or null to answer nothing.
+ *
+ * The result has `url`, `received` (every message from the page, parsed, in order), `hellos`
+ * (how many times a page said hello), `greet` (replaceable), `send(message)`,
+ * `waitFor(test, ms)` (the first received message, from `after` on, for which `test` is true),
+ * `drop()` (close every socket), `refuse(on)` (refuse new sockets), `pages()` and `close()`.
+ */
+export async function startMock(options = {}) {
+  const f = fixtures();
+  const stageDir = path.join(REPO, "stage");
+  const deckDir = path.join(REPO, "deck");
+  const payload = deckPayload();
+  const mock = {
+    url: "",
+    received: [],
+    hellos: 0,
+    greet: options.greet === undefined ? [f.hello, f.show_cover, f.composed_none, f.status_ok] : options.greet,
+    refusing: false,
+  };
+  const sockets = new Set();
+  const waiters = new Set();
+
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, "http://localhost");
+    const route = decodeURIComponent(url.pathname);
+    if (route === "/") return sendFile(response, stageDir, "index.html");
+    if (route === "/api/deck") {
+      response.writeHead(200, { "Content-Type": TYPES[".json"], "Cache-Control": "no-cache" });
+      return response.end(JSON.stringify(payload));
+    }
+    if (route === "/stage/stt/index.js") {
+      if ((options.stt || "fake") === "missing") {
+        response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return response.end("Not found.");
+      }
+      response.writeHead(200, { "Content-Type": TYPES[".js"], "Cache-Control": "no-cache" });
+      return response.end(FAKE_STT);
+    }
+    if (route.startsWith("/stage/")) return sendFile(response, stageDir, route.slice("/stage/".length));
+    if (route.startsWith("/deck/")) return sendFile(response, deckDir, route.slice("/deck/".length));
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return response.end("Not found.");
+  });
+
+  const wss = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (request, socket, head) => {
+    if (mock.refusing || new URL(request.url, "http://localhost").pathname !== "/ws") {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      sockets.add(ws);
+      ws.on("close", () => sockets.delete(ws));
+      ws.on("message", (data) => {
+        let message;
+        try {
+          message = JSON.parse(data.toString("utf8"));
+        } catch (error) {
+          message = { type: "__not_json__", raw: data.toString("utf8") };
+        }
+        mock.received.push(message);
+        if (message.type === "hello") {
+          mock.hellos += 1;
+          for (const reply of mock.greet || []) ws.send(JSON.stringify(reply));
+        }
+        for (const waiter of [...waiters]) waiter();
+      });
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  mock.url = `http://127.0.0.1:${server.address().port}`;
+
+  mock.send = (message) => {
+    for (const ws of sockets) ws.send(JSON.stringify(message));
+  };
+  mock.pages = () => sockets.size;
+  mock.drop = () => {
+    for (const ws of sockets) ws.terminate();
+  };
+  mock.refuse = (on) => {
+    mock.refusing = on;
+  };
+  mock.waitFor = (test, ms = 4000, after = 0) =>
+    new Promise((resolve, reject) => {
+      const look = () => {
+        const found = mock.received.slice(after).find(test);
+        if (found === undefined) return false;
+        clearTimeout(timer);
+        waiters.delete(look);
+        resolve(found);
+        return true;
+      };
+      const timer = setTimeout(() => {
+        waiters.delete(look);
+        reject(new Error(`The page did not send the expected message within ${ms} ms. It sent: ${JSON.stringify(mock.received.slice(after))}`));
+      }, ms);
+      if (!look()) waiters.add(look);
+    });
+  mock.close = async () => {
+    for (const ws of sockets) ws.terminate();
+    wss.close();
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  };
+  return mock;
+}
+
+/**
+ * Playwright's chromium. The plain import works where Playwright is installed next to the tests;
+ * on this machine it is installed globally, where only `require` (through NODE_PATH) finds it.
+ */
+export async function loadChromium() {
+  try {
+    return (await import("playwright")).chromium;
+  } catch (error) {
+    const require = createRequire(import.meta.url);
+    for (const name of ["playwright", "/opt/node22/lib/node_modules/playwright"]) {
+      try {
+        return require(name).chromium;
+      } catch (inner) {
+        // Try the next place.
+      }
+    }
+    throw error;
+  }
+}
+
+/**
+ * Open the stage page of `mock` in a new browser page and wait until the deck is loaded.
+ * `query` is added to the address (for example "?stt=whisper"). Requests to other hosts (the web
+ * fonts) are refused at once, so no test waits for the network. Returns the Playwright page, with
+ * `page.errors` holding every uncaught error of the page.
+ */
+export async function openStage(browser, mock, { query = "", width = 1920, height = 1080, synced = true } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await context.route(
+    (url) => url.hostname !== "127.0.0.1",
+    (route) => route.abort(),
+  );
+  const page = await context.newPage();
+  page.errors = [];
+  page.on("pageerror", (error) => page.errors.push(String(error)));
+  await page.goto(`${mock.url}/${query}`);
+  await page.waitForFunction(() => window.__stage?.state.ready === true, null, { timeout: 10000 });
+  if (synced) await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 5000 });
+  return page;
+}
+
+/** Read something from the page's state: `stateOf(page, "slide")`. */
+export function stateOf(page, key) {
+  return page.evaluate((name) => window.__stage.state[name], key);
+}
+
+/** Run `read` inside the interface's shadow root and return its result. `read` gets the root and `arg`. */
+export function inUi(page, read, arg) {
+  return page.evaluate(
+    ([source, value]) => {
+      const root = document.getElementById("jv-ui").shadowRoot;
+      return new Function("root", "arg", `return (${source})(root, arg);`)(root, value);
+    },
+    [read.toString(), arg],
+  );
+}
+
+/** Wait until `test` (run in the page, with the shadow root and `arg`) returns something true. */
+export function waitUi(page, test, arg, ms = 4000) {
+  return page.waitForFunction(
+    ([source, value]) => {
+      const root = document.getElementById("jv-ui").shadowRoot;
+      return new Function("root", "arg", `return (${source})(root, arg);`)(root, value);
+    },
+    [test.toString(), arg],
+    { timeout: ms },
+  );
+}
+
+/** Save a screenshot of the window into tests/e2e/shots/ and return its path. */
+export async function shot(page, name) {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const file = path.join(SHOTS, `${name}.png`);
+  await page.screenshot({ path: file });
+  return file;
+}

@@ -155,7 +155,8 @@ def test_read_json_refuses_a_key_written_twice(tmp_path: Path) -> None:
 
 def test_content_words_drop_stop_words_and_endings() -> None:
     assert content_words("The slides of Jev's deck, and the deck's slide") == {"slide", "jev", "deck"}
-    assert content_words("yes/no, fan-out, 0.7 and krackedtools.dev") == {"yes", "fan", "out", "0.7", "krackedtools.dev"}
+    mixed = content_words("yes/no, fan-out, 0.7 and krackedtools.dev")
+    assert mixed == {"yes", "fan", "out", "0.7", "krackedtools.dev"}
     assert content_words("the and of") == frozenset()
     assert content_words("") == frozenset()
     # A word that ends in a double s keeps it, and a short word keeps its s.
@@ -491,7 +492,19 @@ def test_vocabulary_is_a_list_of_15_to_40_different_terms(talk: dict[str, Any]) 
 
 @pytest.mark.parametrize(
     "term",
-    ["Jev", "TypeSafe", "Noul", "Choice", "Score", "System One", "Intelliprompter", "CodeRabbit", "krackedtools", "Henni", "fan-out"],
+    [
+        "Jev",
+        "TypeSafe",
+        "Noul",
+        "Choice",
+        "Score",
+        "System One",
+        "Intelliprompter",
+        "CodeRabbit",
+        "krackedtools",
+        "Henni",
+        "fan-out",
+    ],
 )
 def test_vocabulary_has_the_names_of_the_talk_as_they_are_spelled(talk: dict[str, Any], term: str) -> None:
     assert term in talk["vocabulary"]
@@ -499,7 +512,12 @@ def test_vocabulary_has_the_names_of_the_talk_as_they_are_spelled(talk: dict[str
 
 def test_vocabulary_terms_come_from_the_slides(talk: dict[str, Any], outline: list[dict[str, Any]]) -> None:
     everything = " ".join(" ".join((slide["title"], slide["text"], slide["notes"])) for slide in outline)
-    missing = [term for term in talk["vocabulary"] if not heard_in(term, everything) and not heard_in(term + "s", everything)]
+    # A term may stand on the slides in the plural, as guardrails does.
+    missing = [
+        term
+        for term in talk["vocabulary"]
+        if not heard_in(term, everything) and not heard_in(term + "s", everything)
+    ]
     assert missing == [], "These terms are not on any slide or in any notes, so nobody will say them."
 
 
@@ -511,7 +529,7 @@ def test_fixes_are_well_formed(talk: dict[str, Any]) -> None:
         assert isinstance(heard, str) and heard, heard
         assert heard == " ".join(heard.split()).lower(), f'The key "{heard}" must be lower case with single spaces.'
         assert isinstance(meant, str) and meant == meant.strip() and meant, f'The fix for "{heard}" is empty.'
-        assert heard != meant.lower(), f'The fix for "{heard}" only changes its capitals, so it would hit the right word.'
+        assert heard != meant.lower(), f'The fix for "{heard}" only changes capitals, so it would hit the right word.'
         assert meant.lower() not in fixes, f'The fix for "{heard}" gives "{meant}", which is itself a misheard word.'
         assert not any(mark in heard + meant for mark in DOUBLE_QUOTES + "[]"), heard
 
@@ -543,7 +561,10 @@ def test_no_fix_can_hit_a_word_of_the_slides_or_the_vocabulary(
     assert hits == [], "These fixes would rewrite a word that stands on a slide, in its notes or in the vocabulary."
 
 
-@pytest.mark.parametrize("risky", ["null", "no", "now", "choice", "score", "box", "teleprompter", "dev", "chef", "honey"])
+RISKY_FIXES = ("null", "no", "now", "choice", "score", "box", "teleprompter", "dev", "chef", "honey")
+
+
+@pytest.mark.parametrize("risky", RISKY_FIXES)
 def test_fixes_leave_ordinary_words_alone(talk: dict[str, Any], risky: str) -> None:
     # Each of these sounds like a name of the talk and is also a word the presenter may mean as it stands.
     assert risky not in talk["fixes"]

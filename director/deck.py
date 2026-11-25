@@ -36,7 +36,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from .rules import COMPOSED
 from .types import Block, Deck, Headline, Layout, Slide, TalkingPoint
 
-__all__ = ["ASSET_URL", "BLOCK_KINDS", "CSS_URL", "MAX_OPTIONS", "DeckError", "deck_page", "load_deck"]
+__all__ = ["ASSET_URL", "BLOCK_KINDS", "CSS_URL", "MAX_OPTIONS", "DeckError", "deck_page", "load_deck", "without_notes"]
 
 BLOCK_KINDS: tuple[str, ...] = ("stat", "fact", "caveat", "step", "code")
 """The kinds a block can have. A layout names the kinds it accepts."""
@@ -1320,3 +1320,31 @@ def deck_page(root: str | Path = "deck") -> dict[str, Any]:
             pages = _read_pages(folder, outline, assets, problems)
     problems.raise_if_any()
     return {"title": title, "css": CSS_URL, "fonts": fonts, "slides": pages}
+
+
+_NOTES = re.compile(r"<aside\b[^>]*>.*?</aside\s*>", re.IGNORECASE | re.DOTALL)
+"""One speaker-notes element of a slide file. The generator writes notes as a single `<aside>` without children."""
+
+
+def without_notes(page: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of what `deck_page` returns with the speaker notes cut out of every slide.
+
+    The stage page is what the room sees, and notes are the presenter's script, with remarks
+    that are not meant for the room. The page hides them with a style rule, but a rule can fail
+    to load. Notes that never reach the page cannot show.
+
+    Raises `DeckError` when a slide still holds the start of an `<aside>` afterwards, which means
+    its notes have no end and could not be cut out safely.
+    """
+    problems = _Problems()
+    slides: list[dict[str, Any]] = []
+    for slide in page.get("slides", ()):
+        html = _NOTES.sub("", str(slide.get("html", "")))
+        if re.search(r"<aside\b", html, re.IGNORECASE):
+            problems.add(
+                f"The slide {slide.get('id', '')!r} has speaker notes that do not end: an <aside> without </aside>. "
+                "Close it in tools/build_slides.py and build the slides again."
+            )
+        slides.append({**slide, "html": html})
+    problems.raise_if_any()
+    return {**page, "slides": slides}

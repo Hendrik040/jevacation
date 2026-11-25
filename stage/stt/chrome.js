@@ -110,6 +110,8 @@ export class ChromeAdapter {
   #sent = new Map();
   #restartDetail = "";
   #onDevice = false;
+  /** The detail shown while listening: where the recognition runs, when that is worth saying. */
+  #listeningDetail = "";
   #pendingStart = null;
   #pendingStop = null;
 
@@ -157,11 +159,13 @@ export class ChromeAdapter {
     if (!this.#wanted || this.#pendingStart !== pending) return pending.promise;
 
     this.#onDevice = availability === "available";
+    this.#listeningDetail = this.#onDevice ? "Recognition runs on this device." : "";
     if (this.#options.onDevice && !this.#onDevice) {
-      this.#restartDetail =
+      // The person asked for on-device recognition and is not getting it, so say so for as long as it lasts.
+      this.#listeningDetail =
         `On-device recognition is not ready for ${this.#options.lang} (Chrome says: ${availability}). ` +
-        "Chrome's standard recognition is used instead, which may send audio to Google.";
-      this.#setStatus("starting", this.#restartDetail);
+        "Chrome's standard recognition is used instead, and it may send audio to a web service.";
+      this.#setStatus("starting", this.#listeningDetail);
     }
 
     this.#recognition = this.#build(Recognition);
@@ -288,7 +292,7 @@ export class ChromeAdapter {
 
   #onStart() {
     this.#sessionStartedAt = performance.now();
-    this.#setStatus("listening", this.#onDevice ? "Recognition runs on this device." : "");
+    this.#setStatus("listening", this.#listeningDetail);
     if (this.#pendingStart) {
       this.#pendingStart.resolve();
       this.#pendingStart = null;

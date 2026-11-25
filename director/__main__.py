@@ -69,7 +69,7 @@ def _fail(message: str) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     from aiohttp import web
 
-    from .deck import DeckError, deck_page, load_deck
+    from .deck import DeckError, deck_page, load_deck, without_notes
     from .jev import make_client
     from .loop import Director
     from .recorder import Recorder
@@ -80,7 +80,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
     try:
         settings = _settings(args.settings)
         deck = load_deck(args.deck)
-        payload = deck_page(args.deck)
+        # The room sees the stage page, so the speaker notes are cut out before anything is served.
+        payload = without_notes(deck_page(args.deck))
     except (SettingsError, DeckError, OSError) as error:
         return _fail(f"Cannot start: {error}")
     stage_dir = Path(args.stage)

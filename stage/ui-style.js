@@ -33,7 +33,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------------------------------------------------------------- overlay: the band at the top */
 .top {
   position: absolute; left: 0; top: 0; width: 1920px; height: 122px;
-  background: rgba(22, 22, 22, 0.95);
+  background: #161616;
   border-bottom: 3px solid var(--pink);
   display: grid;
   grid-template-columns: 500px 1fr 500px;
@@ -69,7 +69,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
 .decision .text b { font-family: var(--mono); font-weight: 700; color: var(--pink); }
-.decision .cost { font-family: var(--mono); font-size: 20px; line-height: 26px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.decision .head { display: flex; gap: 14px; align-items: baseline; white-space: nowrap; overflow: hidden; }
+.decision .cost { font-family: var(--mono); font-size: 19px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- badges: top left, above the band */
 .pills { position: absolute; left: 20px; top: 6px; height: 30px; max-width: 1180px; display: flex; gap: 8px; align-items: center; }
@@ -98,7 +99,7 @@ button.listen { height: 30px; padding: 0 12px; font-size: 19px; font-weight: 600
 .bottom { position: absolute; left: 16px; right: 16px; bottom: 8px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .points {
   flex: 0 1 auto; min-width: 0; display: flex; gap: 22px;
-  background: rgba(22, 22, 22, 0.95); border-top: 3px solid var(--pink); padding: 8px 14px 10px;
+  background: #161616; border-top: 3px solid var(--pink); padding: 8px 14px 10px;
 }
 .group { min-width: 0; }
 .group + .group { border-left: 2px solid #5A5A5A; padding-left: 20px; }
@@ -111,12 +112,12 @@ button.listen { height: 30px; padding: 0 12px; font-size: 19px; font-weight: 600
 .group li.done .box { color: var(--pink); }
 .group.nice li { color: var(--mute); }
 
-.tray { flex: none; margin-left: auto; display: flex; gap: 10px; background: rgba(22, 22, 22, 0.95); border-top: 3px solid var(--pink); padding: 6px 10px 10px; }
+.tray { flex: none; margin-left: auto; display: flex; gap: 10px; background: #161616; border-top: 3px solid var(--pink); padding: 6px 10px 10px; }
 .cell { position: relative; display: grid; grid-template-columns: auto auto; column-gap: 10px; }
-.cell .cap { grid-column: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 24px; width: 176px; }
+.cell .cap { grid-column: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 24px; width: 192px; }
 .cell .slot { font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.02em; color: var(--mute); white-space: nowrap; }
 .cell .score { font-family: var(--mono); font-size: 20px; font-weight: 700; }
-.cell .mini { grid-column: 1; grid-row: 2; width: 176px; height: 99px; outline: 2px solid #6A6A6A; background: #000; position: relative; }
+.cell .mini { grid-column: 1; grid-row: 2; width: 192px; height: 108px; outline: 2px solid #6A6A6A; background: #000; position: relative; }
 .cell.current .mini { outline-color: var(--paper); }
 .cell.current .slot { color: var(--paper); }
 .cell.composed .mini { outline-color: var(--pink); }

@@ -76,7 +76,10 @@ export function createInterface(host, actions) {
   const decision = el("div", "decision");
   const decisionText = el("div", "text");
   const cost = el("div", "cost");
-  decision.append(el("div", "k", "Decision"), decisionText, cost);
+  // The label and the cost of the tick share one line, so the reason below keeps two full lines.
+  const decisionHead = el("div", "head");
+  decisionHead.append(el("div", "k", "Decision"), cost);
+  decision.append(decisionHead, decisionText);
   top.append(totals, heard, bars, decision);
 
   const pills = el("div", "pills");
@@ -89,7 +92,11 @@ export function createInterface(host, actions) {
   const mic = el("div", "pill mic");
   const listen = el("button", "listen", "Start listening");
   listen.type = "button";
-  listen.addEventListener("click", () => actions.listen?.());
+  listen.addEventListener("click", () => {
+    // The button must not keep the keyboard: the next key press belongs to the page.
+    listen.blur();
+    actions.listen?.();
+  });
   pills.append(sim, offline, mode, paused, manual, hold, mic, listen);
 
   const bottom = el("div", "bottom");
