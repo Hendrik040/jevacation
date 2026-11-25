@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import struct
+import sys
 import wave
 from array import array
 from pathlib import Path
@@ -154,13 +155,31 @@ def test_another_format_gets_the_ffmpeg_hint(tmp_path: Path) -> None:
     assert str(caught.value).endswith(CONVERT_HINT)
 
 
-def float_wav(path: Path) -> Path:
-    """A WAV file with 32-bit floating-point samples (format tag 3), which the wave module cannot read."""
-    data = struct.pack("<4f", 0.0, 0.5, -0.5, 0.0)
-    fmt = struct.pack("<HHIIHH", 3, 1, 16000, 64000, 4, 32)
-    body = b"WAVE" + b"fmt " + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(data)) + data
+FLOAT_FMT = struct.pack("<HHIIHH", 3, 1, 16000, 64000, 4, 32)
+"""The header of 32-bit floating-point audio (format number 3)."""
+PCM16_FMT = struct.pack("<HHIIHH", 1, 1, 16000, 32000, 2, 16)
+"""The header of plain 16-bit audio (format number 1)."""
+
+
+def raw_wav(path: Path, fmt: bytes, data: bytes, *, before: bytes = b"") -> Path:
+    """A WAV file put together by hand: any header, optional chunks before it, then the samples."""
+    body = b"WAVE" + before + b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    body += b"data" + struct.pack("<I", len(data)) + data
     path.write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
     return path
+
+
+def extended_fmt(number: int, bits: int, rate: int = 16000) -> bytes:
+    """An extended header (format number 0xFFFE): the real format number starts the id at its end."""
+    width = bits // 8
+    sub_format = struct.pack("<H", number) + bytes.fromhex("000000001000800000aa00389b71")
+    base = struct.pack("<HHIIHH", 0xFFFE, 1, rate, rate * width, width, bits)
+    return base + struct.pack("<HHI", 22, bits, 4) + sub_format
+
+
+def float_wav(path: Path) -> Path:
+    """A WAV file with 32-bit floating-point samples. Python up to 3.14 refuses to open it, 3.15 opens it."""
+    return raw_wav(path, FLOAT_FMT, struct.pack("<4f", 0.0, 0.5, -0.5, 0.0))
 
 
 def test_floating_point_wav_is_refused_with_the_hint(tmp_path: Path) -> None:
@@ -168,6 +187,45 @@ def test_floating_point_wav_is_refused_with_the_hint(tmp_path: Path) -> None:
         read_wav(float_wav(tmp_path / "f.wav"))
     assert "compressed or floating-point" in str(caught.value)
     assert CONVERT_HINT in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "fmt",
+    [FLOAT_FMT, struct.pack("<HHIIHH", 7, 1, 8000, 8000, 1, 8), extended_fmt(3, 32)],
+    ids=["floating point", "mu-law", "floating point in an extended header"],
+)
+def test_audio_that_is_not_plain_pcm_is_refused_without_asking_the_wave_module(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fmt: bytes
+) -> None:
+    """Python 3.15 opens floating-point files, so the refusal must not wait for the wave module to complain."""
+
+    def opened(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the wave module was asked to open audio that is not plain PCM")
+
+    path = raw_wav(tmp_path / "x.wav", fmt, bytes(16))
+    monkeypatch.setattr(wave, "open", opened)
+    for read in (read_wav, wav_info):
+        with pytest.raises(AudioError) as caught:
+            read(path)
+        assert "compressed or floating-point" in str(caught.value)
+        assert str(caught.value).endswith(CONVERT_HINT)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="the wave module reads extended headers from Python 3.12 on")
+def test_plain_pcm_in_an_extended_header_is_still_read(tmp_path: Path) -> None:
+    values = [0.25, -0.25, 0.5]
+    audio = read_wav(raw_wav(tmp_path / "ext.wav", extended_fmt(1, 16), encode(values, 16)))
+    assert audio.rate == 16000
+    assert list(audio.samples) == [round(v * 32767) for v in values]
+
+
+def test_the_format_is_found_behind_other_chunks(tmp_path: Path) -> None:
+    """Some recorders write notes before the header. A chunk with an odd length is followed by a padding byte."""
+    notes = b"LIST" + struct.pack("<I", 5) + b"notes" + b"\x00"
+    with pytest.raises(AudioError, match="compressed or floating-point"):
+        read_wav(raw_wav(tmp_path / "f.wav", FLOAT_FMT, bytes(16), before=notes))
+    plain = raw_wav(tmp_path / "p.wav", PCM16_FMT, encode([0.5, -0.5], 16), before=notes)
+    assert list(read_wav(plain).samples) == [round(0.5 * 32767), round(-0.5 * 32767)]
 
 
 def test_empty_file_and_truncated_header(tmp_path: Path) -> None:

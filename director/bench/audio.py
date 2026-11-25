@@ -11,6 +11,7 @@ mono with 16-bit samples (`Audio`).
 
 from __future__ import annotations
 
+import struct
 import sys
 import wave
 from array import array
@@ -33,6 +34,11 @@ CONVERT_HINT = "Convert it first: ffmpeg -i in.m4a -ar 16000 -ac 1 out.wav"
 """The fix that every message about an unreadable recording ends with."""
 
 _SUPPORTED_BITS = (8, 16, 24, 32)
+
+_PCM = 0x0001
+"""The format number of plain, uncompressed samples in the header of a WAV file. Only this kind is read."""
+_EXTENSIBLE = 0xFFFE
+"""The format number of a header whose real format number is in its extension."""
 
 
 class AudioError(ValueError):
@@ -72,21 +78,60 @@ class Audio:
         return len(self.samples) / self.rate
 
 
+def _format_number(path: Path) -> int | None:
+    """The format number in the header of a WAV file, or None when the file has no header that can be read.
+
+    1 is plain PCM. 3 is floating point, and other numbers are compressed kinds. The header is read
+    here, and not left to the `wave` module, because what that module accepts differs between
+    versions of Python: 3.15 opens floating-point files that 3.14 refused, and their samples would
+    then be taken for whole numbers and come out as noise.
+    """
+    try:
+        with open(path, "rb") as file:
+            head = file.read(12)
+            if len(head) < 12 or head[:4] != b"RIFF" or head[8:] != b"WAVE":
+                return None
+            while True:
+                chunk = file.read(8)
+                if len(chunk) < 8:
+                    return None
+                size = struct.unpack("<I", chunk[4:])[0]
+                if chunk[:4] != b"fmt ":
+                    # A chunk with an odd length is followed by one padding byte.
+                    file.seek(size + (size & 1), 1)
+                    continue
+                body = file.read(min(size, 40))
+                if len(body) < 2:
+                    return None
+                number = struct.unpack("<H", body[:2])[0]
+                if number == _EXTENSIBLE and len(body) >= 26:
+                    # The extension ends in a 16-byte id whose first two bytes are the real format number.
+                    number = struct.unpack("<H", body[24:26])[0]
+                return number
+    except OSError:
+        return None
+
+
+def _not_pcm(path: Path) -> AudioError:
+    return AudioError(
+        f"{path} is a WAV file with compressed or floating-point audio, which cannot be read here. {CONVERT_HINT}"
+    )
+
+
 def _open(path: Path) -> wave.Wave_read:
     """Open a WAV file for reading, turning every failure into an `AudioError` that says what to do."""
     if not path.exists():
         raise AudioError(f"The recording {path} does not exist.")
     if path.is_dir():
         raise AudioError(f"{path} is a folder, not a recording. Give the path of a WAV file.")
+    if _format_number(path) not in (None, _PCM):
+        raise _not_pcm(path)
     try:
         return wave.open(str(path), "rb")
     except wave.Error as error:
         reason = str(error)
         if "unknown format" in reason or "unknown extended format" in reason:
-            raise AudioError(
-                f"{path} is a WAV file with compressed or floating-point audio, which cannot be read here. "
-                f"{CONVERT_HINT}"
-            ) from None
+            raise _not_pcm(path) from None
         raise AudioError(f"{path} is not a WAV file. {CONVERT_HINT}") from None
     except EOFError:
         raise AudioError(f"{path} is not a complete WAV file. {CONVERT_HINT}") from None
