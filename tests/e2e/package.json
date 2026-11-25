@@ -2,9 +2,9 @@
   "name": "jevacation-e2e",
   "private": true,
   "type": "module",
-  "description": "Browser tests for the stage page and the speech-to-text adapters. Playwright itself is expected to be installed already.",
+  "description": "Browser tests for the stage page and the speech-to-text adapters. Playwright itself is expected to be installed already. `npm test` runs every test file of this folder by name: stage_test_*.mjs, stt_*.mjs (except the helper stt_support.mjs) and real_*.mjs. The helpers stage_fixtures.mjs and stage_mock.mjs do not match.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test 'stage_test_*.mjs' 'stt_!(support).mjs' 'real_*.mjs'"
   },
   "devDependencies": {
     "ws": "^8.18.0"

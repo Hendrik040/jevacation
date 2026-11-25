@@ -90,13 +90,17 @@ function sendFile(response, root, relative) {
  *
  * Options: `stt` is "fake" (the stand-in adapter, the default) or "missing" (404);
  * `greet` is the list of messages sent in answer to the page's hello (default: hello, a show of
- * the cover, an empty composed slot and an ok status), or null to answer nothing.
+ * the cover, an empty composed slot and an ok status), or null to answer nothing;
+ * `ackKeys` (default true) answers every key message at once with a show of cause "key", as the
+ * real director does (director/loop.py, on_key).
  *
  * The result has `url`, `received` (every message from the page, parsed, in order), `hellos`
  * (how many times a page said hello), `greet` (replaceable), `send(message)`,
  * `waitFor(test, ms)` (the first received message, from `after` on, for which `test` is true),
  * `sendRaw(text)`, `drop()` (close every socket), `refuse(on)` (refuse new sockets; the time of
- * every refused attempt is kept in `attempts`), `pages()` and `close()`.
+ * every refused attempt is kept in `attempts`), `pages()`, `holdAcks()` (keep the answers to
+ * keys back, to send other messages before them), `releaseAcks()` (send the answers kept back)
+ * and `close()`.
  */
 export async function startMock(options = {}) {
   const f = fixtures();
@@ -111,6 +115,9 @@ export async function startMock(options = {}) {
     refusing: false,
     attempts: [],
     sent: 0,
+    ackKeys: options.ackKeys !== false,
+    holding: false,
+    held: [],
   };
   const sockets = new Set();
   const waiters = new Set();
@@ -164,6 +171,14 @@ export async function startMock(options = {}) {
             mock.sent += 1;
           }
         }
+        if (message.type === "key" && mock.ackKeys) {
+          const ack = { type: "show", slide: message.slide, cause: "key", rule: "", reason: "", t: 0 };
+          if (mock.holding) mock.held.push(ack);
+          else {
+            ws.send(JSON.stringify(ack));
+            mock.sent += 1;
+          }
+        }
         for (const waiter of [...waiters]) waiter();
       });
     });
@@ -182,6 +197,13 @@ export async function startMock(options = {}) {
     for (const ws of sockets) ws.send(text);
   };
   mock.pages = () => sockets.size;
+  mock.holdAcks = () => {
+    mock.holding = true;
+  };
+  mock.releaseAcks = () => {
+    mock.holding = false;
+    for (const ack of mock.held.splice(0)) mock.send(ack);
+  };
   mock.drop = () => {
     for (const ws of sockets) ws.terminate();
   };
@@ -236,18 +258,33 @@ export async function loadChromium() {
 /**
  * Open the stage page of `mock` in a new browser page and wait until the deck is loaded.
  * `query` is added to the address (for example "?stt=whisper"). Requests to other hosts (the web
- * fonts) are refused at once, so no test waits for the network. Returns the Playwright page, with
- * `page.errors` holding every uncaught error of the page.
+ * fonts) are answered at once with an empty stylesheet, so no test waits for the network. `init` is a function run in the
+ * page before any of its own scripts (for example to replace the browser's speech recognition).
+ * Returns the Playwright page, with `page.errors` holding every uncaught error of the page and
+ * `page.problems` every console error, failed request and error answer from the mock.
  */
-export async function openStage(browser, mock, { query = "", width = 1920, height = 1080, synced = true } = {}) {
+export async function openStage(browser, mock, { query = "", width = 1920, height = 1080, synced = true, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  // Answered with nothing rather than refused: a refused request is logged as an error, and no
+  // scenario here may log one.
   await context.route(
     (url) => url.hostname !== "127.0.0.1",
-    (route) => route.abort(),
+    (route) => route.fulfill({ status: 200, contentType: "text/css", body: "" }),
   );
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.errors = [];
+  page.problems = [];
   page.on("pageerror", (error) => page.errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") page.problems.push(`console error: ${message.text()}`);
+  });
+  page.on("requestfailed", (request) => {
+    page.problems.push(`request failed: ${request.url()}`);
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) page.problems.push(`answer ${response.status()}: ${response.url()}`);
+  });
   await page.goto(`${mock.url}/${query}`);
   await page.waitForFunction(() => window.__stage?.state.ready === true, null, { timeout: 10000 });
   if (synced) await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 5000 });
@@ -292,7 +329,9 @@ export async function shot(page, name) {
 
 /**
  * Run `body(page, mock)` against a fresh mock director and a fresh page, and tidy up afterwards.
- * `options` are those of `startMock` and `openStage` together. Fails when the page threw an error.
+ * `options` are those of `startMock` and `openStage` together. Fails when the page threw an error,
+ * logged a console error, or had a request fail, unless `options.expected` (a regular expression)
+ * matches that problem: a test of a missing file expects its 404.
  */
 export async function withStage(browser, options, body) {
   const mock = await startMock(options);
@@ -301,6 +340,8 @@ export async function withStage(browser, options, body) {
     page = await openStage(browser, mock, options);
     await body(page, mock);
     if (page.errors.length > 0) throw new Error(`The page threw: ${page.errors.join(" | ")}`);
+    const problems = page.problems.filter((problem) => !(options.expected && options.expected.test(problem)));
+    if (problems.length > 0) throw new Error(`The page had problems: ${problems.join(" | ")}`);
   } finally {
     if (page) await page.context().close();
     await mock.close();

@@ -47,10 +47,37 @@ export function micBadge(mic) {
   const detail = str(mic?.detail);
   const engine = str(mic?.engine);
   if (state === "unavailable") return { text: "speech-to-text not available", cls: "error", button: "" };
-  if (state === "starting") return { text: "Microphone is starting", cls: "", button: "" };
+  // While an engine restarts by itself its detail says why ("No microphone was found ..."), and that matters.
+  if (state === "starting") return { text: detail || "Microphone is starting", cls: detail ? "warn" : "", button: "" };
   if (state === "listening") return { text: engine ? `Listening (${engine})` : "Listening", cls: "listening", button: "" };
   if (state === "error") return { text: detail ? `Microphone error: ${detail}` : "Microphone error", cls: "error", button: "Start listening" };
+  if (state === "stopped" && detail) return { text: "Microphone stopped", cls: "error", button: "Start listening" };
   return { text: "Microphone off", cls: "", button: "Start listening" };
+}
+
+/**
+ * The plain message for a microphone that is not listening although the presenter wanted it to,
+ * or null when there is nothing to say. Returns {title, text}. It is shown in full at the bottom of
+ * the screen, where a badge would have to cut it short.
+ */
+export function micNotice(mic) {
+  const state = str(mic?.state);
+  const detail = str(mic?.detail);
+  const keys = "The slide keys still work.";
+  if (state === "unavailable") {
+    return {
+      title: "Speech-to-text is not available.",
+      text: `${detail ? `${detail} ` : ""}Type a line with / instead, or press m to try again. ${keys}`,
+    };
+  }
+  if (state === "error") {
+    return {
+      title: "The microphone is not listening.",
+      text: `${detail || "It could not be started."} Press m to try again. ${keys}`,
+    };
+  }
+  if (state === "stopped" && detail) return { title: "The microphone is not listening.", text: `${detail} ${keys}` };
+  return null;
 }
 
 /**
@@ -59,7 +86,8 @@ export function micBadge(mic) {
  * `actions.listen()` is called by the "Start listening" button, `actions.typed(text)` when a line is
  * sent from the typing box and `actions.closeTyping()` when the box is closed with Escape.
  * The result has `root` (the shadow root), `trayBox` (where ui-tray.js draws), `input` (the typing
- * box), `render(view)` and `renderClock(view)` (only the parts that count down).
+ * box), `render(view)`, `renderClock(view)` (only the parts that count down) and `layout()` (call it
+ * after the tray was drawn: it hides the bottom band when nothing is in it).
  */
 export function createInterface(host, actions) {
   const root = host.attachShadow({ mode: "open" });
@@ -100,9 +128,11 @@ export function createInterface(host, actions) {
   pills.append(sim, offline, mode, paused, manual, hold, mic, listen);
 
   const bottom = el("div", "bottom");
+  const notice = el("div", "notice");
+  notice.setAttribute("role", "status");
   const points = el("div", "points");
   const trayBox = el("div", "tray");
-  bottom.append(points, trayBox);
+  bottom.append(notice, points, trayBox);
 
   const typebox = el("div", "typebox");
   const label = el("label", "", "Type what would be said. Enter sends the line, Escape closes this box.");
@@ -175,7 +205,20 @@ export function createInterface(host, actions) {
       group.append(ul);
       points.append(group);
     }
-    points.hidden = !view.overlay || points.childElementCount === 0;
+    // A microphone that stopped listening is more urgent than the talking points, and takes their place.
+    points.hidden = !view.overlay || points.childElementCount === 0 || !notice.hidden;
+  }
+
+  function renderNotice(view) {
+    const note = micNotice(view.mic);
+    notice.hidden = !note || !(view.overlay || view.tray);
+    notice.replaceChildren();
+    if (note) notice.append(el("b", "", note.title), el("p", "", note.text));
+  }
+
+  /** Hide the band at the bottom when nothing is in it, so it never covers the slide for nothing. */
+  function layout() {
+    bottom.hidden = notice.hidden && points.hidden && trayBox.hidden;
   }
 
   function renderClock(view) {
@@ -188,9 +231,10 @@ export function createInterface(host, actions) {
     top.hidden = !view.overlay;
     const tick = view.tick;
 
-    // Badges. The two that matter with the overlay off stay on their own.
+    // Badges. With the overlay off, the simulated and offline badges stay while the tray is on.
+    // With both off nothing covers the slide: the live windows on the slides say "simulated" themselves.
     sim.hidden = !(view.simulated && (view.overlay || view.tray));
-    offline.hidden = !view.offline;
+    offline.hidden = !view.offline || !(view.overlay || view.tray);
     mode.hidden = !view.overlay;
     mode.textContent = view.mode === "qa" ? "Q&A" : "Talk";
     mode.className = `pill mode ${view.mode === "qa" ? "qa" : "talk"}`;
@@ -224,7 +268,9 @@ export function createInterface(host, actions) {
         totals.textContent = "";
       }
     }
+    renderNotice(view);
     renderPoints(view);
+    layout();
 
     typebox.hidden = !view.typing;
     typeNote.textContent = view.typeNote || "";
@@ -236,5 +282,5 @@ export function createInterface(host, actions) {
     }
   }
 
-  return { root, trayBox, input, render, renderClock };
+  return { root, trayBox, input, render, renderClock, layout };
 }

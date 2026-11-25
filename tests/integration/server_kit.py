@@ -107,12 +107,16 @@ class Rig:
     session: aiohttp.ClientSession
     site: Site
     sockets: list[Any] = field(default_factory=list)
+    started_port: int | None = None
+    """The port the server was started on. TestServer forgets its port when it closes, and a test may
+    still need the address then, to show that nothing answers there any more."""
 
     @property
     def port(self) -> int:
-        """The port the test server listens on."""
-        assert self.server.port is not None
-        return self.server.port
+        """The port the test server listens on, or listened on before it was closed."""
+        port = self.server.port if self.server.port is not None else self.started_port
+        assert port is not None
+        return port
 
     @property
     def authority(self) -> str:
@@ -192,7 +196,7 @@ async def start_rig(
     server = TestServer(app, host="127.0.0.1", port=0)
     await server.start_server(shutdown_timeout=shutdown_timeout)
     session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=WAIT_S))
-    return Rig(director=director, app=app, server=server, session=session, site=site)
+    return Rig(director=director, app=app, server=server, session=session, site=site, started_port=server.port)
 
 
 @contextlib.asynccontextmanager

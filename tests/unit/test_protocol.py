@@ -1167,3 +1167,93 @@ def test_the_page_speaks_the_same_protocol_version_as_the_director() -> None:
 
 def test_the_page_clips_transcript_text_at_the_limit_the_director_enforces() -> None:
     assert _constant_in_page("ui-format.js", "MAX_TEXT_CHARS") == protocol.MAX_TEXT_CHARS
+
+
+# ------------------------------------------------------------ what a page sends, at the edges
+
+
+def test_a_message_longer_than_the_limit_is_refused_before_it_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A huge message is refused by its length, so the JSON reader never builds it (and never runs out of memory)."""
+    raw = '{"type": "pause", "paused": true, "junk": "' + "x" * protocol.MAX_MESSAGE_BYTES + '"}'
+
+    def must_not_be_called(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("the JSON reader was called for a message over the limit")
+
+    monkeypatch.setattr(protocol.json, "loads", must_not_be_called)
+    for message in (raw, raw.encode("utf-8")):
+        text = _refused(message)
+        assert len(text) < 300 and str(protocol.MAX_MESSAGE_BYTES) in text
+
+
+def test_a_message_just_under_the_limit_is_read() -> None:
+    head = '{"type": "pause", "paused": true, "junk": "'
+    raw = head + "x" * (protocol.MAX_MESSAGE_BYTES - len(head) - 2) + '"}'
+    assert len(raw) == protocol.MAX_MESSAGE_BYTES
+    assert parse(raw) == SetPaused(True)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ('{"type": "transcript", "text": "a \\ude42 b", "final": true}', "a � b"),
+        ('{"type": "transcript", "text": "\\ud83d\\ude42 ok", "final": true}', "\U0001f642 ok"),
+        ('{"type": "transcript", "text": "\\ude42\\ud83d", "final": true}', "��"),
+    ],
+)
+def test_lone_surrogates_become_the_replacement_character_and_pairs_stay_whole(raw: str, expected: str) -> None:
+    message = parse(raw)
+    assert isinstance(message, Transcript) and message.text == expected
+    message.text.encode("utf-8")
+
+
+def test_a_surrogate_pair_handed_over_as_two_code_points_is_joined() -> None:
+    message = parse({"type": "transcript", "text": "🙂", "final": True})
+    assert isinstance(message, Transcript) and message.text == "\U0001f642"
+
+
+def test_every_text_a_page_sends_can_be_written_as_utf8() -> None:
+    key = parse('{"type": "key", "action": "goto", "slide": "why\\ud83d"}')
+    assert isinstance(key, Key) and key.slide == "why�"
+    key.slide.encode("utf-8")
+    # A value that must be one of a few words is refused, and the refusal itself can be logged.
+    for raw in (
+        '{"type": "transcript", "text": "a", "final": true, "source": "chrome\\ud83d"}',
+        '{"type": "mode", "mode": "qa\\ud83d"}',
+        '{"type": "key", "action": "next\\ud83d", "slide": "why"}',
+        '{"type": "hello", "page": "stage\\ud83d"}',
+    ):
+        _refused(raw).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"type": "x" * 50_000},
+        {"type": "mode", "mode": "x" * 50_000},
+        {"type": "transcript", "text": "a", "final": True, "source": "x" * 50_000},
+        {"type": "key", "action": "x" * 50_000, "slide": "why"},
+    ],
+)
+def test_a_refusal_never_repeats_a_long_value_in_full(data: dict[str, Any]) -> None:
+    assert len(_refused(data)) < 300
+
+
+def test_parse_raises_only_the_documented_error_when_reading_the_mapping_fails() -> None:
+    class Broken(dict):  # type: ignore[type-arg]
+        def get(self, *args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError("a mapping that cannot be read")
+
+    _refused(Broken(type="pause", paused=True))
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_verdict_of_a_number_that_is_not_finite_is_none(value: float) -> None:
+    assert protocol.verdict(value, make_settings()) is None
+
+
+def test_a_slide_whose_started_is_not_a_number_ranks_last_and_shows_as_null() -> None:
+    message = _tick(answers=make_answers(started={"types": float("nan"), "limits": 0.4}))
+    started = message["answers"]["started"]
+    assert [row["slide"] for row in started][:2] == ["limits", "types"]
+    assert started[1]["p"] is None
+    assert _strict(message) == message

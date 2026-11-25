@@ -1767,3 +1767,59 @@ def test_random_sequences_under_run_keep_the_director_consistent(
     quiet_logs: Any, operations: list[tuple[Any, ...]]
 ) -> None:
     asyncio.run(play(operations, under_run=True))
+
+
+# ------------------------------------------------------------------- stop ends run, whenever it comes
+
+
+async def test_stop_before_run_starts_makes_run_return_at_once(make: Callable[..., Kit]) -> None:
+    """A stop that comes before `run` has taken its first step is not lost: run() returns without asking."""
+    kit = make()
+    await kit.say_words(8)
+    kit.director.stop()
+    await asyncio.wait_for(kit.director.run(), WAIT_S)
+    assert kit.jev.calls == []
+
+
+async def test_stop_wakes_run_from_the_wait_for_the_tick_floor(make: Callable[..., Kit]) -> None:
+    """With a long floor, run() sleeps between requests. A stop must end that sleep, not wait for the clock."""
+    kit = make(settings=make_settings(tick={"floor_s": 30.0}))
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(0.5)
+    assert len(kit.jev.calls) == 1
+    await kit.say_words(8, start=8)  # something new, so run() now waits for the floor
+    await kit.clock.settle()
+    kit.director.stop()
+    # The clock does not move: only the stop can wake run().
+    await asyncio.wait_for(asyncio.shield(task), WAIT_S)
+    assert task.exception() is None and len(kit.jev.calls) == 1
+
+
+async def test_stop_during_a_request_ends_run_after_that_tick(make: Callable[..., Kit]) -> None:
+    kit = make()
+    kit.jev.hold()
+    task = kit.start()
+    await kit.say_words(8)
+    await kit.advance(0.5)
+    await kit.jev.wait_for_request()
+    kit.director.stop()
+    await kit.clock.settle()
+    assert not task.done(), "run() returned while its request was still out"
+    await kit.say_words(8, start=8)
+    kit.jev.release()
+    await asyncio.wait_for(asyncio.shield(task), WAIT_S)
+    assert task.exception() is None
+    assert len(kit.jev.calls) == 1, "run() asked again after stop()"
+    assert len(kit.outbox.of("tick")) == 1, "the tick in progress was not finished and reported"
+
+
+async def test_a_long_unknown_slide_id_is_not_logged_in_full(
+    make: Callable[..., Kit], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A key from a page with another deck is logged, but a page must not be able to fill the log."""
+    kit = make()
+    with caplog.at_level(logging.WARNING, logger="director"):
+        await kit.director.on_key("goto", "x" * 50_000)
+    assert kit.outbox.last("show")["slide"] == SLIDE_IDS[0]
+    assert caplog.records and all(len(record.getMessage()) < 300 for record in caplog.records)

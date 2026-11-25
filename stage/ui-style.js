@@ -4,9 +4,11 @@
  * They are text in a module, not a file, so they can be adopted by the shadow root at once, before
  * the first paint. All sizes are pixels of the 1920 by 1080 frame, which is scaled as a whole.
  *
- * Where things sit, and why: every slide keeps its content between x 128 and 1792 and between
- * y 128 and 920 (measured over all 29 slides). The overlay is a band above y 122. The talking points
- * and the tray sit below y 924, over the footer line, which holds no main content.
+ * Where things sit, and why: every slide keeps its main content between x 128 and 1792 and between
+ * y 128 and about 915 (measured over all 29 slides, the live window of the fan-out slide being the
+ * lowest). The overlay is a band above y 125. The talking points and the tray share one band below
+ * y 939, which covers the footer line (it holds no main content) whole, so no half-hidden line of
+ * text peeks out between two panels. With the overlay and the tray off both bands are gone.
  */
 export const UI_CSS = `
 :host {
@@ -88,33 +90,38 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pill.paused { background: var(--warn); color: #111; }
 .pill.manual { background: #D7263D; display: block; line-height: 30px; max-width: 520px; flex: 0 1 auto; }
 .pill.hold { background: #2F5D8C; font-family: var(--mono); }
-.pill.mic { display: block; line-height: 30px; flex: 0 1 auto; max-width: 420px; }
+.pill.mic { display: block; line-height: 30px; flex: 0 1 auto; max-width: 640px; }
 .pill.mic.listening { background: #1B7F4D; }
+.pill.mic.warn { background: #7A5C00; }
 .pill.mic.error { background: #8C2F39; }
 button.listen { height: 30px; padding: 0 12px; font-size: 19px; font-weight: 600; background: var(--paper); color: #111; border-radius: 4px; white-space: nowrap; flex: none; }
 /* Without the band behind them the badges need their own edge to stay readable on a white slide. */
 .pills.bare .pill { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
 
 /* ---------------------------------------------------------------- bottom: talking points and tray */
-.bottom { position: absolute; left: 16px; right: 16px; bottom: 8px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.points {
-  flex: 0 1 auto; min-width: 0; display: flex; gap: 22px;
-  background: #161616; border-top: 3px solid var(--pink); padding: 8px 14px 10px;
+.bottom {
+  position: absolute; left: 0; top: 939px; width: 1920px; height: 141px;
+  background: #161616; border-top: 3px solid var(--pink);
+  padding: 4px 16px 4px 20px; display: flex; align-items: flex-start; gap: 24px;
 }
+.notice { flex: 0 1 960px; min-width: 0; border-left: 6px solid #D7263D; padding: 2px 0 0 14px; }
+.notice b { display: block; font-size: 23px; line-height: 28px; font-weight: 700; color: var(--paper); }
+.notice p { font-size: 21px; line-height: 25px; color: var(--paper); max-height: 100px; overflow: hidden; }
+.points { flex: 0 1 auto; min-width: 0; display: flex; gap: 22px; padding-top: 2px; }
 .group { min-width: 0; }
 .group + .group { border-left: 2px solid #5A5A5A; padding-left: 20px; }
 .group h4 { font-family: var(--mono); font-size: 18px; line-height: 22px; font-weight: 400; color: var(--pink); text-transform: uppercase; letter-spacing: 0.04em; }
 .group.nice h4 { color: var(--mute); }
 .group ul { list-style: none; display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); column-gap: 22px; }
-.group li { font-size: 21px; line-height: 27px; max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group li { font-size: 21px; line-height: 26px; max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group li .box { display: inline-block; width: 26px; font-family: var(--mono); font-weight: 700; }
 .group li.done { color: var(--mute); }
 .group li.done .box { color: var(--pink); }
 .group.nice li { color: var(--mute); }
 
-.tray { flex: none; margin-left: auto; display: flex; gap: 10px; background: #161616; border-top: 3px solid var(--pink); padding: 6px 10px 10px; }
+.tray { flex: none; margin-left: auto; display: flex; gap: 10px; }
 .cell { position: relative; display: grid; grid-template-columns: auto auto; column-gap: 10px; }
-.cell .cap { grid-column: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 24px; width: 192px; }
+.cell .cap { grid-column: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; height: 22px; width: 192px; }
 .cell .slot { font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.02em; color: var(--mute); white-space: nowrap; }
 .cell .score { font-family: var(--mono); font-size: 20px; font-weight: 700; }
 .cell .mini { grid-column: 1; grid-row: 2; width: 192px; height: 108px; outline: 2px solid #6A6A6A; background: #000; position: relative; }

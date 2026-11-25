@@ -1397,10 +1397,15 @@ def cmd_measure(args: argparse.Namespace) -> int:
     requests (the file is still written). 2: nothing was sent because the command could not
     start: no key, a bad option, a plan above the limit, or no terminal to ask on and no --yes.
     """
-    from .__main__ import load_env_file
+    from .__main__ import _plain, load_env_file
     from .deck import DeckError, load_deck
 
-    load_env_file(Path(".env"))
+    try:
+        load_env_file(Path(".env"))
+    except SettingsError as error:
+        # The message names the file and never quotes it, so there is no key in it to remove.
+        _say(f"Cannot measure: {error}", error=True)
+        return 2
     secret = (os.environ.get(KEY_NAME) or "").strip()
 
     def fail(message: str) -> int:
@@ -1420,7 +1425,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
         passage = pick_passage(deck, args.deck, settings)
         plan = build_plan(deck, settings, passage, sizes=sizes, repeats=args.repeats)
     except (MeasureError, SettingsError, DeckError, OSError) as error:
-        return fail(f"Cannot measure: {error}")
+        return fail(f"Cannot measure: {_plain(error)}")
 
     if not secret:
         return fail(

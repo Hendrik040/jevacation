@@ -53,7 +53,12 @@ from director.measure import (
 )
 from director.questions import build_questions, build_state
 from director.types import JevError, JevResult
-from tests.helpers import make_deck, make_settings
+from tests.helpers import make_deck, make_settings, sent_json
+
+
+def _sent(request: httpx2.Request) -> Any:
+    """The JSON body of a request, whether or not the SDK compressed it."""
+    return sent_json(request.content, request.headers.get("content-encoding"))
 
 REPO = Path(__file__).resolve().parents[2]
 REAL_DECK = REPO / "deck"
@@ -233,11 +238,11 @@ class Wire:
         if special is not None:
             return special
         noul = self.nouls[(number - 1) % len(self.nouls)]
-        return httpx2.Response(200, json=wire_reply(json.loads(request.content), noul=noul))
+        return httpx2.Response(200, json=wire_reply(_sent(request), noul=noul))
 
     @property
     def bodies(self) -> list[dict[str, Any]]:
-        return [json.loads(request.content) for request in self.requests]
+        return [_sent(request) for request in self.requests]
 
 
 def sdk_client(wire: Wire, key: str = "test-key") -> SdkJev:

@@ -11,7 +11,15 @@ One tick is:
 
 A tick starts when the transcript has changed and no request is in progress, the same
 trigger TypeSafe's Intelliprompter cookbook describes. Requests never overlap, and they are
-never closer together than `tick.floor_s`.
+never closer together than `tick.floor_s`. One request at a time is the contract with Jev's
+rate limit, and it holds for direct calls of `tick_once` too: a call made while another tick
+is in progress returns None at once, without asking (the words it would have asked about are
+still new, so the next tick asks about them).
+
+`stop` ends `run` whenever it is called: before `run` has started (then `run` returns at
+once), while it waits or sleeps (it wakes up), or while a request is in flight (it returns
+when that tick is done, which `tick.timeout_s` bounds). A director runs once: after `stop`,
+`run` returns at once.
 
 The loop has to survive anything during a talk. A failed request means "stay". An answer
 that arrives after the presenter changed the slide is dropped. After several failures in a
@@ -98,7 +106,8 @@ class Director:
         self._offer_sent: ComposedOffer | None = None
         self._last_tick: dict[str, Any] | None = None
         self._changed = asyncio.Event()
-        self._running = False
+        self._stopped = asyncio.Event()  # set once by stop() and never cleared, so no stop is ever lost
+        self._ticking = False  # a tick is in progress; a second one does not start
 
     # ------------------------------------------------------------ what a page gets
 
@@ -156,7 +165,7 @@ class Director:
         now = self.clock.now()
         if not self.deck.has_slide(slide):
             # The page and the director disagree about the deck. Bring the page back in line.
-            log.warning("key press reported an unknown slide %r", slide)
+            log.warning("key press reported an unknown slide %r", slide if len(slide) <= 60 else slide[:57] + "...")
             await self._send(protocol.show(slide=self.rules.on_screen, cause="sync", t=now, html=self._showing_html()))
             return
         self.recorder.key(t=now, action=action, slide=slide)
@@ -225,8 +234,7 @@ class Director:
 
     async def run(self) -> None:
         """Tick until `stop` is called. Never raises: a failing tick is logged and the loop goes on."""
-        self._running = True
-        while self._running:
+        while not self._stopped.is_set():
             self._changed.clear()
             try:
                 now = self.clock.now()
@@ -235,7 +243,7 @@ class Director:
                     await self._sync_offer(now)
                 ready_at = max(self._last_request_at + self.settings.tick.floor_s, self._backoff_until)
                 if now < ready_at:
-                    await self.clock.sleep(min(ready_at - now, IDLE_S))
+                    await self._wait(min(ready_at - now, IDLE_S), wake_on_change=False)
                     continue
                 if self._should_ask(now):
                     await self.tick_once()
@@ -246,25 +254,35 @@ class Director:
                 log.exception("a tick failed in an unexpected way; the slide stays where it is")
                 self.failed += 1
                 self._errors_in_row += 1
-                await self._update_health()
-                await self.clock.sleep(IDLE_S)
+                try:
+                    await self._update_health()
+                except Exception:  # noqa: BLE001
+                    log.exception("the page could not be told about the failure")
+                await self._wait(IDLE_S, wake_on_change=False)
                 continue
-            await self._idle(IDLE_S)
+            await self._wait(IDLE_S, wake_on_change=True)
 
     async def _idle(self, seconds: float) -> None:
-        """Wait until something changed, or until `seconds` have passed on the director's clock."""
-        sleeper = asyncio.ensure_future(self.clock.sleep(seconds))
-        waiter = asyncio.ensure_future(self._changed.wait())
+        """Wait until something changed, until `stop` is called, or until `seconds` have passed."""
+        await self._wait(seconds, wake_on_change=True)
+
+    async def _wait(self, seconds: float, *, wake_on_change: bool) -> None:
+        """Sleep `seconds` on the director's clock. `stop` always wakes it; a change does with `wake_on_change`."""
+        if self._stopped.is_set():
+            return
+        waits = [asyncio.ensure_future(self.clock.sleep(seconds)), asyncio.ensure_future(self._stopped.wait())]
+        if wake_on_change:
+            waits.append(asyncio.ensure_future(self._changed.wait()))
         try:
-            await asyncio.wait({sleeper, waiter}, return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
         finally:
-            for task in (sleeper, waiter):
+            for task in waits:
                 task.cancel()
-            await asyncio.gather(sleeper, waiter, return_exceptions=True)
+            await asyncio.gather(*waits, return_exceptions=True)
 
     def stop(self) -> None:
-        """Ask `run` to return after the tick in progress."""
-        self._running = False
+        """Make `run` return: at once when it waits or has not started yet, after the tick when one is in progress."""
+        self._stopped.set()
         self._changed.set()
 
     async def aclose(self) -> None:
@@ -286,10 +304,22 @@ class Director:
         """One tick, when there is something new to ask about. Returns its record, or None when nothing was asked.
 
         This does not wait for `tick.floor_s`: `run` does that. Tests and replays call it directly.
+        While another tick is in progress it returns None at once and asks nothing, so that there is
+        never more than one request to Jev at a time.
         """
+        if self._ticking:
+            return None
         now = self.clock.now()
         if not self._should_ask(now):
             return None
+        self._ticking = True
+        try:
+            return await self._tick(now)
+        finally:
+            self._ticking = False
+
+    async def _tick(self, now: float) -> TickRecord:
+        """The body of `tick_once`, once it is certain that this tick asks."""
 
         on_screen = self.rules.on_screen
         mode = self.rules.mode

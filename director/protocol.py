@@ -22,11 +22,30 @@ Director to page (built by the functions below)
 
 An interim transcript message carries the whole text of the current utterance so far and
 replaces the previous interim text with the same `utterance` number. A final one freezes it.
+
+What `parse` guarantees
+    It raises `ProtocolError` and nothing else, whatever it is given: a message longer than
+    `MAX_MESSAGE_BYTES`, nesting too deep to read, numbers too long to read, or a wrong field.
+    Every text it returns can be written as UTF-8: half of a surrogate pair (valid in JSON, not
+    in UTF-8) becomes U+FFFD, the replacement character, and a whole pair stays the character
+    it encodes, so the words around it survive on their way to Jev, the recording and the pages.
+
+What the builders guarantee
+    Every message they return can be written as strict JSON: no builder returns NaN or an
+    infinity, which `JSON.parse` in the page would refuse. A number that is not finite becomes:
+      - null for a probability (`p`, `coverage`, `fits`, `score`, `still_on_topic` and the other
+        answers, and every number in `evidence`); its verdict is null too. The page shows a dash.
+      - null for `latency_ms`. The page shows "no answer".
+      - null for `t`, the director's clock time of a show or a tick. The page does not read it.
+      - 0 for `hold_s` and `expires_in_s`. The page reads null and 0 alike: no hold, and an
+        offer whose countdown has run out (the director still takes it back itself).
+      - 0 for `cost_usd`.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Collection, Literal, Mapping, Union
 
@@ -39,6 +58,12 @@ VERSION = 1
 
 MAX_TEXT_CHARS = 4000
 """The longest transcript text accepted in one message."""
+
+MAX_MESSAGE_BYTES = 64 * 1024
+"""The longest message accepted from a page. The server refuses longer WebSocket frames too."""
+
+_SHOWN_CHARS = 40
+"""How much of a refused value an error message repeats, so that a log never fills with one message."""
 
 PAGES = ("stage", "bench", "monitor")
 SOURCES = ("chrome", "whisper", "typed", "replay")
@@ -110,15 +135,51 @@ def _field(data: Mapping[str, Any], name: str, kind: type, where: str) -> Any:
     return value
 
 
+def _shown(value: Any) -> str:
+    """A short, printable form of a refused value for an error message."""
+    text = repr(value)
+    return text if len(text) <= _SHOWN_CHARS else text[: _SHOWN_CHARS - 3] + "..."
+
+
 def _one_of(value: str, allowed: tuple[str, ...], name: str, where: str) -> str:
     if value not in allowed:
-        raise ProtocolError(f"{where}: {name} must be one of {', '.join(allowed)}; got {value!r}")
+        raise ProtocolError(f"{where}: {name} must be one of {', '.join(allowed)}; got {_shown(value)}")
     return value
 
 
+def clean_text(text: str) -> str:
+    """`text` with every lone surrogate replaced by U+FFFD, so that it can be written as UTF-8.
+
+    A surrogate pair that arrives as two separate code points is joined into the character it encodes.
+    """
+    try:
+        text.encode("utf-8")
+        return text
+    except UnicodeEncodeError:
+        return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
+def _text(data: Mapping[str, Any], name: str, where: str) -> str:
+    return clean_text(_field(data, name, str, where))
+
+
 def parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
-    """Turn one message from the page into its class. Raises `ProtocolError` on anything unexpected."""
-    if isinstance(raw, (str, bytes)):
+    """Turn one message from the page into its class. Raises `ProtocolError`, and only that, on anything unexpected."""
+    try:
+        return _parse(raw)
+    except ProtocolError:
+        raise
+    except (RecursionError, MemoryError) as error:
+        raise ProtocolError("the message is nested too deeply or is too large to read") from error
+    except Exception as error:  # noqa: BLE001 - the one documented error, whatever a page sends
+        raise ProtocolError(f"the message could not be read ({type(error).__name__})") from error
+
+
+def _parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
+    if isinstance(raw, (str, bytes, bytearray)):
+        # Checked before parsing, so a huge message never reaches the JSON reader.
+        if len(raw) > MAX_MESSAGE_BYTES:
+            raise ProtocolError(f"the message is longer than {MAX_MESSAGE_BYTES} bytes")
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeDecodeError) as error:
@@ -137,23 +198,23 @@ def parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
             raise ProtocolError("hello: page must be a string")
         return Hello(page=_one_of(page, PAGES, "page", "hello"))
     if kind == "transcript":
-        text = _field(data, "text", str, kind)
+        text = _text(data, "text", kind)
         if len(text) > MAX_TEXT_CHARS:
             raise ProtocolError(f"transcript: text is longer than {MAX_TEXT_CHARS} characters")
         final = _field(data, "final", bool, kind)
         utterance = _field(data, "utterance", int, kind) if "utterance" in data else 0
         if utterance < 0:
             raise ProtocolError("transcript: utterance must be zero or more")
-        source = _field(data, "source", str, kind) if "source" in data else "chrome"
+        source = _text(data, "source", kind) if "source" in data else "chrome"
         return Transcript(text=text, final=final, utterance=utterance, source=_one_of(source, SOURCES, "source", kind))
     if kind == "key":
-        action = _one_of(_field(data, "action", str, kind), KEY_ACTIONS, "action", kind)
-        slide = _field(data, "slide", str, kind)
+        action = _one_of(_text(data, "action", kind), KEY_ACTIONS, "action", kind)
+        slide = _text(data, "slide", kind)
         if not slide:
             raise ProtocolError("key: slide must not be empty")
         return Key(action=action, slide=slide)
     if kind == "mode":
-        mode = _one_of(_field(data, "mode", str, kind), ("talk", "qa"), "mode", kind)
+        mode = _one_of(_text(data, "mode", kind), ("talk", "qa"), "mode", kind)
         return SetMode(mode=mode)  # type: ignore[arg-type]
     if kind == "pause":
         return SetPaused(paused=_field(data, "paused", bool, kind))
@@ -161,7 +222,7 @@ def parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
         return AcceptComposed()
     if kind == "dismiss_composed":
         return DismissComposed()
-    raise ProtocolError(f"unknown message type {kind!r}")
+    raise ProtocolError(f"unknown message type {_shown(kind)}")
 
 
 # ------------------------------------------------------------ director to page
@@ -172,7 +233,7 @@ def verdict(p: float | None, settings: Settings) -> Verdict | None:
 
     This is for display only. Each rule reads the number against its own threshold.
     """
-    if p is None:
+    if p is None or not math.isfinite(p):
         return None
     if p >= settings.thresholds.yes_above:
         return "yes"
@@ -181,8 +242,29 @@ def verdict(p: float | None, settings: Settings) -> Verdict | None:
     return "unsettled"
 
 
-def _round(p: float | None) -> float | None:
-    return None if p is None else round(float(p), 4)
+def _finite(x: float | None) -> float | None:
+    """`x` as a float, or None when it is missing or not a finite number."""
+    if x is None:
+        return None
+    value = float(x)
+    return value if math.isfinite(value) else None
+
+
+def _round(p: float | None, digits: int = 4) -> float | None:
+    value = _finite(p)
+    return None if value is None else round(value, digits)
+
+
+def _rank(p: float) -> float:
+    """The sort key of a probability: one that is not a finite number sorts after every real one."""
+    value = _finite(p)
+    return -1.0 if value is None else value
+
+
+def _seconds(x: float) -> float:
+    """A duration that is never negative: zero when it is not a finite number."""
+    value = _finite(x)
+    return 0.0 if value is None else max(0.0, value)
 
 
 def hello(
@@ -227,7 +309,7 @@ def show(*, slide: str, cause: ShowCause, t: float, rule: str = "", reason: str 
     For a composed slide `html` carries its one `<section id="composed">` element, so a page
     that connected after the slide was offered can still draw it.
     """
-    message = {"type": "show", "slide": slide, "cause": cause, "rule": rule, "reason": reason, "t": round(t, 3)}
+    message = {"type": "show", "slide": slide, "cause": cause, "rule": rule, "reason": reason, "t": _round(t, 3)}
     if html:
         message["html"] = html
     return message
@@ -273,7 +355,7 @@ def tick(
     if answers is not None:
         ranked = sorted(
             ((p, slide) for slide in deck.slides if (p := answers.started.get(slide.id)) is not None),
-            key=lambda pair: (-pair[0], pair[1].index),
+            key=lambda pair: (-_rank(pair[0]), pair[1].index),
         )
         for p, slide in ranked[:top]:
             started.append(
@@ -289,7 +371,7 @@ def tick(
         rest = {"count": len(tail), "max": _round(tail[0][0]) if tail else None}
         ranked_blocks = sorted(
             ((p, index, block) for index, block in enumerate(deck.blocks) if (p := answers.blocks.get(block.id)) is not None),
-            key=lambda item: (-item[0], item[1]),
+            key=lambda item: (-_rank(item[0]), item[1]),
         )
         for p, _, block in ranked_blocks[:top]:
             blocks.append({"block": block.id, "label": block.label, "p": _round(p)})
@@ -324,13 +406,13 @@ def tick(
     return {
         "type": "tick",
         "n": record.n,
-        "t": round(record.t, 3),
+        "t": _round(record.t, 3),
         "mode": record.mode,
         "on_screen": record.on_screen,
         "next": next_id,
         "just_said": str(record.state.get("just_said", "")),
         "questions": len(record.question_keys),
-        "latency_ms": None if record.latency_ms is None else round(record.latency_ms, 1),
+        "latency_ms": _round(record.latency_ms, 1),
         "input_tokens": record.input_tokens,
         "simulated": record.simulated,
         "error": record.error,
@@ -341,18 +423,18 @@ def tick(
             "rule": decision.rule,
             "reason": decision.reason,
             "target": decision.target,
-            "evidence": {name: round(float(value), 4) for name, value in decision.evidence.items()},
+            "evidence": {name: _round(value) for name, value in decision.evidence.items()},
         },
         "tray": [
             {"slot": item.slot, "slide": item.slide, "title": item.title, "score": _round(item.score)}
             for item in record.tray
         ],
-        "hold_s": round(max(0.0, hold_s), 2),
+        "hold_s": round(_seconds(hold_s), 2),
         "totals": {
             "ticks": ticks,
             "failed": failed,
             "input_tokens": input_tokens,
-            "cost_usd": round(input_tokens * price / 1_000_000, 6),
+            "cost_usd": _round(input_tokens * price / 1_000_000, 6) or 0.0,
         },
     }
 
@@ -379,7 +461,7 @@ def composed(
             "headline": offer.headline,
             "blocks": list(offer.blocks),
             "html": html,
-            "expires_in_s": round(max(0.0, expires_in_s), 1),
+            "expires_in_s": round(_seconds(expires_in_s), 1),
         },
     }
 

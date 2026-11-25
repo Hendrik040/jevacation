@@ -48,7 +48,8 @@ test("the page address chooses the speech engine, and a typo falls back to the d
 });
 
 test("when the director goes away an offline badge appears, the keys keep working, and after it is back its hello and show are the truth", async () => {
-  await withStage(browser, {}, async (page, mock) => {
+  // Chrome itself logs every refused attempt to reconnect. That is the scenario, not a fault of the page.
+  await withStage(browser, { expected: /^console error: WebSocket connection to '[^']+' failed/ }, async (page, mock) => {
     assert.equal(await shownIn(page, ".pill.offline"), false);
     mock.send(f.show_hook);
     mock.send(f.tick_advance);
@@ -190,7 +191,8 @@ test("after a refused version the page tries again, and a director with the righ
 });
 
 test("without the speech-to-text module the page says so and everything else keeps working", async () => {
-  await withStage(browser, { stt: "missing" }, async (page, mock) => {
+  const missing = /stage\/stt\/index\.js$|^console error: Failed to load resource: the server responded with a status of 404/;
+  await withStage(browser, { stt: "missing", expected: missing }, async (page, mock) => {
     assert.equal(await inUi(page, (root) => root.querySelector(".pill.mic").textContent), "Microphone off");
     await page.keyboard.press("m");
     await page.waitForFunction(() => window.__stage.state.mic.state === "unavailable");
@@ -212,7 +214,9 @@ test("without the speech-to-text module the page says so and everything else kee
 });
 
 test("nonsense from the director is ignored and never breaks the page", async () => {
-  await withStage(browser, {}, async (page, mock) => {
+  // The hostile slide below carries an image with a broken address, on purpose.
+  const brokenImage = /\/x$|^console error: Failed to load resource: the server responded with a status of 404/;
+  await withStage(browser, { expected: brokenImage }, async (page, mock) => {
     mock.sendRaw("this is not JSON");
     mock.sendRaw("[1,2,3]");
     mock.sendRaw("null");

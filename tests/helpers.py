@@ -6,12 +6,37 @@ two layouts, so every rule can be exercised without loading the real talk.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Mapping
 
 from director.config import Settings, settings_from_dict
 from director.types import Block, ChoiceRead, Deck, Headline, Layout, Slide, TalkingPoint, TickAnswers
 
 SLIDE_IDS = ("intro", "price", "types", "limits", "end")
+
+
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+"""The four bytes every zstd frame starts with."""
+
+
+def sent_json(content: bytes, content_encoding: str | None = None) -> Any:
+    """The JSON a client sent to a stand-in for TypeSafe's server.
+
+    The SDK compresses a body of 1024 bytes or more with zstd wherever Python has zstd: from
+    Python 3.14 on, or earlier with the `backports.zstd` package. So a stand-in has to read both
+    forms, or the same test passes on one computer and fails on the next. A body that a server
+    library has already unpacked is read as it is.
+    """
+    encoding = (content_encoding or "").strip().lower()
+    if encoding not in ("", "identity", "zstd"):
+        raise AssertionError(f"a request arrived with the Content-Encoding {content_encoding!r}, which no stand-in reads")
+    if encoding == "zstd" and content.startswith(ZSTD_MAGIC):
+        try:
+            from compression.zstd import decompress  # Python 3.14 and later
+        except ImportError:
+            from backports.zstd import decompress  # the SDK's own fallback on earlier versions
+        content = decompress(content)
+    return json.loads(content)
 
 
 def make_deck() -> Deck:

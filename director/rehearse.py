@@ -1089,21 +1089,21 @@ def cmd_rehearse(
     """
     import asyncio
 
-    from .__main__ import _fail, _settings, load_env_file
+    from .__main__ import _fail, _plain, _settings, load_env_file
     from .config import SettingsError
     from .deck import DeckError, load_deck
     from .jev import make_client
 
-    if not args.simulate:
-        # The key is only needed for a live run. Its value is never printed.
-        load_env_file(Path(".env"))
     try:
+        if not args.simulate:
+            # The key is only needed for a live run. Its value is never printed.
+            load_env_file(Path(".env"))
         settings = _settings(args.settings)
         deck = load_deck(args.deck)
         script_path = Path(args.script) if args.script else Path(args.deck) / "rehearsal.json"
         script = load_script(script_path, deck)
     except (SettingsError, DeckError, ScriptError, OSError) as error:
-        return _fail(f"Cannot rehearse: {error}")
+        return _fail(f"Cannot rehearse: {_plain(error)}")
     if args.wpm is not None and (not math.isfinite(args.wpm) or args.wpm <= 0):
         return _fail(f"Cannot rehearse: --wpm must be a number above 0, but it is {args.wpm:g}.")
 
@@ -1137,7 +1137,7 @@ def cmd_rehearse(
         recorder = Recorder(args.record) if args.record else None
     except OSError as error:
         asyncio.run(close())
-        return _fail(f"Cannot rehearse: the recording cannot be written ({error}).")
+        return _fail(f"Cannot rehearse: the recording cannot be written ({_plain(error)}).")
 
     async def go() -> RehearsalReport:
         try:

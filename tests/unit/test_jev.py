@@ -29,7 +29,7 @@ from director.jev import (
     make_client,
 )
 from director.types import Deck, JevError, JevResult
-from tests.helpers import make_deck, make_settings
+from tests.helpers import make_deck, make_settings, sent_json
 
 TEST_KEY = "test-key-7Qx9"
 """A dummy key. It is distinctive so a test can look for it in messages and logs."""
@@ -95,8 +95,7 @@ class Wire:
     @property
     def bodies(self) -> list[dict[str, Any]]:
         """The JSON body of every request received, in order."""
-        assert all("content-encoding" not in request.headers for request in self.requests), "compressed body"
-        return [json.loads(request.content) for request in self.requests]
+        return [sent_json(request.content, request.headers.get("content-encoding")) for request in self.requests]
 
 
 def sdk_jev(wire: Wire, **options: Any) -> SdkJev:

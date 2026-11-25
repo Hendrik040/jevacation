@@ -1452,3 +1452,69 @@ async def test_the_key_of_a_live_client_never_leaves_the_server_even_when_reques
                 assert MARKER.encode() not in answer
                 assert b"MARKER" not in answer
     assert MARKER not in caplog.text
+
+
+# ------------------------------------------------------------ nothing a page or a message can do stops the show
+
+
+async def test_a_message_that_is_not_json_is_dropped_and_the_hub_carries_on(tmp_path: Path) -> None:
+    """The builders never return NaN, but if one ever did, the hub must log and drop that message, not fail."""
+    async with running(tmp_path) as rig:
+        ws, _ = await hello_page(rig)
+        await asyncio.wait_for(rig.hub.broadcast({"type": "tick", "t": float("nan")}), WAIT_S)
+        assert await rig.hub.send_to(next(iter(rig.hub._pages)), {"type": "tick", "t": float("inf")}) is False  # noqa: SLF001
+        assert len(rig.hub) == 1, "a message that cannot be sent is not the page's fault"
+        assert await drain(ws) == []
+        await ws.send_json({"type": "key", "action": "goto", "slide": "price"})
+        assert (await read_until(ws, "show"))["slide"] == "price"
+
+
+async def test_a_failure_while_handling_one_message_does_not_end_the_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with running(tmp_path) as rig:
+        ws, _ = await hello_page(rig)
+        real = rig.director.handle
+        secret = "the words of the talk that must not be logged in full " * 20
+
+        async def handle_once_badly(message: Any) -> None:
+            if getattr(message, "text", "") == secret:
+                raise RuntimeError("a bug in the director")
+            await real(message)
+
+        monkeypatch.setattr(rig.director, "handle", handle_once_badly)
+        await ws.send_json({"type": "transcript", "text": secret, "final": True, "utterance": 1})
+        await ws.send_json({"type": "key", "action": "goto", "slide": "types"})
+        assert (await read_until(ws, "show"))["slide"] == "types"
+        assert (await rig.health())["pages"] == 1 and not rig.loop_task.done()
+        logged = [record for record in caplog.records if record.name == "director.server"]
+        assert logged, "the failure was not logged"
+        assert all(secret not in record.getMessage() for record in logged)
+
+
+async def test_a_flood_from_one_page_does_not_starve_the_tick_loop(tmp_path: Path) -> None:
+    """A burst of frames is read without waiting; the handler has to let the loop run in between."""
+    async with running(tmp_path) as rig:
+        ws, _ = await hello_page(rig)
+        await ws.send_json({"type": "transcript", "text": ENOUGH_WORDS, "final": True, "utterance": 1})
+        for number in range(300):
+            await ws.send_json({"type": "pause", "paused": number % 2 == 1})
+        tick = await read_until(ws, "tick", timeout=WAIT_S)
+        assert tick["just_said"] == ENOUGH_WORDS
+        assert (await rig.health())["pages"] == 1
+
+
+async def test_shutdown_closes_a_page_that_does_not_answer_the_goodbye(tmp_path: Path) -> None:
+    """A page that never reads cannot hold up Ctrl+C: its connection is cut."""
+    rig = await kit.start_rig(tmp_path, shutdown_timeout=3.0)
+    deaf = await DeafPage.connect(rig.port)
+    try:
+        await until(lambda: len(rig.hub) == 1, what="the page to be connected")
+        started = time.monotonic()
+        await asyncio.wait_for(rig.server.close(), 30.0)
+        took = time.monotonic() - started
+        assert took < server_module.CLOSE_TIMEOUT_S + 1.0, f"shutdown took {took:.1f} s"
+        assert rig.loop_task.done() and rig.loop_task.exception() is None
+    finally:
+        deaf.close()
+        await rig.close()

@@ -25,6 +25,13 @@ const FRAME_H = 1080;
 /** The version of director/protocol.py this page speaks. */
 export const PROTOCOL_VERSION = 1;
 
+/**
+ * How long the page waits for the director to acknowledge a slide key before it listens to the
+ * director's shows again. The director answers every key at once; this only matters when that
+ * answer is lost, so the page can never ignore the director for longer than this.
+ */
+export const KEY_ACK_TIMEOUT_MS = 4000;
+
 const frame = document.getElementById("jv-frame");
 const slidesBox = document.getElementById("jv-slides");
 const host = document.getElementById("jv-ui");
@@ -69,6 +76,9 @@ const state = {
   holdUntil: 0,
   utterance: 0,
   sent: 0,
+  keysPending: 0,
+  keySentAt: 0,
+  ignoredShows: 0,
   mic: { state: "idle", detail: "", engine: speechSetup.engine },
   done: [],
 };
@@ -256,6 +266,8 @@ function onClose() {
   state.connected = false;
   state.synced = false;
   state.offline = true;
+  // Keys pressed now are not sent, so there is nothing to wait for. The next hello is the truth.
+  state.keysPending = 0;
   render();
 }
 
@@ -288,15 +300,41 @@ function onHello(message) {
   state.tick = null;
   state.offer = null;
   state.holdUntil = 0;
+  state.keysPending = 0;
   done.clear();
   state.done = [];
   if (state.ready && state.slides.includes(str(message.on_screen))) showSlide(message.on_screen);
   render();
 }
 
+/**
+ * True when a show from the director must give way to a slide key the presenter pressed.
+ *
+ * The director answers every key with a show whose cause is "key" (director/loop.py, on_key), and
+ * handles messages in order. So while a key is not yet answered, any show that arrives was decided
+ * before the director knew about the key, and obeying it would move the slide away from where the
+ * presenter just put it. The presenter's key wins. Of several quick keys only the answer to the
+ * last one is applied, so the slide does not step back through the earlier ones.
+ */
+function keyWins(message) {
+  if (state.keysPending > 0 && performance.now() - state.keySentAt > KEY_ACK_TIMEOUT_MS) {
+    // The answer was lost. Waiting longer would make the page deaf to the director.
+    state.keysPending = 0;
+  }
+  if (message.cause === "key" && state.keysPending > 0) {
+    state.keysPending -= 1;
+    return state.keysPending > 0;
+  }
+  return state.keysPending > 0;
+}
+
 function onShow(message) {
   const id = str(message.slide);
   if (!state.ready) return;
+  if (keyWins(message)) {
+    state.ignoredShows += 1;
+    return;
+  }
   if (id === COMPOSED) {
     const html = str(message.html) || str(state.offer?.html) || state.composedHtml;
     showComposed(html);
@@ -389,7 +427,10 @@ function navigate(action, target = "") {
   else return false;
   if (to < 0) return false;
   showSlide(ids[to]);
-  send({ type: "key", action, slide: ids[to] });
+  if (send({ type: "key", action, slide: ids[to] })) {
+    state.keysPending += 1;
+    state.keySentAt = performance.now();
+  }
   startHold();
   render();
   return true;
@@ -649,6 +690,7 @@ function outlineOrDeck() {
 function render() {
   ui.render(view());
   tray.render(trayView());
+  ui.layout();
 }
 
 function renderLive() {

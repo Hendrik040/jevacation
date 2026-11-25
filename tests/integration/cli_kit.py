@@ -27,6 +27,8 @@ from typing import Any, Callable, Mapping, Sequence
 
 from aiohttp import web
 
+from tests.helpers import sent_json
+
 REPO = Path(__file__).resolve().parents[2]
 """The repository root: the folder a presenter runs the command from."""
 
@@ -349,7 +351,7 @@ class FakeTypeSafe:
     async def _system_one(self, request: web.Request) -> web.StreamResponse:
         raw = await request.read()
         try:
-            body = json.loads(raw)
+            body = sent_json(raw, request.headers.get("Content-Encoding"))
         except ValueError:
             body = None
         mode = self.mode
