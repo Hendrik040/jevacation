@@ -1,0 +1,587 @@
+{
+  "vocabulary": [
+    "Jev",
+    "TypeSafe",
+    "Noul",
+    "Choice",
+    "Score",
+    "Box",
+    "System One",
+    "Intelliprompter",
+    "CodeRabbit",
+    "krackedtools",
+    "Henni",
+    "Hendrik",
+    "fan-out",
+    "speculative fan-out",
+    "companion Noul",
+    "composite scoring",
+    "confidence-gated routing",
+    "decision model",
+    "typed answers",
+    "guardrail",
+    "threshold",
+    "calibrated",
+    "latency",
+    "tokens",
+    "jaggedness",
+    "sandboxing",
+    "config page",
+    "tick",
+    "LLM",
+    "SDK",
+    "API",
+    "JSON"
+  ],
+  "fixes": {
+    "jeff": "Jev",
+    "jef": "Jev",
+    "geoff": "Jev",
+    "jeb": "Jev",
+    "type safe": "TypeSafe",
+    "types safe": "TypeSafe",
+    "nool": "Noul",
+    "noule": "Noul",
+    "code rabbit": "CodeRabbit",
+    "cracked tools": "krackedtools",
+    "kracked tools": "krackedtools",
+    "crackedtools": "krackedtools",
+    "henny": "Henni",
+    "hennie": "Henni",
+    "fan out": "fan-out",
+    "fanout": "fan-out",
+    "intelli prompter": "Intelliprompter",
+    "intel prompter": "Intelliprompter",
+    "system 1": "System One",
+    "hendrick": "Hendrik"
+  },
+  "slides": {
+    "cover": {
+      "topic": "the opening title of the talk and what the speaker learned wiring TypeSafe's System One model into real software",
+      "listen": false
+    },
+    "hook": {
+      "topic": "these slides being picked live by Jev while the speaker just talks, with no button and no clicker",
+      "points": [
+        {
+          "id": "hook.picked-live",
+          "text": "These slides are being picked live by Jev while the presenter just talks, with no button and no clicker."
+        },
+        {
+          "id": "hook.plain-code",
+          "text": "Jev only answers whether the speaker has started on each slide, and plain code changes the slide."
+        },
+        {
+          "id": "hook.watch-window",
+          "text": "The window on the slide shows what Jev heard, its answers and the rule that fired.",
+          "must": false
+        }
+      ]
+    },
+    "why": {
+      "topic": "why to care: answers in about 100 milliseconds at four cents per million tokens, cheap enough for every event",
+      "points": [
+        {
+          "id": "why.fast",
+          "text": "Most calls take about 100 milliseconds, according to TypeSafe."
+        },
+        {
+          "id": "why.cheap",
+          "text": "The price is about four cents per million input tokens, and output is free because the output is an answer and not text."
+        },
+        {
+          "id": "why.in-the-loop",
+          "text": "Speed and price move judgment out of the chat box and into ordinary code paths, on every request, row or keystroke."
+        },
+        {
+          "id": "why.vendor-numbers",
+          "text": "The speed and price figures are vendor numbers and not the presenter's own measurements.",
+          "must": false
+        }
+      ]
+    },
+    "you": {
+      "topic": "the two groups in the audience, engineers who read the docs and newcomers who heard the hype",
+      "points": [
+        {
+          "id": "you.docs-readers",
+          "text": "Engineers who have read the docs leave with seven patterns to copy and the traps to skip."
+        },
+        {
+          "id": "you.newcomers",
+          "text": "Newcomers who only heard the hype leave with a clear picture of what Jev does and one place in their product to try it."
+        },
+        {
+          "id": "you.same-goal",
+          "text": "Both groups leave with one decision in their own software to hand to Jev.",
+          "must": false
+        }
+      ]
+    },
+    "map": {
+      "topic": "the route of the talk as a funnel that starts wide and narrows to one real story",
+      "points": [
+        {
+          "id": "map.funnel",
+          "text": "The talk is a funnel that starts with a wide idea and ends on a single action for the audience."
+        },
+        {
+          "id": "map.stops",
+          "text": "The route goes from the paradigm through seven quick examples, one live chain and the warnings to one real story.",
+          "must": false
+        }
+      ]
+    },
+    "paradigm": {
+      "topic": "the difference between an LLM that writes a string you must parse and Jev that returns a value to branch on",
+      "points": [
+        {
+          "id": "paradigm.writes-vs-decides",
+          "text": "An LLM gives you a string you have to parse, while Jev gives you a value your code can branch on."
+        },
+        {
+          "id": "paradigm.contract",
+          "text": "The output type is fixed before the model runs, which makes it a contract."
+        },
+        {
+          "id": "paradigm.smart-if",
+          "text": "TypeSafe's own phrase for this is a smart if statement.",
+          "must": false
+        }
+      ]
+    },
+    "primitives": {
+      "topic": "the three answer types: Noul for a yes/no probability, Choice for one option and Score for an ordered scale",
+      "points": [
+        {
+          "id": "primitives.noul",
+          "text": "A Noul is a calibrated yes or no probability between 0 and 1."
+        },
+        {
+          "id": "primitives.choice",
+          "text": "A Choice picks one option from a set that you define."
+        },
+        {
+          "id": "primitives.score",
+          "text": "A Score places something on an ordered scale of levels that you describe in words."
+        },
+        {
+          "id": "primitives.one-request",
+          "text": "Many questions can ride in one request, and each is answered on its own, in parallel, against the same state.",
+          "must": false
+        }
+      ]
+    },
+    "question": {
+      "topic": "the mental model question to carry around: where a human or a hardcoded rule already decides something today",
+      "points": [
+        {
+          "id": "question.where",
+          "text": "Ask where in your software a decision is already being made today by a person or by a hardcoded rule."
+        },
+        {
+          "id": "question.not-add-ai",
+          "text": "The question to ask is not where you could add AI.",
+          "must": false
+        }
+      ]
+    },
+    "bottleneck": {
+      "topic": "the bottleneck where people get stuck: the prompt habit of one big request with text back",
+      "points": [
+        {
+          "id": "bottleneck.practice",
+          "text": "Calling Jev takes five minutes, but seeing a fuzzy task as a handful of typed questions takes practice."
+        },
+        {
+          "id": "bottleneck.prompt-habit",
+          "text": "People arrive with the prompt habit of one big request with text back, and Jev needs small typed questions with the policy in code."
+        },
+        {
+          "id": "bottleneck.reflex",
+          "text": "The docs explain the API well, and what is missing is the reflex.",
+          "must": false
+        }
+      ]
+    },
+    "flow": {
+      "topic": "what happens in one call, left to right: state and named questions go in and typed answers come out",
+      "points": [
+        {
+          "id": "flow.one-request",
+          "text": "One request holds the state to judge and any number of named, typed questions."
+        },
+        {
+          "id": "flow.data-back",
+          "text": "What comes back is data, one typed value per question, with probabilities."
+        },
+        {
+          "id": "flow.code-acts",
+          "text": "Jev never acts, and your code applies the thresholds and takes the action."
+        },
+        {
+          "id": "flow.independent",
+          "text": "Each question is answered independently and in parallel against the same state.",
+          "must": false
+        }
+      ]
+    },
+    "code": {
+      "topic": "the few lines of Python SDK code: a client, a JSON message, one Noul and an if statement",
+      "points": [
+        {
+          "id": "code.state-and-question",
+          "text": "In the Python SDK the state is JSON with named fields, and the question refers to a field by name."
+        },
+        {
+          "id": "code.if-is-yours",
+          "text": "Jev returns a probability, and the if statement that acts on it is yours."
+        },
+        {
+          "id": "code.javascript",
+          "text": "There is a JavaScript SDK too.",
+          "must": false
+        }
+      ]
+    },
+    "split": {
+      "topic": "the split between judgment and policy: one judgment per question, policy kept in code, and thresholds at 0.7 and 0.3",
+      "points": [
+        {
+          "id": "split.one-judgment",
+          "text": "Each question should hold one judgment, so a question with an and in it is really two questions."
+        },
+        {
+          "id": "split.policy-in-code",
+          "text": "Jev says how likely something is and code says what happens, so changing policy is a code review and not a prompt rewrite."
+        },
+        {
+          "id": "split.middle",
+          "text": "Above 0.7 act and below 0.3 do not, and in between the answer is unsettled, so fall back or ask a person."
+        },
+        {
+          "id": "split.tune",
+          "text": "The 0.7 and 0.3 thresholds are TypeSafe's suggested starting points, to be tuned on your own cases.",
+          "must": false
+        }
+      ]
+    },
+    "ex-sorting": {
+      "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor, as on krackedtools.dev",
+      "points": [
+        {
+          "id": "ex-sorting.score-and-sort",
+          "text": "Jev scores each item for the visitor and plain code sorts the homepage by that score."
+        },
+        {
+          "id": "ex-sorting.no-ranking-model",
+          "text": "No ranking model and no rules table are needed.",
+          "must": false
+        },
+        {
+          "id": "ex-sorting.krackedtools",
+          "text": "The presenter's own site, krackedtools.dev, reorders its homepage this way.",
+          "must": false
+        }
+      ]
+    },
+    "ex-simulation": {
+      "topic": "the simulation example: the Henni pet picking its next move from a fixed set of actions in a loop",
+      "points": [
+        {
+          "id": "ex-simulation.fixed-set",
+          "text": "Jev gets the pet's state and picks the next action from a fixed set."
+        },
+        {
+          "id": "ex-simulation.loop",
+          "text": "Repeating that choice in a loop makes behaviour emerge without a game engine."
+        },
+        {
+          "id": "ex-simulation.safe-and-cheap",
+          "text": "Because the set is fixed nothing can go off the rails, and the choice is fast and cheap enough to make on every tick.",
+          "must": false
+        }
+      ]
+    },
+    "ex-ui": {
+      "topic": "the UI generation example: an interface that selects which known component fits the user instead of drawing markup",
+      "points": [
+        {
+          "id": "ex-ui.select",
+          "text": "Jev does not draw the interface, it picks which of your known components fits what the user wants, and code renders it."
+        },
+        {
+          "id": "ex-ui.tested-parts",
+          "text": "The parts already exist and are already tested, unlike markup written by a model.",
+          "must": false
+        },
+        {
+          "id": "ex-ui.same-as-deck",
+          "text": "The same idea drives this deck, which shows known parts picked live.",
+          "must": false
+        }
+      ]
+    },
+    "ex-factory": {
+      "topic": "the build factory example: routing in a software factory, where something has to decide which pipeline step runs next",
+      "points": [
+        {
+          "id": "ex-factory.next-step",
+          "text": "In a software factory, deciding which step runs next is a Choice made in milliseconds, with a log."
+        },
+        {
+          "id": "ex-factory.known-options",
+          "text": "Routing is a decision with a known set of options, which is exactly the shape Jev handles."
+        },
+        {
+          "id": "ex-factory.llm-cost",
+          "text": "Agent pipelines burn many slow, expensive LLM calls on routing.",
+          "must": false
+        }
+      ]
+    },
+    "ex-guardrails": {
+      "topic": "the guardrails example: a yes/no gate on a reply, with a threshold dial you control and can move tomorrow",
+      "points": [
+        {
+          "id": "ex-guardrails.gate",
+          "text": "A guardrail is a yes or no question about an output that returns a probability."
+        },
+        {
+          "id": "ex-guardrails.threshold",
+          "text": "You choose the threshold and can move it later without retraining."
+        },
+        {
+          "id": "ex-guardrails.calibrated",
+          "text": "The number is calibrated, so a threshold means something, and it lives in your config where you can audit it.",
+          "must": false
+        }
+      ]
+    },
+    "ex-security": {
+      "topic": "the security example: checking risky input or risky commands before they run, as one check among several defences",
+      "points": [
+        {
+          "id": "ex-security.check-before-run",
+          "text": "The same gate can check risky input or risky actions before they run."
+        },
+        {
+          "id": "ex-security.not-only-defence",
+          "text": "It is one check among several, alongside permissions and sandboxing, and never the only line of defence."
+        },
+        {
+          "id": "ex-security.adversarial",
+          "text": "TypeSafe's own docs list adversarial content as a weak spot to test thoroughly.",
+          "must": false
+        }
+      ]
+    },
+    "ex-breakdown": {
+      "topic": "the breaking it down example: one fuzzy question about a support ticket decomposed into four small ones",
+      "points": [
+        {
+          "id": "ex-breakdown.four-questions",
+          "text": "A fuzzy question such as what to do with a ticket is really four small decisions, combined by rules in code."
+        },
+        {
+          "id": "ex-breakdown.debug-alone",
+          "text": "Each small question can be tested and debugged alone, so when one is wrong you know which one to fix."
+        },
+        {
+          "id": "ex-breakdown.cure",
+          "text": "Breaking a task down like this is the cure for the bottleneck.",
+          "must": false
+        }
+      ]
+    },
+    "chain": {
+      "topic": "the chain of route, then gate, then pick: three earlier patterns linked together for one failed build",
+      "points": [
+        {
+          "id": "chain.three-links",
+          "text": "Routing, a gate and picking a known fix are chained to handle one failed build."
+        },
+        {
+          "id": "chain.testable",
+          "text": "Each link of the chain is small enough to test on its own.",
+          "must": false
+        },
+        {
+          "id": "chain.seen-before",
+          "text": "The three links of the chain are patterns from the thought examples.",
+          "must": false
+        }
+      ]
+    },
+    "speculative": {
+      "topic": "speculative fan-out: putting follow-up questions in the same request before you know you need them, saving a round trip",
+      "points": [
+        {
+          "id": "speculative.same-request",
+          "text": "Put the follow-up questions in the same request as the question that decides whether they matter."
+        },
+        {
+          "id": "speculative.code-ignores",
+          "text": "Code reads the extra answers only if they turn out to matter and ignores them otherwise."
+        },
+        {
+          "id": "speculative.parallel",
+          "text": "Questions run in parallel, so extra ones barely change the response time and you save a round trip."
+        },
+        {
+          "id": "speculative.second-request",
+          "text": "A second request is needed only when code needs an answer to build the next state or fetch evidence.",
+          "must": false
+        }
+      ]
+    },
+    "fanout-live": {
+      "topic": "how this deck works on every tick: the last seconds of speech sent with one yes/no per slide",
+      "points": [
+        {
+          "id": "fanout-live.every-tick",
+          "text": "On every tick the last few seconds of speech go to Jev with one yes or no question per slide, in one request."
+        },
+        {
+          "id": "fanout-live.two-ticks",
+          "text": "Code wants two agreeing ticks before it changes the slide, and staying put is the default."
+        },
+        {
+          "id": "fanout-live.waste",
+          "text": "Most of the answers are thrown away, and at this price that waste is the design.",
+          "must": false
+        },
+        {
+          "id": "fanout-live.intelliprompter",
+          "text": "The loop builds on TypeSafe's Intelliprompter cookbook, which ticks off talking points from a live transcript.",
+          "must": false
+        }
+      ]
+    },
+    "patterns": {
+      "topic": "the six documented TypeSafe patterns inside the loop, such as the companion Noul, confidence gating and composite scoring",
+      "points": [
+        {
+          "id": "patterns.all-documented",
+          "text": "Every part of the loop that drives this deck is one of the six patterns documented by TypeSafe."
+        },
+        {
+          "id": "patterns.confidence-gating",
+          "text": "Confidence gating means the slide stays when an answer falls between 0.3 and 0.7.",
+          "must": false
+        },
+        {
+          "id": "patterns.next-tick-agrees",
+          "text": "One confident answer never moves a slide on its own, because the next tick has to agree.",
+          "must": false
+        }
+      ]
+    },
+    "demo": {
+      "topic": "the live lightning demo: one failed-build message pasted in and three answers back at once, with measured latency",
+      "points": [
+        {
+          "id": "demo.single-call",
+          "text": "A failed build message goes in, and the route, gate and pick answers come back together from a single call."
+        },
+        {
+          "id": "demo.latency",
+          "text": "The measured latency and cost of the call are shown."
+        },
+        {
+          "id": "demo.middle",
+          "text": "When the gate lands between 0.3 and 0.7, the fallback for the unsettled middle takes over."
+        },
+        {
+          "id": "demo.rule-fired",
+          "text": "The rule that fired is shown in plain code.",
+          "must": false
+        }
+      ]
+    },
+    "not-for": {
+      "topic": "where Jev is the wrong tool: writing prose, facts it would have to know, maths, counting and dates",
+      "points": [
+        {
+          "id": "not-for.writing",
+          "text": "Jev returns answers and not prose, so let it pick from candidates that something else wrote."
+        },
+        {
+          "id": "not-for.facts",
+          "text": "Jev judges only what you show it and is not a knowledge base, so put the facts in the state."
+        },
+        {
+          "id": "not-for.maths",
+          "text": "Maths, counting and dates are listed weak spots, so keep the arithmetic in code."
+        },
+        {
+          "id": "not-for.plain-if",
+          "text": "When a rule is exact, a plain if is cheaper, faster and clearer than Jev.",
+          "must": false
+        }
+      ]
+    },
+    "avoid": {
+      "topic": "three mistakes to avoid: one giant decision hiding four, no plan for the unsettled middle, and reaching for a model needlessly",
+      "points": [
+        {
+          "id": "avoid.giant-decision",
+          "text": "One giant question that hides several decisions cannot be debugged when it is wrong."
+        },
+        {
+          "id": "avoid.no-middle-plan",
+          "text": "Decide what happens between the thresholds before you ship, instead of treating 0.55 like a yes."
+        },
+        {
+          "id": "avoid.rule-would-do",
+          "text": "Do not reach for Jev where a rule would do, and start from the decision instead of from the tool.",
+          "must": false
+        }
+      ]
+    },
+    "measure": {
+      "topic": "measuring the decision instead of the demo: how often it was right, how fast and how much it costs",
+      "points": [
+        {
+          "id": "measure.right",
+          "text": "Measure how often the decision was correct on cases you did not tune on, with a small labelled set per question."
+        },
+        {
+          "id": "measure.fast-and-cost",
+          "text": "Measure latency from your own server and cost per call and per user action, then compare with what the rule or the human cost."
+        },
+        {
+          "id": "measure.dashboard",
+          "text": "Because every answer is typed, each of these measures is a number you can put on a dashboard.",
+          "must": false
+        }
+      ]
+    },
+    "coderabbit": {
+      "topic": "the CodeRabbit story: customers getting stuck on the config page, and one text box that builds it on demand",
+      "points": [
+        {
+          "id": "coderabbit.stuck",
+          "text": "CodeRabbit customers kept getting stuck on the config page."
+        },
+        {
+          "id": "coderabbit.text-box",
+          "text": "Instead of another page of options there is one text box where you say what you want, and the config page is built on demand."
+        },
+        {
+          "id": "coderabbit.three-steps",
+          "text": "The lesson is to talk to users, find where developer experience lags and drop a decision into that one spot."
+        }
+      ]
+    },
+    "wrap": {
+      "topic": "the wrap-up: the final ask before people leave, the link to the repo and the invitation to ask questions",
+      "points": [
+        {
+          "id": "wrap.one-decision",
+          "text": "Before you leave, name one decision in your software that a human or a hardcoded rule makes today."
+        }
+      ]
+    }
+  }
+}

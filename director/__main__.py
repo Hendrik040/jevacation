@@ -74,6 +74,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from .loop import Director
     from .recorder import Recorder
     from .server import build_app
+    from .types import JevError
 
     load_env_file(Path(".env"))
     try:
@@ -86,12 +87,21 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if not (stage_dir / "index.html").is_file():
         return _fail(f"Cannot start: the stage page is missing ({stage_dir / 'index.html'}).")
 
-    client = make_client(deck, settings, simulate=args.simulate)
     started = datetime.datetime.now().astimezone()
     record_path: Path | None = None
     if not args.no_record:
         record_path = Path(args.record) if args.record else Path("recordings") / f"{started:%Y%m%d-%H%M%S}.jsonl"
-    recorder = Recorder(record_path)
+    try:
+        recorder = Recorder(record_path)
+    except OSError as error:
+        return _fail(f"Cannot start: the recording cannot be written ({error}). Run with --no-record to go without one.")
+    try:
+        client = make_client(deck, settings, simulate=args.simulate)
+    except JevError as error:
+        # A key that is set but cannot be used. Starting on the simulated client instead would
+        # hide that from someone who expects Jev, so this stops and says why.
+        recorder.close()
+        return _fail(f"Cannot start: {error}")
     director = Director(deck, settings, client, recorder=recorder)
     recorder.meta(
         settings=settings,
@@ -113,7 +123,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print(f"Recording:   {record_path if record_path is not None else 'off'}")
     print("Keys:        arrows change the slide, space pauses, q is Q&A mode, o overlay, t tray, m microphone, ? help")
     print("Stop with Ctrl+C.")
-    web.run_app(app, host=args.host, port=args.port, print=None, handle_signals=True)
+    try:
+        web.run_app(app, host=args.host, port=args.port, print=None, handle_signals=True)
+    except OSError as error:
+        # Most often the port is taken by a director that is still running in another terminal.
+        return _fail(
+            f"Cannot listen on {args.host}, port {args.port}: {error}. "
+            "If another director is still running, stop it, or choose another port with --port."
+        )
     return 0
 
 

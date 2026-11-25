@@ -1,0 +1,357 @@
+{
+  "blocks": [
+    {
+      "id": "price",
+      "kind": "stat",
+      "topic": "what a call to Jev costs",
+      "label": "Price",
+      "text": "$0.042",
+      "detail": "Per million input tokens. Output tokens are free.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    },
+    {
+      "id": "speed",
+      "kind": "stat",
+      "topic": "how fast Jev answers",
+      "label": "Speed",
+      "text": "~100 ms",
+      "detail": "How long most calls take, per TypeSafe.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    },
+    {
+      "id": "request-limit",
+      "kind": "stat",
+      "topic": "how much text fits in one request to Jev",
+      "label": "Request limit",
+      "text": "64k",
+      "detail": "Tokens in one request. A single question holds up to 32k.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "batch-cheaper",
+      "kind": "stat",
+      "topic": "whether asking many questions in one request saves money",
+      "label": "Cheaper in one call",
+      "text": "12.2x",
+      "detail": "13 questions in one call instead of 13 calls, per TypeSafe.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    },
+    {
+      "id": "batch-faster",
+      "kind": "stat",
+      "topic": "whether asking many questions in one request saves time",
+      "label": "Faster in one call",
+      "text": "11.8x",
+      "detail": "13 questions in one call instead of 13 calls, per TypeSafe.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    },
+    {
+      "id": "many-questions",
+      "kind": "fact",
+      "topic": "how many questions one request to Jev can hold",
+      "label": "Questions per request",
+      "text": "One request holds a state and any number of named questions.",
+      "detail": "They are evaluated independently and in parallel.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "noul",
+      "kind": "fact",
+      "topic": "the yes/no answer type, Noul",
+      "label": "Noul",
+      "text": "A yes/no probability from 0 to 1.",
+      "detail": "Example: Does this message express urgency?",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "choice",
+      "kind": "fact",
+      "topic": "the answer type that picks one option, Choice",
+      "label": "Choice",
+      "text": "One option from a set you define.",
+      "detail": "A Choice takes up to 255 options.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "score",
+      "kind": "fact",
+      "topic": "the answer type that rates on a scale, Score",
+      "label": "Score",
+      "text": "A level on an ordered scale you describe.",
+      "detail": "A Score takes up to 10 levels.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "audio",
+      "kind": "caveat",
+      "topic": "whether Jev can take audio or video as input",
+      "label": "Audio and video",
+      "text": "Audio and video are not supported natively.",
+      "detail": "This deck turns speech into text first.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "thresholds",
+      "kind": "fact",
+      "topic": "which thresholds turn a probability into a yes or a no",
+      "label": "Starting thresholds",
+      "text": "TypeSafe suggests starting at 0.7 for yes and 0.3 for no.",
+      "detail": "Tune them on your own cases.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "middle",
+      "kind": "caveat",
+      "topic": "what to do when an answer is neither a clear yes nor a clear no",
+      "label": "The unsettled middle",
+      "text": "Between 0.3 and 0.7 the answer is unsettled.",
+      "detail": "Give that band its own outcome: a fallback or a person.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "no-text",
+      "kind": "caveat",
+      "topic": "whether Jev can write text",
+      "label": "Writing",
+      "text": "Jev is not trained to generate text.",
+      "detail": "Instead: let Jev pick from candidates something else wrote.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "maths",
+      "kind": "caveat",
+      "topic": "whether Jev can do arithmetic, count or compare dates",
+      "label": "Maths, counting, dates",
+      "text": "Listed weak spots. Keep the arithmetic in code.",
+      "detail": "Instead: one question per item, then count in code.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "wording",
+      "kind": "caveat",
+      "topic": "how exactly a question to Jev has to be worded",
+      "label": "Literal reading",
+      "text": "Jev answers the question you wrote, not the one you meant.",
+      "detail": "Double negatives make answers less reliable.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "first-option",
+      "kind": "caveat",
+      "topic": "whether the order of the options changes a Choice",
+      "label": "Option order",
+      "text": "A Choice leans toward its first option.",
+      "detail": "Reorder the options and check that the answer stays the same.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "large-state",
+      "kind": "caveat",
+      "topic": "how much context to send along with the questions",
+      "label": "Large state",
+      "text": "Accuracy falls as the state grows with unrelated content.",
+      "detail": "Include only the context the questions need.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "llm-or-jev",
+      "kind": "fact",
+      "topic": "how Jev differs from a language model",
+      "label": "An LLM writes. Jev decides.",
+      "text": "An LLM gives you a string you have to parse.",
+      "detail": "Jev gives you a value your code can branch on.",
+      "source": "This talk"
+    },
+    {
+      "id": "find-decision",
+      "kind": "step",
+      "topic": "where in a product to try Jev first",
+      "label": "Find one decision",
+      "text": "Find a decision a human or a hardcoded rule makes today.",
+      "detail": "That is where you start.",
+      "source": "This talk"
+    },
+    {
+      "id": "sdk",
+      "kind": "step",
+      "topic": "which SDKs or programming languages work with Jev",
+      "label": "SDKs",
+      "text": "There are Python and JavaScript SDKs.",
+      "detail": "pip install typesafe-sdk. The model is called jev-latest.",
+      "source": "TypeSafe docs"
+    },
+    {
+      "id": "one-judgment",
+      "kind": "step",
+      "topic": "how to break a task into questions for Jev",
+      "label": "One judgment per question",
+      "text": "If a question has an \"and\" in it, it is two questions.",
+      "detail": "Small questions are the ones you can test.",
+      "source": "This talk"
+    },
+    {
+      "id": "deck-fanout",
+      "kind": "fact",
+      "topic": "what this slide deck asks Jev while the presenter talks",
+      "label": "One request per tick",
+      "text": "One yes/no question per slide in every request.",
+      "detail": "It carries the last few seconds of what was said.",
+      "source": "This talk"
+    },
+    {
+      "id": "deck-rules",
+      "kind": "fact",
+      "topic": "who decides that a slide changes, Jev or code",
+      "label": "Rules in code",
+      "text": "Jev returns probabilities and never acts.",
+      "detail": "Plain code decides whether the slide changes.",
+      "source": "This talk"
+    },
+    {
+      "id": "deck-ticks",
+      "kind": "fact",
+      "topic": "what stops this deck from jumping to a wrong slide",
+      "label": "Two agreeing ticks",
+      "text": "Code wants two agreeing ticks before the slide moves.",
+      "detail": "Staying on the current slide is the default.",
+      "source": "This talk"
+    },
+    {
+      "id": "deck-cookbook",
+      "kind": "fact",
+      "topic": "what this deck's listening loop is built on",
+      "label": "The starting point",
+      "text": "The loop starts from TypeSafe's Intelliprompter cookbook.",
+      "detail": "It ticks off talking points from a live transcript.",
+      "source": "This talk"
+    },
+    {
+      "id": "gate",
+      "kind": "fact",
+      "topic": "using Jev as a guardrail on the output of another model",
+      "label": "A gate with a dial",
+      "text": "Ask a yes/no question about an output and get a probability.",
+      "detail": "You choose the threshold, and you can move it tomorrow.",
+      "source": "This talk"
+    },
+    {
+      "id": "defence",
+      "kind": "caveat",
+      "topic": "whether Jev is enough as a security control",
+      "label": "One check among several",
+      "text": "A gate is one check among several, not the only line of defence.",
+      "detail": "Keep permissions and sandboxing. A gate never replaces them.",
+      "source": "This talk"
+    },
+    {
+      "id": "adversarial",
+      "kind": "caveat",
+      "topic": "whether hostile input can trick Jev",
+      "label": "Adversarial content",
+      "text": "Adversarial content can move an answer.",
+      "detail": "TypeSafe's docs list it as a weak spot to test thoroughly.",
+      "source": "TypeSafe docs, model jaggedness"
+    },
+    {
+      "id": "measure-right",
+      "kind": "step",
+      "topic": "how to check that Jev's answers are correct",
+      "label": "Right?",
+      "text": "How often was the decision correct, on cases you did not tune on.",
+      "detail": "Keep a small labelled set per question.",
+      "source": "This talk"
+    },
+    {
+      "id": "measure-yourself",
+      "kind": "step",
+      "topic": "how to measure speed and cost in your own setup",
+      "label": "How fast? How much?",
+      "text": "Measure latency per call from your own server.",
+      "detail": "Then cost per call and per user action.",
+      "source": "This talk"
+    },
+    {
+      "id": "calibration",
+      "kind": "fact",
+      "topic": "whether Jev's probabilities can be trusted",
+      "label": "Calibration",
+      "text": "TypeSafe says its models are trained for calibrated decisions.",
+      "detail": "That does not guarantee that an individual answer is correct.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    },
+    {
+      "id": "stability",
+      "kind": "fact",
+      "topic": "whether the same question gets the same answer every time",
+      "label": "Repeated calls",
+      "text": "TypeSafe says answers are stable across repeated evaluations.",
+      "source": "TypeSafe docs",
+      "flag": "vendor claim"
+    }
+  ],
+  "headlines": [
+    {
+      "id": "numbers",
+      "text": "The Numbers",
+      "when": "the question asks for figures such as price, speed or limits"
+    },
+    {
+      "id": "what-you-get",
+      "text": "What Jev Gives You",
+      "when": "the question asks what Jev returns, or how Jev differs from a language model"
+    },
+    {
+      "id": "thresholds",
+      "text": "From Probability To Decision",
+      "when": "the question asks about thresholds, or about answers that are not clear"
+    },
+    {
+      "id": "weak-spots",
+      "text": "Where To Be Careful",
+      "when": "the question asks what Jev is bad at, or where it is the wrong tool"
+    },
+    {
+      "id": "guardrails",
+      "text": "Gates And Guardrails",
+      "when": "the question asks about security, attacks or guardrails"
+    },
+    {
+      "id": "measuring",
+      "text": "Measure It Yourself",
+      "when": "the question asks how reliable Jev is, or how to test it"
+    },
+    {
+      "id": "getting-started",
+      "text": "How To Start",
+      "when": "the question asks how to begin using Jev"
+    },
+    {
+      "id": "this-deck",
+      "text": "How This Deck Works",
+      "when": "the question asks how these slides are being picked"
+    }
+  ],
+  "layouts": [
+    {
+      "id": "numbers",
+      "when": "the answer is two or three figures",
+      "kinds": [
+        "stat"
+      ],
+      "min_blocks": 2,
+      "max_blocks": 3
+    },
+    {
+      "id": "rows",
+      "when": "the answer is a short list of facts, steps or warnings",
+      "kinds": [],
+      "min_blocks": 2,
+      "max_blocks": 4
+    }
+  ]
+}
