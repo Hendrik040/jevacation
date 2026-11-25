@@ -532,7 +532,7 @@ async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_
 
     # With other settings the replay still runs, and says which settings differ.
     other = tmp_path / "other.toml"
-    other.write_text("[thresholds]\nnext_started = 0.9\n", encoding="utf-8")
+    other.write_text("[thresholds]\nnext_started = 0.8\n", encoding="utf-8")
     again = run_cli(["replay", str(record), "--settings", str(other)])
     assert again.code == 0, again.text
     assert_no_traceback(again.text)

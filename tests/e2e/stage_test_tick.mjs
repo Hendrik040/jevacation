@@ -192,6 +192,11 @@ test("a tick fills the tray with live copies of the slides, each with its score"
       assert.equal(copy.elements, true, "the copy is the slide's whole DOM, not a picture of it");
     }
     assert.equal(await page.evaluate(() => document.querySelectorAll("#hook").length), 1);
+    // The hook slide has a live window. Its copy in the tray shows the same live numbers as the slide.
+    assert.deepEqual(
+      await page.evaluate(() => [...document.querySelectorAll('#jv-ui > .jv-mini [data-live="answers"] .prob')].map((p) => p.textContent)),
+      ["0.31", "0.91", "0.22"],
+    );
 
     // After a slide change, and before the next tick, the tray must not show options for the old slide.
     mock.send(f.show_why);
@@ -510,6 +515,8 @@ test("the overlay, the talking points and the tray never cover a headline, on an
     mock.send(f.tick_qa);
     mock.send(f.composed_offer);
     await settle(page, mock);
+    // The final place of everything is what counts, not a frame in the middle of an entrance animation.
+    await page.addStyleTag({ content: ".in { animation: none !important; }" });
     const report = await page.evaluate(() => {
       const root = document.getElementById("jv-ui").shadowRoot;
       const hits = [];
@@ -555,10 +562,11 @@ test("the interface is out of reach of the deck's stylesheet, and its text is la
         band: root.querySelector(".top").getBoundingClientRect().bottom,
         trayTop: root.querySelector(".tray").getBoundingClientRect().top,
         pointsTop: root.querySelector(".points").getBoundingClientRect().top,
-        clipped: [".heard", ".decision", ".bars"].filter((selector) => {
+        clipped: [".heard", ".decision"].filter((selector) => {
           const node = root.querySelector(selector);
           return node.scrollHeight > node.clientHeight + 1;
         }),
+        lastBar: Math.max(...[...root.querySelectorAll(".bar .track")].map((track) => track.getBoundingClientRect().bottom)),
       };
     });
     assert.ok(!look.font.includes("VT323"), look.font);
@@ -569,5 +577,6 @@ test("the interface is out of reach of the deck's stylesheet, and its text is la
     assert.ok(look.trayTop >= 920, `the tray starts at ${look.trayTop}`);
     assert.ok(look.pointsTop >= 920, `the talking points start at ${look.pointsTop}`);
     assert.deepEqual(look.clipped, [], "nothing in the band is cut off");
+    assert.ok(look.lastBar <= look.band, `the last bar ends at ${look.lastBar}, inside the band`);
   });
 });

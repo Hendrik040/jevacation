@@ -50,6 +50,9 @@ PRICE_COVERED = {"price.per_million": 1.0, "price.output_free": 1.0}
 TWO_STATS = {"b-price": 0.9, "b-speed": 0.8}
 """Two blocks of the kind `stat`, both clearly about the question."""
 
+DASHES = (chr(0x2014), chr(0x2013))
+"""The em-dash and the en-dash, which text shown to a person must not contain."""
+
 
 def below(x: float) -> float:
     """The nearest number below `x`."""
@@ -63,7 +66,8 @@ def above(x: float) -> float:
 
 def new(on: str = "price", mode: str = "talk", *, now: float = 0.0, deck: Deck | None = None, **sections: Any) -> Rules:
     """A `Rules` on the small deck, with some settings replaced, for example `thresholds={"next_ticks": 1}`."""
-    return Rules(deck or make_deck(), make_settings(**sections), on_screen=on, mode=mode, now=now)  # type: ignore[arg-type]
+    settings = make_settings(**sections)
+    return Rules(deck or make_deck(), settings, on_screen=on, mode=mode, now=now)  # type: ignore[arg-type]
 
 
 def repeat(rules: Rules, answer: TickAnswers, times: int, *, end: float = T0, step: float = 1.0) -> list[Decision]:
@@ -140,7 +144,7 @@ def test_rule_ids_lists_every_rule_once_with_no_answer_and_stale_last() -> None:
 def test_every_summary_is_a_plain_sentence(rule: Any) -> None:
     assert rule.summary.endswith(".")
     assert rule.summary[0].isupper() or rule.summary.split()[0] in ("handing_off", "still_on_topic")
-    assert "—" not in rule.summary and "–" not in rule.summary
+    assert not any(dash in rule.summary for dash in DASHES)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -576,7 +580,9 @@ def changed_at_50(cause: str) -> Rules:
 
 
 @pytest.mark.parametrize("cause", ["key", "handoff", "jump", "accept", "back_from_composed"])
-@pytest.mark.parametrize("at, rule", [(50.0, "cooldown"), (below(54.0), "cooldown"), (54.0, "stay"), (above(54.0), "stay")])
+@pytest.mark.parametrize(
+    "at, rule", [(50.0, "cooldown"), (below(54.0), "cooldown"), (54.0, "stay"), (above(54.0), "stay")]
+)
 def test_the_cooldown_lasts_exactly_cooldown_s_after_any_slide_change(cause: str, at: float, rule: str) -> None:
     r = changed_at_50(cause)
     assert outcome(r.tick(answers(), at)) == ("stay", rule, None)
@@ -625,19 +631,26 @@ def test_a_key_press_on_the_slide_already_shown_does_not_start_its_time_on_scree
     r.tick(answers(started={"types": 0.9}), 54.0)
     assert r.key("price", 55.0) is False  # this sets the count back, so two more ticks are needed
     assert r.shown_at == 50.0
-    assert rule_ids([r.tick(answers(started={"types": 0.9}), t) for t in (55.5, 56.0)]) == ["min_on_screen", "next_started"]
+    go = answers(started={"types": 0.9})
+    assert rule_ids([r.tick(go, 55.5), r.tick(go, 56.0)]) == ["min_on_screen", "next_started"]
 
 
 def test_with_every_timer_at_zero_a_rule_can_fire_at_once_and_again_at_once() -> None:
     r = new("intro", now=T0, timers={"manual_hold_s": 0.0, "cooldown_s": 0.0, "min_on_screen_s": 0.0})
     r.key("price", T0)
-    assert outcome(r.tick(answers(covered=PRICE_COVERED, started={"types": 0.5}), T0)) == ("advance", "finished", "types")
+    done = answers(covered=PRICE_COVERED, started={"types": 0.5})
+    assert outcome(r.tick(done, T0)) == ("advance", "finished", "types")
     assert outcome(r.tick(answers(handing_off=0.7, started={"limits": 0.7}), T0)) == ("advance", "handoff", "limits")
 
 
 @pytest.mark.parametrize(
     "state, at, left",
-    [("manual_hold", T0, 7.0), ("manual_hold", T0 + 6.75, 0.25), ("cooldown", T0, 1.0), ("min_on_screen", T0 + 1.5, 1.5)],
+    [
+        ("manual_hold", T0, 7.0),
+        ("manual_hold", T0 + 6.75, 0.25),
+        ("cooldown", T0, 1.0),
+        ("min_on_screen", T0 + 1.5, 1.5),
+    ],
 )
 def test_the_timer_rules_report_the_seconds_left(state: str, at: float, left: float) -> None:
     r = prepared(state, "talk")
@@ -716,7 +729,9 @@ def test_a_hand_off_fires_on_one_tick_and_applies_the_change() -> None:
     ],
 )
 @pytest.mark.parametrize("mode", ["talk", "qa"])
-def test_still_on_topic_stays_at_or_above_its_threshold(mode: str, threshold: float, value: float | None, rule: str) -> None:
+def test_still_on_topic_stays_at_or_above_its_threshold(
+    mode: str, threshold: float, value: float | None, rule: str
+) -> None:
     r = new("price", mode, thresholds={"still_on_topic": threshold})
     d = r.tick(answers(still=value), T0)
     assert outcome(d) == ("stay", rule, None)
@@ -893,7 +908,10 @@ def test_points_of_a_slide_that_is_not_on_screen_are_noted_too() -> None:
     assert (r.finished("types"), r.finished("end"), r.finished("price")) == (True, True, False)
 
 
-@pytest.mark.parametrize("point_id", ["nope", "", "price", "price.", "PRICE.PER_MILLION", "price.per_million ", "ü.日本", "x" * 5000])
+@pytest.mark.parametrize(
+    "point_id",
+    ["nope", "", "price", "price.", "PRICE.PER_MILLION", "price.per_million ", "ü.日本", "x" * 5000],
+)
 def test_unknown_talking_point_ids_are_ignored(point_id: str) -> None:
     r = new("price")
     d = r.tick(answers(covered={point_id: 1.0}, started={"types": 0.6}), T0)
@@ -904,7 +922,7 @@ def test_unknown_talking_point_ids_are_ignored(point_id: str) -> None:
 @pytest.mark.parametrize("slide_id", ["intro", "limits", "nope", "", COMPOSED])
 def test_a_slide_without_a_must_say_point_and_an_unknown_slide_are_never_finished(slide_id: str) -> None:
     r = new("price")
-    r.tick(answers(covered={"price.per_million": 1.0, "price.output_free": 1.0, "types.three": 1.0, "end.ask": 1.0}), T0)
+    r.tick(answers(covered={**PRICE_COVERED, "types.three": 1.0, "end.ask": 1.0}), T0)
     assert r.finished(slide_id) is False
 
 
@@ -957,7 +975,9 @@ def test_other_started_fires_on_exactly_the_tick_that_completes_the_count(mode: 
         ([1.0, 0.0, 1.0, 1.0, 0.0, 1.0], ["stay"] * 6),
     ],
 )
-def test_other_started_counts_ticks_in_a_row_at_or_above_its_bar(ticks: list[float | None], expected: list[str]) -> None:
+def test_other_started_counts_ticks_in_a_row_at_or_above_its_bar(
+    ticks: list[float | None], expected: list[str]
+) -> None:
     r = new("price")
     got = [r.tick(answers(started={} if p is None else {"limits": p}), T0 + i).rule for i, p in enumerate(ticks)]
     assert got == expected
@@ -1028,7 +1048,9 @@ def test_two_slides_that_are_both_clear_cancel_each_other() -> None:
         ("qa", {"end": 1.0, "types": 0.9, "intro": 1.0}, "intro"),
     ],
 )
-def test_a_tie_goes_to_the_earlier_slide_when_no_lead_is_asked_for(mode: str, started: dict[str, float], target: str) -> None:
+def test_a_tie_goes_to_the_earlier_slide_when_no_lead_is_asked_for(
+    mode: str, started: dict[str, float], target: str
+) -> None:
     r = new("price", mode, thresholds={"other_lead": 0.0})
     decisions = repeat(r, answers(started=started), 3)
     assert outcome(decisions[-1]) == ("jump", "other_started", target)
@@ -1048,7 +1070,9 @@ def test_only_the_leading_slide_is_considered_even_when_it_has_no_count_yet() ->
     assert outcome(d) == ("stay", "stay", None)
 
 
-@pytest.mark.parametrize("on, mode, target", [("limits", "talk", "price"), ("limits", "qa", "intro"), ("end", "talk", "types")])
+@pytest.mark.parametrize(
+    "on, mode, target", [("limits", "talk", "price"), ("limits", "qa", "intro"), ("end", "talk", "types")]
+)
 def test_a_jump_can_go_backwards(on: str, mode: str, target: str) -> None:
     r = new(on, mode)
     assert outcome(repeat(r, answers(started={target: 0.9}), 3)[-1]) == ("jump", "other_started", target)
@@ -1058,7 +1082,8 @@ def test_a_jump_can_go_backwards(on: str, mode: str, target: str) -> None:
 def test_in_talk_mode_the_next_slide_is_reached_by_advance_and_never_by_jump() -> None:
     r = new("price", thresholds={"next_ticks": 5})
     decisions = repeat(r, answers(started={"types": 1.0}), 5)
-    assert rule_ids(decisions) == ["stay"] * 4 + ["next_started"], "other_ticks is 3, but the next slide is no jump candidate."
+    # other_ticks is 3, but the next slide in the script is no candidate for a jump.
+    assert rule_ids(decisions) == ["stay"] * 4 + ["next_started"]
     assert decisions[-1].action == "advance"
 
 
@@ -1111,7 +1136,9 @@ def test_these_events_set_every_slide_count_back_to_zero(event: str) -> None:
 
 KEEPS: dict[str, Any] = {
     "a stale answer": lambda r: r.stale(),
-    "still_on_topic just below its threshold": lambda r: r.tick(answers(still=below(0.7), started={"limits": 0.9, "types": 0.9}), T0),
+    "still_on_topic just below its threshold": lambda r: r.tick(
+        answers(still=below(0.7), started={"limits": 0.9, "types": 0.9}), T0
+    ),
     "resume when nothing was paused": lambda r: r.set_paused(False),
     "a switch to the mode already on": lambda r: r.set_mode("talk", T0),
     "an only-previewing tick": lambda r: r.tick(answers(previewing=1.0, started={"limits": 0.9, "types": 0.9}), T0),
@@ -1223,6 +1250,11 @@ ALL_SIX = {"b-price": 0.99, "b-speed": 0.95, "b-limit": 0.9, "b-maths": 0.85, "b
 ROWS = ChoiceRead("rows", 0.9, 0.9)
 """A Choice that may be read, for the layout that takes any kind of block."""
 
+ONE_STAT_TWO_CAVEATS = {"b-price": 0.9, "b-maths": 0.95, "b-count": 0.8}
+"""Too few figures for the layout `numbers`, enough blocks for the layout `rows`."""
+
+STATS_BY_SCORE = ("b-speed", "b-price", "b-limit")
+
 
 def test_a_composed_slide_is_offered_on_the_tick_that_completes_the_count_and_is_not_shown() -> None:
     r = new("price", "qa")
@@ -1242,7 +1274,8 @@ def test_compose_fires_on_exactly_the_tick_that_completes_block_ticks(block_tick
     r = new("price", "qa", thresholds={"block_ticks": block_ticks})
     decisions = repeat(r, answers(blocks=TWO_STATS), block_ticks)
     assert rule_ids(decisions) == ["stay"] * (block_ticks - 1) + ["compose"]
-    assert (r.block_streak("b-price"), r.block_streak("b-speed"), r.block_streak("b-limit")) == (block_ticks, block_ticks, 0)
+    counts = (r.block_streak("b-price"), r.block_streak("b-speed"), r.block_streak("b-limit"))
+    assert counts == (block_ticks, block_ticks, 0)
 
 
 @pytest.mark.parametrize(
@@ -1281,7 +1314,9 @@ def test_a_block_counts_on_ticks_in_a_row_at_or_above_block_about(
         (1, {"b-price": 0.9}, None),  # both layouts of the small deck need two blocks
     ],
 )
-def test_a_composed_slide_needs_blocks_min_blocks(blocks_min: int, blocks: dict[str, float], expected: tuple[str, ...] | None) -> None:
+def test_a_composed_slide_needs_blocks_min_blocks(
+    blocks_min: int, blocks: dict[str, float], expected: tuple[str, ...] | None
+) -> None:
     r = new("price", "qa", thresholds={"blocks_min": blocks_min})
     d = repeat(r, answers(blocks=blocks), 3)[-1]
     if expected is None:
@@ -1325,7 +1360,9 @@ def test_with_blocks_min_one_a_layout_for_one_block_is_offered_with_the_best_blo
         (0.0, {"limits": above(0.0)}, False),
     ],
 )
-def test_nothing_is_composed_while_a_slide_is_above_no_slide_above(threshold: float, started: dict[str, float], offered_now: bool) -> None:
+def test_nothing_is_composed_while_a_slide_is_above_no_slide_above(
+    threshold: float, started: dict[str, float], offered_now: bool
+) -> None:
     r = new("price", "qa", thresholds={"no_slide_above": threshold})
     repeat(r, answers(blocks=TWO_STATS), 2, end=T0 - 1)
     d = r.tick(answers(blocks=TWO_STATS, started=started), T0)  # one tick above the bar is enough to hold it back
@@ -1342,7 +1379,10 @@ def test_the_offer_comes_on_the_first_tick_on_which_no_slide_is_in_the_way() -> 
     assert r.tick(answers(blocks=TWO_STATS, started={"limits": 0.5}), T0).rule == "compose"
 
 
-@pytest.mark.parametrize("blocks", [{}, {"ghost": 1.0, "b-price": 0.9}, {"ghost": 1.0, "phantom": 1.0}, {"": 1.0, "B-PRICE": 1.0, "b-príce": 1.0}])
+@pytest.mark.parametrize(
+    "blocks",
+    [{}, {"ghost": 1.0, "b-price": 0.9}, {"ghost": 1.0, "phantom": 1.0}, {"": 1.0, "B-PRICE": 1.0, "b-príce": 1.0}],
+)
 def test_missing_and_unknown_blocks_are_never_composed(blocks: dict[str, float]) -> None:
     r = new("price", "qa")
     assert rule_ids(repeat(r, answers(blocks=blocks), 5)) == ["stay"] * 5
@@ -1372,9 +1412,9 @@ def test_a_deck_without_layouts_or_without_blocks_never_composes() -> None:
         # No Choice, or one that may not be read: the first layout in deck order that takes enough blocks.
         (TWO_STATS, None, "numbers", ("b-price", "b-speed")),
         ({"b-maths": 0.9, "b-count": 0.8}, None, "rows", ("b-maths", "b-count")),
-        ({"b-price": 0.9, "b-maths": 0.95, "b-count": 0.8}, None, "rows", ("b-maths", "b-price", "b-count")),
+        (ONE_STAT_TWO_CAVEATS, None, "rows", ("b-maths", "b-price", "b-count")),
         (ALL_SIX, None, "numbers", ("b-price", "b-speed", "b-limit")),
-        ({"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.95, "b-limit": 0.75}, None, "numbers", ("b-speed", "b-price", "b-limit")),
+        ({"b-speed": 0.9, "b-price": 0.8, "b-maths": 0.95, "b-limit": 0.75}, None, "numbers", STATS_BY_SCORE),
         (TWO_STATS, ChoiceRead("rows", below(0.7), 1.0), "numbers", ("b-price", "b-speed")),
         (TWO_STATS, ChoiceRead("rows", 1.0, below(0.7)), "numbers", ("b-price", "b-speed")),
         (TWO_STATS, ChoiceRead("rows", 1.0, None), "numbers", ("b-price", "b-speed")),
@@ -1389,10 +1429,12 @@ def test_a_deck_without_layouts_or_without_blocks_never_composes() -> None:
         (TWO_STATS, ChoiceRead("nope", 1.0, 1.0), "numbers", ("b-price", "b-speed")),
         (TWO_STATS, ChoiceRead("", 1.0, 1.0), "numbers", ("b-price", "b-speed")),
         ({"b-maths": 0.9, "b-count": 0.8}, ChoiceRead("numbers", 1.0, 1.0), "rows", ("b-maths", "b-count")),
-        ({"b-price": 0.9, "b-maths": 0.95, "b-count": 0.8}, ChoiceRead("numbers", 1.0, 1.0), "rows", ("b-maths", "b-price", "b-count")),
+        (ONE_STAT_TWO_CAVEATS, ChoiceRead("numbers", 1.0, 1.0), "rows", ("b-maths", "b-price", "b-count")),
     ],
 )
-def test_the_layout_and_the_blocks_it_takes(blocks: dict[str, float], choice: ChoiceRead | None, layout: str, taken: tuple[str, ...]) -> None:
+def test_the_layout_and_the_blocks_it_takes(
+    blocks: dict[str, float], choice: ChoiceRead | None, layout: str, taken: tuple[str, ...]
+) -> None:
     r = new("price", "qa")
     d = offered(r, blocks=blocks, layout=choice)
     assert d.rule == "compose" and d.offer is not None
@@ -1420,7 +1462,9 @@ def test_a_choice_is_read_against_fits_from_the_settings(value: float, read: boo
         (1, ROWS, None),
     ],
 )
-def test_a_composed_slide_never_carries_more_than_either_cap_allows(cap: int, choice: ChoiceRead | None, taken: tuple[str, ...] | None) -> None:
+def test_a_composed_slide_never_carries_more_than_either_cap_allows(
+    cap: int, choice: ChoiceRead | None, taken: tuple[str, ...] | None
+) -> None:
     r = new("price", "qa", compose={"max_blocks": cap})
     d = offered(r, blocks=ALL_SIX, layout=choice)
     if taken is None:
@@ -1438,7 +1482,9 @@ def test_a_composed_slide_never_carries_more_than_either_cap_allows(cap: int, ch
         ({"b-step": 1.0, "b-count": 0.9, "b-maths": 0.9}, ("b-step", "b-maths", "b-count")),
     ],
 )
-def test_the_blocks_are_listed_best_first_and_ties_in_deck_order(blocks: dict[str, float], taken: tuple[str, ...]) -> None:
+def test_the_blocks_are_listed_best_first_and_ties_in_deck_order(
+    blocks: dict[str, float], taken: tuple[str, ...]
+) -> None:
     r = new("price", "qa")
     d = offered(r, blocks=blocks)
     assert d.offer is not None and d.offer.blocks == taken
@@ -1507,7 +1553,10 @@ def test_the_same_composed_slide_is_not_offered_twice() -> None:
 @pytest.mark.parametrize(
     "change, expected",
     [
-        (dict(headline=ChoiceRead("h-numbers", 0.9, 0.9)), ComposedOffer(("b-price", "b-speed"), "numbers", "h-numbers", T0 + 1)),
+        (
+            dict(headline=ChoiceRead("h-numbers", 0.9, 0.9)),
+            ComposedOffer(("b-price", "b-speed"), "numbers", "h-numbers", T0 + 1),
+        ),
         (dict(layout=ROWS), ComposedOffer(("b-price", "b-speed"), "rows", "", T0 + 1)),
     ],
 )
@@ -1534,11 +1583,16 @@ def test_a_block_that_joins_later_makes_a_new_composed_slide() -> None:
 
 @pytest.mark.parametrize("ttl_s", [45.0, 2.5])
 @pytest.mark.parametrize("how", ["expire_offer", "tick", "no_answer", "accept_offer"])
-@pytest.mark.parametrize("age, gone", [("ttl", False), ("just over ttl", True), ("just under ttl", False), ("far over ttl", True)])
-def test_a_waiting_composed_slide_leaves_only_when_it_is_older_than_offer_ttl_s(ttl_s: float, how: str, age: str, gone: bool) -> None:
+@pytest.mark.parametrize(
+    "age, gone", [("ttl", False), ("just over ttl", True), ("just under ttl", False), ("far over ttl", True)]
+)
+def test_a_waiting_composed_slide_leaves_only_when_it_is_older_than_offer_ttl_s(
+    ttl_s: float, how: str, age: str, gone: bool
+) -> None:
     r = new("price", "qa", compose={"offer_ttl_s": ttl_s})
     offer = offered(r).offer
-    at = {"ttl": T0 + ttl_s, "just over ttl": above(T0 + ttl_s), "just under ttl": below(T0 + ttl_s), "far over ttl": T0 + 1e6}[age]
+    ends = T0 + ttl_s
+    at = {"ttl": ends, "just over ttl": above(ends), "just under ttl": below(ends), "far over ttl": T0 + 1e6}[age]
     if how == "expire_offer":
         assert r.expire_offer(at) is gone
         assert r.expire_offer(at) is False, "There is nothing left to drop the second time."
@@ -1641,7 +1695,9 @@ def test_every_slide_change_and_a_switch_to_talk_mode_remove_the_waiting_compose
     assert r.on_screen != COMPOSED
 
 
-@pytest.mark.parametrize("event", ["key_same", "two_ticks_towards_a_jump", "qa_again", "pause", "no_answer", "still_on_topic"])
+@pytest.mark.parametrize(
+    "event", ["key_same", "two_ticks_towards_a_jump", "qa_again", "pause", "no_answer", "still_on_topic"]
+)
 def test_what_is_not_a_slide_change_leaves_the_waiting_composed_slide_in_the_tray(event: str) -> None:
     r, offer = waiting_then(event)
     assert r.offer is offer
@@ -1828,7 +1884,9 @@ def test_blocks_are_not_counted_in_talk_mode() -> None:
 # ----------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("slide_id", ["nope", "", COMPOSED, "Price", "price ", " price", "príce", "日本語", "x" * 10_000])
+@pytest.mark.parametrize(
+    "slide_id", ["nope", "", COMPOSED, "Price", "price ", " price", "príce", "日本語", "x" * 10_000]
+)
 def test_a_key_for_an_unknown_slide_raises_and_changes_nothing(slide_id: str) -> None:
     r = new("price")
     r.tick(answers(started={"types": 0.9}), T0)
@@ -2064,7 +2122,7 @@ def test_every_rule_id_is_reached_and_every_decision_names_its_rule() -> None:
 def test_every_reason_is_a_plain_sentence(rule_id: str) -> None:
     reason = one_decision_per_rule()[rule_id].reason
     assert reason and reason[0].isupper() and reason.endswith(".")
-    assert not any(mark in reason for mark in ("—", "–", "\n", "  ", "None", "{", "}", "_"))
+    assert not any(mark in reason for mark in DASHES + ("\n", "  ", "None", "{", "}", "_"))
 
 
 @pytest.mark.parametrize(
@@ -2084,7 +2142,9 @@ def test_a_reason_names_the_slide_and_the_numbers_it_was_decided_on(rule_id: str
     assert said in one_decision_per_rule()[rule_id].reason
 
 
-@pytest.mark.parametrize("rule_id", ["paused", "manual_hold", "cooldown", "min_on_screen", "still_on_topic", "stay", "no_answer", "stale"])
+@pytest.mark.parametrize(
+    "rule_id", ["paused", "manual_hold", "cooldown", "min_on_screen", "still_on_topic", "stay", "no_answer", "stale"]
+)
 def test_a_decision_to_stay_carries_no_target_and_no_offer(rule_id: str) -> None:
     d = one_decision_per_rule()[rule_id]
     assert (d.action, d.target, d.offer) == ("stay", None, None)

@@ -32,7 +32,8 @@ const speechSetup = speechOptions(window.location.search);
 
 /**
  * Everything the page knows, in one plain object, readable by tests through `window.__stage.state`.
- * `slide` is the id on screen ("composed" for a composed slide) and `deckSlide` the last deck slide shown.
+ * `slide` is the id on screen ("composed" for a composed slide), `deckSlide` the last deck slide shown
+ * and `received` the number of messages taken from the director on the current connection.
  */
 const state = {
   ready: false,
@@ -44,6 +45,7 @@ const state = {
   index: -1,
   shows: 0,
   connected: false,
+  received: 0,
   synced: false,
   offline: false,
   versionError: null,
@@ -81,7 +83,7 @@ const tray = createTray(ui.trayBox, host, {
   goto: (id) => navigate("goto", id),
   accept: () => acceptComposed(),
 });
-let live = { render() {}, count: 0 };
+let live = { render() {}, count: () => 0 };
 
 // ------------------------------------------------------------------ the frame
 
@@ -224,7 +226,8 @@ async function loadDeck() {
     return;
   }
   state.slides = ids;
-  live = createLiveWindows(slidesBox);
+  // The slides themselves, and their copies in the tray.
+  live = createLiveWindows([slidesBox, host]);
   state.ready = true;
   // The director may have said which slide is up before the deck was here.
   const wanted = state.hello && ids.includes(str(state.hello.on_screen)) ? str(state.hello.on_screen) : ids[0];
@@ -244,6 +247,7 @@ function send(message) {
 
 function onOpen() {
   state.connected = true;
+  state.received = 0;
   socket.send({ type: "hello", page: "stage" });
   render();
 }
@@ -346,6 +350,7 @@ function onStatus(message) {
 }
 
 function onMessage(message) {
+  state.received += 1;
   if (message.type === "hello") {
     onHello(message);
     return;

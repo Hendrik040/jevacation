@@ -30,7 +30,9 @@ import {
 function update(lines, buffer = "", status = "active_transcription") {
   return {
     status,
-    lines: lines.map((line) => (typeof line === "string" ? { speaker: 1, text: line, start: "0:00:00", end: "0:00:01" } : line)),
+    lines: lines.map((line) =>
+      typeof line === "string" ? { speaker: 1, text: line, start: "0:00:00", end: "0:00:01" } : line,
+    ),
     buffer_transcription: buffer,
     buffer_diarization: "",
   };
@@ -54,9 +56,19 @@ describe("updates to events", () => {
   });
 
   test("new lines are joined to the earlier ones with a space", () => {
-    const events = run([update(["One two."]), update(["One two.", "Three four."]), update(["One two.", "Three four.", "Five."])]);
-    assert.deepEqual(events.map((e) => e.text), ["One two.", "Three four.", "Five."]);
-    assert.deepEqual(events.map((e) => e.utterance), [1, 2, 3]);
+    const events = run([
+      update(["One two."]),
+      update(["One two.", "Three four."]),
+      update(["One two.", "Three four.", "Five."]),
+    ]);
+    assert.deepEqual(
+      events.map((e) => e.text),
+      ["One two.", "Three four.", "Five."],
+    );
+    assert.deepEqual(
+      events.map((e) => e.utterance),
+      [1, 2, 3],
+    );
     assert.ok(events.every((e) => e.final));
   });
 
@@ -130,7 +142,13 @@ describe("updates to events", () => {
 
   test("a completely different transcript is sent whole and earlier finals stay", () => {
     const events = run([update(["alpha beta"]), update(["gamma delta"])]);
-    assert.deepEqual(events.map((e) => [e.text, e.final, e.utterance]), [["alpha beta", true, 1], ["gamma delta", true, 2]]);
+    assert.deepEqual(
+      events.map((e) => [e.text, e.final, e.utterance]),
+      [
+        ["alpha beta", true, 1],
+        ["gamma delta", true, 2],
+      ],
+    );
   });
 
   test("punctuation or a capital letter added to a sent word is not a new word", () => {
@@ -143,12 +161,18 @@ describe("updates to events", () => {
 
   test("words the server drops from the end are not said twice when they come back", () => {
     const events = run([update(["one two three"]), update(["one two"]), update(["one two three four"])]);
-    assert.deepEqual(events.map((e) => e.text), ["one two three", "four"]);
+    assert.deepEqual(
+      events.map((e) => e.text),
+      ["one two three", "four"],
+    );
   });
 
   test("words are compared whole, so a longer word is a different word", () => {
     const events = run([update(["we test"]), update(["we tested it"])]);
-    assert.deepEqual(events.map((e) => e.text), ["we test", "tested it"]);
+    assert.deepEqual(
+      events.map((e) => e.text),
+      ["we test", "tested it"],
+    );
   });
 
   test("line breaks and repeated spaces never reach an event", () => {
@@ -161,7 +185,10 @@ describe("updates to events", () => {
 
   test("unicode text is kept as it is", () => {
     const events = run([update(["Größe naïve 日本語 👍"]), update(["Größe naïve 日本語 👍 café"])]);
-    assert.deepEqual(events.map((e) => e.text), ["Größe naïve 日本語 👍", "café"]);
+    assert.deepEqual(
+      events.map((e) => e.text),
+      ["Größe naïve 日本語 👍", "café"],
+    );
   });
 
   test("messages that are not updates change nothing", () => {
@@ -242,12 +269,19 @@ describe("updates to events", () => {
     const counter = createUtteranceCounter();
     counter.markUsed(41);
     const tracker = createUpdateTracker(counter.claim);
-    assert.deepEqual(tracker.update(update(["x"], "y")).map((e) => e.utterance), [42, 43]);
+    assert.deepEqual(
+      tracker.update(update(["x"], "y")).map((e) => e.utterance),
+      [42, 43],
+    );
     assert.equal(counter.firstFree(), 44);
   });
 
   test("committedWords reads lines and survives odd input", () => {
-    assert.deepEqual(committedWords([{ speaker: 1, text: "a b" }, null, 3, { speaker: 2, text: "c" }]), ["a", "b", "c"]);
+    assert.deepEqual(committedWords([{ speaker: 1, text: "a b" }, null, 3, { speaker: 2, text: "c" }]), [
+      "a",
+      "b",
+      "c",
+    ]);
     assert.deepEqual(committedWords(undefined), []);
     assert.deepEqual(committedWords("a b"), []);
   });
@@ -338,7 +372,10 @@ describe("resampler", () => {
     for (const rate of [48000, 44100, 22050, 96000]) {
       const out = resample(new Float32Array(rate / 10).fill(0.5), rate, 16000);
       assert.equal(out.length, 1600);
-      assert.ok(out.every((v) => Math.abs(v - 0.5) < 1e-6), `rate ${rate}`);
+      assert.ok(
+        out.every((v) => Math.abs(v - 0.5) < 1e-6),
+        `rate ${rate}`,
+      );
     }
   });
 
@@ -357,7 +394,8 @@ describe("resampler", () => {
       }
       const joined = Float32Array.from(parts.flatMap((p) => [...p]));
       assert.equal(joined.length, whole.length);
-      for (let i = 0; i < whole.length; i++) assert.ok(Math.abs(joined[i] - whole[i]) < 1e-6, `rate ${rate}, sample ${i}`);
+      for (let i = 0; i < whole.length; i++)
+        assert.ok(Math.abs(joined[i] - whole[i]) < 1e-6, `rate ${rate}, sample ${i}`);
     }
   });
 
@@ -423,9 +461,10 @@ describe("16-bit conversion", () => {
   });
 
   test("samples outside the range are clipped and never wrap around", () => {
-    assert.deepEqual(read(floatToPcm16([1.0001, 2, 1000, Infinity, -1.0001, -2, -1000, -Infinity])), [
-      32767, 32767, 32767, 32767, -32768, -32768, -32768, -32768,
-    ]);
+    assert.deepEqual(
+      read(floatToPcm16([1.0001, 2, 1000, Infinity, -1.0001, -2, -1000, -Infinity])),
+      [32767, 32767, 32767, 32767, -32768, -32768, -32768, -32768],
+    );
   });
 
   test("a sample that is not a number becomes silence", () => {
@@ -451,10 +490,17 @@ describe("frames", () => {
     assert.equal(FRAME_BYTES, 3200);
     assert.deepEqual(chunker.push(new Uint8Array(3199)), []);
     const frames = chunker.push(new Uint8Array(3201 + 3100));
-    assert.deepEqual(frames.map((f) => f.length), [3200, 3200]);
+    assert.deepEqual(
+      frames.map((f) => f.length),
+      [3200, 3200],
+    );
     assert.equal(chunker.flush().length, 3100);
     assert.equal(chunker.flush(), null);
-    assert.deepEqual(chunker.push(new Uint8Array(3200)).map((f) => f.length), [3200], "exactly one frame leaves nothing over");
+    assert.deepEqual(
+      chunker.push(new Uint8Array(3200)).map((f) => f.length),
+      [3200],
+      "exactly one frame leaves nothing over",
+    );
     assert.equal(chunker.flush(), null);
   });
 
@@ -559,7 +605,10 @@ describe("context string and URL", () => {
 
   test("unicode phrases survive the trip through the URL", () => {
     const phrases = ["Größe", "日本語", "café ☕"];
-    assert.equal(new URL(whisperUrl("ws://localhost:8000/asr", "de-DE", phrases)).searchParams.get("context"), phrases.join(", "));
+    assert.equal(
+      new URL(whisperUrl("ws://localhost:8000/asr", "de-DE", phrases)).searchParams.get("context"),
+      phrases.join(", "),
+    );
   });
 
   test("without phrases the context is left out", () => {

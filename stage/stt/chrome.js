@@ -29,7 +29,8 @@ const NEVER_STARTED = {
   "audio-capture": "No microphone was found. Connect a microphone, then start listening again.",
   network: "Chrome could not reach its speech service. Check the internet connection, then start listening again.",
 };
-const NEVER_STARTED_OTHER = "Chrome did not start listening. Start listening again, and reload the page if that does not help.";
+const NEVER_STARTED_OTHER =
+  "Chrome did not start listening. Start listening again, and reload the page if that does not help.";
 
 /** How long stop() waits for Chrome to close the session before it cuts it off. */
 const STOP_WAIT_MS = 1500;
@@ -39,7 +40,8 @@ const AVAILABILITY = ["available", "downloadable", "downloading", "unavailable"]
 
 /** Errors after which starting again cannot help, with the message a person sees. */
 const FATAL_ERRORS = {
-  "not-allowed": () => "Chrome may not use the microphone. Allow microphone access for this page, then start listening again.",
+  "not-allowed": () =>
+    "Chrome may not use the microphone. Allow microphone access for this page, then start listening again.",
   "service-not-allowed": (adapter) =>
     adapter.usesOnDevice
       ? `Chrome may not use on-device recognition for ${adapter.lang}. ` +
@@ -67,7 +69,11 @@ function recognitionClass() {
 /** Tell whether this browser can take phrase hints. */
 function phrasesSupported() {
   const Recognition = recognitionClass();
-  return Boolean(Recognition) && typeof globalThis.SpeechRecognitionPhrase === "function" && "phrases" in Recognition.prototype;
+  return (
+    Boolean(Recognition) &&
+    typeof globalThis.SpeechRecognitionPhrase === "function" &&
+    "phrases" in Recognition.prototype
+  );
 }
 
 /**
@@ -160,7 +166,8 @@ export class ChromeAdapter {
 
     const Recognition = recognitionClass();
     if (!Recognition) {
-      const message = "This browser has no built-in speech recognition. Open the page in Chrome, or choose the Whisper engine.";
+      const message =
+        "This browser has no built-in speech recognition. Open the page in Chrome, or choose the Whisper engine.";
       this.#setStatus("error", message);
       throw new Error(message);
     }
@@ -358,7 +365,8 @@ export class ChromeAdapter {
     this.#lastErrorCode = code;
     if (code === "phrases-not-supported" && this.#recognition) this.#clearPhrases(this.#recognition);
     this.#restartDetail =
-      RESTART_DETAILS[code] || `Chrome reported a problem with speech recognition (${code || "no code"}). Trying again.`;
+      RESTART_DETAILS[code] ||
+      `Chrome reported a problem with speech recognition (${code || "no code"}). Trying again.`;
   }
 
   #onEnd() {

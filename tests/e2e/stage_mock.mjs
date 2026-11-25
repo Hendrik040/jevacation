@@ -110,6 +110,7 @@ export async function startMock(options = {}) {
     greet: options.greet === undefined ? [f.hello, f.show_cover, f.composed_none, f.status_ok] : options.greet,
     refusing: false,
     attempts: [],
+    sent: 0,
   };
   const sockets = new Set();
   const waiters = new Set();
@@ -156,7 +157,12 @@ export async function startMock(options = {}) {
         mock.received.push(message);
         if (message.type === "hello") {
           mock.hellos += 1;
-          for (const reply of mock.greet || []) ws.send(JSON.stringify(reply));
+          // Counted from the page's hello on, like the page counts what it received on this connection.
+          mock.sent = 0;
+          for (const reply of mock.greet || []) {
+            ws.send(JSON.stringify(reply));
+            mock.sent += 1;
+          }
         }
         for (const waiter of [...waiters]) waiter();
       });
@@ -167,7 +173,10 @@ export async function startMock(options = {}) {
   mock.url = `http://127.0.0.1:${server.address().port}`;
 
   mock.send = (message) => {
-    for (const ws of sockets) ws.send(JSON.stringify(message));
+    for (const ws of sockets) {
+      ws.send(JSON.stringify(message));
+      mock.sent += 1;
+    }
   };
   mock.sendRaw = (text) => {
     for (const ws of sockets) ws.send(text);
@@ -298,12 +307,10 @@ export async function withStage(browser, options, body) {
   }
 }
 
-/** Wait until the page has received and applied everything sent so far: a status round trip through the state. */
+/**
+ * Wait until the page has taken every message the mock sent on the current connection.
+ * Messages arrive in order and are applied as they arrive, so after this the page shows them all.
+ */
 export async function settle(page, mock) {
-  const marker = `settled-${Math.random().toString(36).slice(2)}`;
-  const before = await page.evaluate(() => ({ ...window.__stage.state, hello: null, tick: null, mic: null, offer: null, done: null, slides: null }));
-  mock.send({ type: "status", state: before.manual ? "manual" : "ok", mode: before.mode, paused: before.paused, detail: marker, errors: before.errors });
-  await page.waitForFunction((text) => window.__stage.state.detail === text, marker, { timeout: 4000 });
-  mock.send({ type: "status", state: before.manual ? "manual" : "ok", mode: before.mode, paused: before.paused, detail: before.detail, errors: before.errors });
-  await page.waitForFunction((text) => window.__stage.state.detail === text, before.detail, { timeout: 4000 });
+  await page.waitForFunction((sent) => window.__stage.state.received >= sent, mock.sent, { timeout: 4000 });
 }

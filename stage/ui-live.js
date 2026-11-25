@@ -70,30 +70,38 @@ export function tickBody(tick, thresholds, outline) {
 }
 
 /**
- * Find the live windows under `root` and return `render({tick, thresholds, outline, simulated})`,
- * which fills them from a tick that has answers and leaves them alone otherwise.
+ * Return `render({tick, thresholds, outline, simulated})`, which fills every live window under
+ * `roots` from a tick that has answers and leaves them alone otherwise.
+ *
+ * The windows are looked up on every call, not once: the tray holds copies of the slides, made at
+ * any time, and a copy of a slide with a live window must show the same numbers as the slide.
  */
-export function createLiveWindows(root) {
-  const windows = [...root.querySelectorAll("[data-live]")].map((win) => {
-    const chip = win.querySelector(".win-bar .chip");
-    return { win, kind: win.dataset.live, body: win.querySelector(".win-body"), chip, title: chip ? chip.textContent : "" };
-  });
+export function createLiveWindows(roots) {
+  function windows() {
+    return roots.flatMap((root) => [...root.querySelectorAll("[data-live]")]);
+  }
 
   function render({ tick, thresholds, outline, simulated }) {
     if (!tick || tick.answers === null || typeof tick.answers !== "object") return;
-    for (const item of windows) {
-      if (!item.body) continue;
+    for (const win of windows()) {
+      const body = win.querySelector(".win-body");
+      if (!body) continue;
       let children = null;
-      if (item.kind === "answers") children = answersBody(tick, thresholds, outline);
-      else if (item.kind === "tick") children = tickBody(tick, thresholds, outline);
+      if (win.dataset.live === "answers") children = answersBody(tick, thresholds, outline);
+      else if (win.dataset.live === "tick") children = tickBody(tick, thresholds, outline);
       if (children === null) continue;
-      item.body.replaceChildren(...children);
-      item.win.dataset.liveTick = String(tick.n);
+      body.replaceChildren(...children);
+      win.dataset.liveTick = String(tick.n);
       // The window is titled "jev.answers". With simulated numbers in it that title would be a lie.
-      if (item.chip) item.chip.textContent = simulated ? SIMULATED_CHIP : item.title;
-      item.win.dataset.liveSource = simulated ? "simulated" : "jev";
+      const chip = win.querySelector(".win-bar .chip");
+      if (chip) {
+        // The deck's own title is kept on the element, so a copy made later still knows it.
+        if (win.dataset.liveTitle === undefined) win.dataset.liveTitle = chip.textContent;
+        chip.textContent = simulated ? SIMULATED_CHIP : win.dataset.liveTitle;
+      }
+      win.dataset.liveSource = simulated ? "simulated" : "jev";
     }
   }
 
-  return { render, count: windows.length };
+  return { render, count: () => windows().length };
 }

@@ -86,7 +86,9 @@ async function startFakeWhisper(options = {}) {
 function update(lines, buffer = "", extra = {}) {
   return {
     status: "active_transcription",
-    lines: lines.map((line) => (typeof line === "string" ? { speaker: 1, text: line, start: "0:00:00", end: "0:00:02" } : line)),
+    lines: lines.map((line) =>
+      typeof line === "string" ? { speaker: 1, text: line, start: "0:00:00", end: "0:00:02" } : line,
+    ),
     buffer_transcription: buffer,
     buffer_diarization: "",
     buffer_translation: "",
@@ -102,7 +104,11 @@ let site;
 before(async () => {
   const chromium = await loadChromium();
   browser = await chromium.launch({
-    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+      "--autoplay-policy=no-user-gesture-required",
+    ],
   });
   site = await serveStage();
 });
@@ -154,16 +160,20 @@ function eventsAtLeast(page, count) {
 describe("whisper adapter: connecting", () => {
   test("the address carries the language, full mode and the phrases as context", async () => {
     const server = await startFakeWhisper();
-    await withAdapter(server, { lang: "en-US", phrases: ["Jev", "Noul", "speculative fan-out", "Größe & 日本語"] }, async (page) => {
-      assert.equal(await start(page), "resolved");
-      const { path, query } = server.last();
-      assert.equal(query.get("language"), "en");
-      assert.equal(query.get("mode"), "full");
-      assert.equal(query.get("context"), "Jev, Noul, speculative fan-out, Größe & 日本語");
-      assert.match(path, /^\/asr\?language=en&mode=full&context=Jev%2C%20Noul%2C%20speculative%20fan-out%2C%20/);
-      assert.deepEqual(await lastStatus(page), { state: "listening", detail: "" });
-      assert.equal(await page.evaluate(() => window.adapter.name), "whisper");
-    });
+    await withAdapter(
+      server,
+      { lang: "en-US", phrases: ["Jev", "Noul", "speculative fan-out", "Größe & 日本語"] },
+      async (page) => {
+        assert.equal(await start(page), "resolved");
+        const { path, query } = server.last();
+        assert.equal(query.get("language"), "en");
+        assert.equal(query.get("mode"), "full");
+        assert.equal(query.get("context"), "Jev, Noul, speculative fan-out, Größe & 日本語");
+        assert.match(path, /^\/asr\?language=en&mode=full&context=Jev%2C%20Noul%2C%20speculative%20fan-out%2C%20/);
+        assert.deepEqual(await lastStatus(page), { state: "listening", detail: "" });
+        assert.equal(await page.evaluate(() => window.adapter.name), "whisper");
+      },
+    );
   });
 
   test("a long phrase list is cut to at most 1000 characters of whole phrases", async () => {
@@ -208,7 +218,10 @@ describe("whisper adapter: connecting", () => {
       const server = await startFakeWhisper({ config });
       await withAdapter(server, {}, async (page) => {
         assert.equal(await start(page), "rejected: Start the Whisper server with --pcm-input.");
-        assert.deepEqual(await lastStatus(page), { state: "error", detail: "Start the Whisper server with --pcm-input." });
+        assert.deepEqual(await lastStatus(page), {
+          state: "error",
+          detail: "Start the Whisper server with --pcm-input.",
+        });
         await waitFor(() => server.last().closed, "the adapter to close the connection");
         // Raw PCM must never reach a server that would decode it as something else.
         await new Promise((resolve) => setTimeout(resolve, 700));
@@ -224,7 +237,10 @@ describe("whisper adapter: connecting", () => {
     await server.close();
     await withAdapter(null, { url: dead }, async (page) => {
       const outcome = await start(page);
-      assert.match(outcome, /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached\. Start WhisperLiveKit with --pcm-input/);
+      assert.match(
+        outcome,
+        /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr cannot be reached\. Start WhisperLiveKit with --pcm-input/,
+      );
       assert.doesNotMatch(outcome, /TOP-SECRET-TOKEN|token=/);
       const status = await lastStatus(page);
       assert.equal(status.state, "error");
@@ -238,7 +254,10 @@ describe("whisper adapter: connecting", () => {
       await beginStart(page);
       await waitFor(() => server.last(), "the connection");
       server.last().close(4401);
-      const outcome = await waitFor(async () => (await startOutcome(page)) !== "pending" && startOutcome(page), "start() to settle");
+      const outcome = await waitFor(
+        async () => (await startOutcome(page)) !== "pending" && startOutcome(page),
+        "start() to settle",
+      );
       assert.match(outcome, /^rejected: The Whisper server at ws:\/\/localhost:\d+\/asr asks for an access token\./);
     });
   });
@@ -251,7 +270,11 @@ describe("whisper adapter: connecting", () => {
           outcome,
           `rejected: The Whisper server address ${url} is not a usable WebSocket address. It should look like ws://localhost:8000/asr.`,
         );
-        assert.deepEqual((await statuses(page)).map((s) => s.state), ["error"], "the microphone was never asked for");
+        assert.deepEqual(
+          (await statuses(page)).map((s) => s.state),
+          ["error"],
+          "the microphone was never asked for",
+        );
       });
     }
   });
@@ -259,10 +282,18 @@ describe("whisper adapter: connecting", () => {
   test("capabilities() says what the browser can do and whether the audio stays on this computer", async () => {
     const server = await startFakeWhisper({ config: { ...GOOD_CONFIG, context: { supported: false } } });
     await withAdapter(server, {}, async (page) => {
-      assert.deepEqual(await page.evaluate(() => window.adapter.capabilities()), { supported: true, onDevice: "available", phrases: true });
+      assert.deepEqual(await page.evaluate(() => window.adapter.capabilities()), {
+        supported: true,
+        onDevice: "available",
+        phrases: true,
+      });
       assert.equal(server.connections.length, 0, "asking connects to nothing");
       assert.equal(await start(page), "resolved");
-      assert.equal((await page.evaluate(() => window.adapter.capabilities())).phrases, false, "the server said its model takes no context");
+      assert.equal(
+        (await page.evaluate(() => window.adapter.capabilities())).phrases,
+        false,
+        "the server said its model takes no context",
+      );
       const remote = await page.evaluate(async () => {
         const { createAdapter } = await import("/stage/stt/index.js");
         return [
@@ -316,7 +347,9 @@ describe("whisper adapter: updates", () => {
       connection.send(update([], "Hello wor"));
       connection.send(update(["Hello world."], "how are"));
       connection.send(update(["Hello world."], "how are"));
-      connection.send(update(["Hello world.", { speaker: -2, text: "", start: "0:00:02", end: "0:00:08" }, "How are you?"], ""));
+      connection.send(
+        update(["Hello world.", { speaker: -2, text: "", start: "0:00:02", end: "0:00:08" }, "How are you?"], ""),
+      );
       connection.send(update(["Hello world.", { speaker: -2, text: null }, "How are you today?"], "I am"));
       connection.send(update(["Hello world.", { speaker: -2, text: null }, "How are you today?"], ""));
       assert.deepEqual(await eventsAtLeast(page, 7), [
@@ -336,7 +369,12 @@ describe("whisper adapter: updates", () => {
     await withAdapter(server, {}, async (page) => {
       assert.equal(await start(page), "resolved");
       const connection = server.last();
-      connection.send({ type: "snapshot", seq: 1, lines: [{ speaker: 1, text: "from another mode" }], buffer_transcription: "x" });
+      connection.send({
+        type: "snapshot",
+        seq: 1,
+        lines: [{ speaker: 1, text: "from another mode" }],
+        buffer_transcription: "x",
+      });
       connection.send({ type: "diff", seq: 2, new_lines: [{ speaker: 1, text: "also not ours" }] });
       connection.send([1, 2, 3]);
       connection.send("just text");
@@ -353,7 +391,10 @@ describe("whisper adapter: updates", () => {
       assert.equal(await start(page), "resolved");
       server.last().send(update([], "", { status: "no_audio_detected" }));
       await waitFor(async () => (await lastStatus(page)).detail !== "", "the silence notice");
-      assert.deepEqual(await lastStatus(page), { state: "listening", detail: "The Whisper server hears no sound from the microphone." });
+      assert.deepEqual(await lastStatus(page), {
+        state: "listening",
+        detail: "The Whisper server hears no sound from the microphone.",
+      });
       server.last().send(update(["Sound."], ""));
       await eventsAtLeast(page, 1);
       assert.deepEqual(await lastStatus(page), { state: "listening", detail: "" });
@@ -366,7 +407,10 @@ describe("whisper adapter: updates", () => {
       assert.equal(await start(page), "resolved");
       server.last().send(update(["Said before it broke."], "half a", { status: "error", error: "CUDA out of memory" }));
       await waitFor(async () => (await lastStatus(page)).state === "error", "the error status");
-      assert.deepEqual(await lastStatus(page), { state: "error", detail: "The Whisper server reported an error: CUDA out of memory" });
+      assert.deepEqual(await lastStatus(page), {
+        state: "error",
+        detail: "The Whisper server reported an error: CUDA out of memory",
+      });
       // What was heard before the error is kept, and the open guess is frozen.
       assert.deepEqual(await events(page), [
         { text: "Said before it broke.", final: true, utterance: 1 },
@@ -386,8 +430,14 @@ describe("whisper adapter: updates", () => {
       await waitFor(() => server.last(), "the connection");
       server.last().send({ type: "error", error: "Language 'xx' is not supported by this backend." });
       server.last().close(4400);
-      const outcome = await waitFor(async () => (await startOutcome(page)) !== "pending" && startOutcome(page), "start() to settle");
-      assert.equal(outcome, "rejected: The Whisper server reported an error: Language 'xx' is not supported by this backend.");
+      const outcome = await waitFor(
+        async () => (await startOutcome(page)) !== "pending" && startOutcome(page),
+        "start() to settle",
+      );
+      assert.equal(
+        outcome,
+        "rejected: The Whisper server reported an error: Language 'xx' is not supported by this backend.",
+      );
       assert.equal((await lastStatus(page)).state, "error");
     });
   });
@@ -421,7 +471,10 @@ describe("whisper adapter: stopping", () => {
       const began = Date.now();
       await page.evaluate(() => window.adapter.stop());
       const took = Date.now() - began;
-      assert.ok(took >= 280 && took < 2500, `stop() took ${took} ms: it waits for ready_to_stop, not for the 3 s limit`);
+      assert.ok(
+        took >= 280 && took < 2500,
+        `stop() took ${took} ms: it waits for ready_to_stop, not for the 3 s limit`,
+      );
       assert.equal(connection.ended, true, "the empty frame arrived");
       assert.equal(connection.framesAfterEnd, 0, "no audio follows the end-of-audio frame");
       assert.deepEqual(await events(page), [
@@ -478,9 +531,15 @@ describe("whisper adapter: stopping", () => {
         };
       });
       assert.equal(await start(page), "resolved");
-      assert.deepEqual(await page.evaluate(() => [window.tracks.map((t) => t.readyState), window.contexts.map((c) => c.state)]), [["live"], ["running"]]);
+      assert.deepEqual(
+        await page.evaluate(() => [window.tracks.map((t) => t.readyState), window.contexts.map((c) => c.state)]),
+        [["live"], ["running"]],
+      );
       await page.evaluate(() => window.adapter.stop());
-      assert.deepEqual(await page.evaluate(() => [window.tracks.map((t) => t.readyState), window.contexts.map((c) => c.state)]), [["ended"], ["closed"]]);
+      assert.deepEqual(
+        await page.evaluate(() => [window.tracks.map((t) => t.readyState), window.contexts.map((c) => c.state)]),
+        [["ended"], ["closed"]],
+      );
     });
   });
 
@@ -503,7 +562,10 @@ describe("whisper adapter: stopping", () => {
         { text: "First run.", final: true, utterance: 2 },
         { text: "again", final: false, utterance: 3 },
       ]);
-      assert.deepEqual((await statuses(page)).map((s) => s.state), ["starting", "listening", "stopped", "starting", "listening"]);
+      assert.deepEqual(
+        (await statuses(page)).map((s) => s.state),
+        ["starting", "listening", "stopped", "starting", "listening"],
+      );
     });
   });
 
@@ -532,9 +594,15 @@ describe("whisper adapter: reconnecting", () => {
       const lostAt = Date.now();
       first.terminate();
       await waitFor(async () => (await lastStatus(page)).state === "starting", "the reconnecting status");
-      assert.deepEqual(await lastStatus(page), { state: "starting", detail: "The connection to the Whisper server was lost. Trying again." });
+      assert.deepEqual(await lastStatus(page), {
+        state: "starting",
+        detail: "The connection to the Whisper server was lost. Trying again.",
+      });
       await waitFor(() => server.connections.length === 2, "the second connection");
-      assert.ok(server.last().at - lostAt >= 450, `the reconnect came after ${server.last().at - lostAt} ms, not at once`);
+      assert.ok(
+        server.last().at - lostAt >= 450,
+        `the reconnect came after ${server.last().at - lostAt} ms, not at once`,
+      );
       await waitFor(async () => (await lastStatus(page)).state === "listening", "listening again");
       const second = server.last();
       assert.equal(second.path, first.path, "the same language and context are asked for again");

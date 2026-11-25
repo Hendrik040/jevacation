@@ -30,7 +30,9 @@ function installFake(config) {
     fire: (type, props) => fake.last().fire(type, props),
     /** Fire a result event. `list` holds [transcript, isFinal] for every result of the session. */
     result(resultIndex, list) {
-      const results = list.map(([transcript, isFinal]) => Object.assign([{ transcript, confidence: 0.9 }], { isFinal }));
+      const results = list.map(([transcript, isFinal]) =>
+        Object.assign([{ transcript, confidence: 0.9 }], { isFinal }),
+      );
       fake.last().fire("result", { resultIndex, results });
     },
   });
@@ -208,7 +210,12 @@ describe("chrome adapter: starting", () => {
       assert.deepEqual(await d.statuses(), [{ state: "starting", detail: "" }]);
       const [first] = await d.starts();
       assert.deepEqual(
-        { continuous: first.continuous, interimResults: first.interimResults, lang: first.lang, maxAlternatives: first.maxAlternatives },
+        {
+          continuous: first.continuous,
+          interimResults: first.interimResults,
+          lang: first.lang,
+          maxAlternatives: first.maxAlternatives,
+        },
         { continuous: true, interimResults: true, lang: "en-GB", maxAlternatives: 1 },
       );
       await d.fire("start");
@@ -276,9 +283,17 @@ describe("chrome adapter: results", () => {
   test("every result from resultIndex on is reported, with its own number", async () => {
     await withAdapter({}, {}, async (d) => {
       await d.start();
-      await d.result(0, [["one", true], ["two", false], ["three", false]]);
+      await d.result(0, [
+        ["one", true],
+        ["two", false],
+        ["three", false],
+      ]);
       // Chrome says only results 1 and 2 changed. Result 0 must not be touched.
-      await d.result(1, [["CHANGED BUT NOT REPORTED", true], ["two.", true], ["three four", false]]);
+      await d.result(1, [
+        ["CHANGED BUT NOT REPORTED", true],
+        ["two.", true],
+        ["three four", false],
+      ]);
       assert.deepEqual(await d.events(), [
         { text: "one", final: true, utterance: 1 },
         { text: "two", final: false, utterance: 2 },
@@ -332,7 +347,10 @@ describe("chrome adapter: results", () => {
     await withAdapter({}, {}, async (d) => {
       await d.start();
       const long = Array.from({ length: 4000 }, (_, i) => `wort${i}`).join(" ");
-      await d.result(0, [["Größe 日本語 👍 café", true], [long, false]]);
+      await d.result(0, [
+        ["Größe 日本語 👍 café", true],
+        [long, false],
+      ]);
       const events = await d.events();
       assert.equal(events[0].text, "Größe 日本語 👍 café");
       assert.equal(events[1].text, long);
@@ -362,8 +380,14 @@ describe("chrome adapter: results", () => {
         };
       });
       await d.result(0, [["first", true]]);
-      await d.result(1, [["first", true], ["second", true]]);
-      assert.deepEqual((await d.events()).map((e) => e.text), ["first", "second"]);
+      await d.result(1, [
+        ["first", true],
+        ["second", true],
+      ]);
+      assert.deepEqual(
+        (await d.events()).map((e) => e.text),
+        ["first", "second"],
+      );
     });
   });
 });
@@ -372,10 +396,16 @@ describe("chrome adapter: restarting", () => {
   test("numbers go on after a restart and are never used twice", async () => {
     await withAdapter({}, {}, async (d) => {
       await d.start();
-      await d.result(0, [["a", true], ["b", false]]);
+      await d.result(0, [
+        ["a", true],
+        ["b", false],
+      ]);
       await d.endAndRestart(250);
       await d.result(0, [["c", false]]);
-      await d.result(0, [["c d", true], ["e", true]]);
+      await d.result(0, [
+        ["c d", true],
+        ["e", true],
+      ]);
       await d.endAndRestart(500);
       await d.result(0, [["f", true]]);
       const events = await d.events();
@@ -397,11 +427,17 @@ describe("chrome adapter: restarting", () => {
   test("numbers go on after stop() and a new start(), and across two adapters on one page", async () => {
     await withAdapter({}, {}, async (d) => {
       await d.start();
-      await d.result(0, [["one", true], ["two", true]]);
+      await d.result(0, [
+        ["one", true],
+        ["two", true],
+      ]);
       await d.page.evaluate(() => window.adapter.stop());
       await d.start();
       await d.result(0, [["three", true]]);
-      assert.deepEqual((await d.events()).map((e) => e.utterance), [1, 2, 3]);
+      assert.deepEqual(
+        (await d.events()).map((e) => e.utterance),
+        [1, 2, 3],
+      );
 
       await d.page.evaluate(() => window.adapter.stop());
       await createInPage(d.page, "chrome", {});
@@ -492,7 +528,10 @@ describe("chrome adapter: restarting", () => {
 
   for (const [code, pattern] of [
     ["audio-capture", /^No microphone was found\. Connect a microphone, then start listening again\.$/],
-    ["network", /^Chrome could not reach its speech service\. Check the internet connection, then start listening again\.$/],
+    [
+      "network",
+      /^Chrome could not reach its speech service\. Check the internet connection, then start listening again\.$/,
+    ],
     [undefined, /^Chrome did not start listening\. /],
   ]) {
     test(`when Chrome never listens (${code || "no error"}), start() gives up after three tries with a plain message`, async () => {
@@ -611,7 +650,11 @@ describe("chrome adapter: errors", () => {
       await withAdapter({}, {}, async (d) => {
         await d.start();
         await d.fire("error", { error: code });
-        assert.equal((await d.lastStatus()).state, "listening", "the error alone changes nothing: Chrome sends end next");
+        assert.equal(
+          (await d.lastStatus()).state,
+          "listening",
+          "the error alone changes nothing: Chrome sends end next",
+        );
         await d.fire("end");
         const status = await d.lastStatus();
         assert.equal(status.state, "starting");
@@ -723,13 +766,24 @@ describe("chrome adapter: phrases", () => {
   test("phrases are handed to Chrome with the default boost of 5", async () => {
     await withAdapter({ phrases: true }, { phrases: ["Jev", "Noul", "TypeSafe"] }, async (d) => {
       await d.start();
-      assert.deepEqual((await d.starts())[0].phrases, [["Jev", 5], ["Noul", 5], ["TypeSafe", 5]]);
+      assert.deepEqual((await d.starts())[0].phrases, [
+        ["Jev", 5],
+        ["Noul", 5],
+        ["TypeSafe", 5],
+      ]);
       assert.equal((await d.page.evaluate(() => window.adapter.capabilities())).phrases, true);
     });
   });
 
   test("the boost is used as given between 0 and 10 and held inside that range", async () => {
-    for (const [boost, expected] of [[0, 0], [7.5, 7.5], [10, 10], [11, 10], [-3, 0], [NaN, 5]]) {
+    for (const [boost, expected] of [
+      [0, 0],
+      [7.5, 7.5],
+      [10, 10],
+      [11, 10],
+      [-3, 0],
+      [NaN, 5],
+    ]) {
       await withAdapter({ phrases: true }, { phrases: ["Jev"], boost }, async (d) => {
         await d.start();
         assert.deepEqual((await d.starts())[0].phrases, [["Jev", expected]], `boost ${boost}`);
@@ -852,7 +906,10 @@ describe("chrome adapter: stopping", () => {
       await d.page.evaluate(() => Promise.all([window.adapter.stop(), window.adapter.stop()]));
       await d.page.evaluate(() => window.adapter.stop());
       assert.equal(await d.fake("fake.stops"), 1);
-      assert.deepEqual((await d.statuses()).map((s) => s.state), ["starting", "listening", "stopped"]);
+      assert.deepEqual(
+        (await d.statuses()).map((s) => s.state),
+        ["starting", "listening", "stopped"],
+      );
     });
   });
 
@@ -877,7 +934,10 @@ describe("chrome adapter: stopping", () => {
       await d.endAndRestart(500);
       const statuses = await d.statuses();
       for (let i = 1; i < statuses.length; i++) assert.notDeepEqual(statuses[i], statuses[i - 1]);
-      assert.deepEqual(statuses.map((s) => s.state), ["starting", "listening", "starting", "listening", "starting", "listening"]);
+      assert.deepEqual(
+        statuses.map((s) => s.state),
+        ["starting", "listening", "starting", "listening", "starting", "listening"],
+      );
     });
   });
 });
@@ -886,7 +946,10 @@ describe("index.js", () => {
   test("listEngines names both engines and what each one needs", async () => {
     await withAdapter({}, {}, async (d) => {
       const engines = await d.page.evaluate(async () => (await import("/stage/stt/index.js")).listEngines());
-      assert.deepEqual(engines.map((e) => e.name), ["chrome", "whisper"]);
+      assert.deepEqual(
+        engines.map((e) => e.name),
+        ["chrome", "whisper"],
+      );
       for (const engine of engines) {
         assert.deepEqual(Object.keys(engine).sort(), ["label", "name", "needs"]);
         assert.ok(engine.label.length > 5 && engine.needs.length > 10);
@@ -916,8 +979,12 @@ describe("index.js", () => {
         return { names, messages };
       });
       assert.deepEqual(outcome.names, ["chrome", "whisper"]);
-      assert.equal(outcome.messages[0], 'There is no speech-to-text engine called "moonshine". Choose "chrome" or "whisper".');
-      for (const message of outcome.messages) assert.match(message, /^There is no speech-to-text engine called ".*"\. Choose "chrome" or "whisper"\.$/);
+      assert.equal(
+        outcome.messages[0],
+        'There is no speech-to-text engine called "moonshine". Choose "chrome" or "whisper".',
+      );
+      for (const message of outcome.messages)
+        assert.match(message, /^There is no speech-to-text engine called ".*"\. Choose "chrome" or "whisper"\.$/);
     });
   });
 

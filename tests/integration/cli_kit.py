@@ -415,10 +415,10 @@ class FakeTypeSafe:
             app = web.Application(client_max_size=64 * 1024 * 1024)
             app.router.add_post("/v1/systemone", self._system_one)
             app.router.add_route("*", "/{tail:.*}", self._anything_else)
-            runner = web.AppRunner(app, access_log=None)
+            runner = web.AppRunner(app, access_log=None, shutdown_timeout=0.2)
             try:
                 loop.run_until_complete(runner.setup())
-                site = web.TCPSite(runner, "127.0.0.1", 0, shutdown_timeout=0.2)
+                site = web.TCPSite(runner, "127.0.0.1", 0)
                 loop.run_until_complete(site.start())
                 self.port = int(runner.addresses[0][1])
             except BaseException as error:  # noqa: BLE001 - handed to the test thread below

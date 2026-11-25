@@ -205,7 +205,8 @@ export class WhisperAdapter {
     let onDevice = "unknown";
     try {
       const host = new URL(this.#options.url).hostname;
-      onDevice = ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost") ? "available" : "unavailable";
+      onDevice =
+        ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost") ? "available" : "unavailable";
     } catch {
       onDevice = "unknown";
     }
@@ -239,7 +240,9 @@ export class WhisperAdapter {
       // Not awaited: a browser that wants a click first keeps this pending, and listening starts with the click.
       if (run.context.state === "suspended") run.context.resume().catch(() => {});
     } catch {
-      throw plainError("The browser could not set up audio capture for the Whisper engine. Reload the page and start listening again.");
+      throw plainError(
+        "The browser could not set up audio capture for the Whisper engine. Reload the page and start listening again.",
+      );
     }
     for (const track of run.stream.getAudioTracks()) {
       track.onended = () => {
@@ -315,7 +318,8 @@ export class WhisperAdapter {
         return;
       }
       clearTimeout(run.connectTimer);
-      if (message.context && typeof message.context.supported === "boolean") this.#contextSupported = message.context.supported;
+      if (message.context && typeof message.context.supported === "boolean")
+        this.#contextSupported = message.context.supported;
       run.ready = true;
       run.everReady = true;
       run.readySince = performance.now();
@@ -363,7 +367,10 @@ export class WhisperAdapter {
     if (!this.#wanted) return;
     const address = shownAddress(this.#options.url);
     if (event && event.code === 4401) {
-      this.#fail(run, `The Whisper server at ${address} asks for an access token. Add the token to the server address, then start listening again.`);
+      this.#fail(
+        run,
+        `The Whisper server at ${address} asks for an access token. Add the token to the server address, then start listening again.`,
+      );
       return;
     }
     if (!run.everReady) {

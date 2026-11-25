@@ -12,7 +12,12 @@ import { fileURLToPath } from "node:url";
 const REPOSITORY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const STAGE = path.join(REPOSITORY, "stage");
 
-const CONTENT_TYPES = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".json": "application/json" };
+const CONTENT_TYPES = {
+  ".js": "text/javascript",
+  ".html": "text/html",
+  ".css": "text/css",
+  ".json": "application/json",
+};
 
 /**
  * Find the pre-installed Playwright. It lives in a global folder that `import` does not
@@ -51,7 +56,10 @@ export async function serveStage() {
     }
     try {
       const body = await readFile(file);
-      response.writeHead(200, { "content-type": CONTENT_TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      response.writeHead(200, {
+        "content-type": CONTENT_TYPES[path.extname(file)] || "application/octet-stream",
+        "cache-control": "no-store",
+      });
       response.end(body);
     } catch {
       response.writeHead(404).end();
