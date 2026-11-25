@@ -4,6 +4,7 @@
     check     validate the deck files and the settings, and show what one tick will ask
     replay    run a recorded session through the rules again, for example with other settings
     rehearse  play a written run-through of the talk to the director and report how well the deck followed
+    speak     say the same run-through to a director that is running, so the deck can be watched following it
     measure   time real requests to Jev (needs an API key; asks before it sends anything)
 
 The speech-to-text benchmark has its own command: `python -m director.bench`.
@@ -293,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     replay.set_defaults(run=cmd_replay)
 
     # Optional commands live in their own modules and register themselves when they are present.
-    for module_name in ("rehearse", "measure"):
+    for module_name in ("rehearse", "speak", "measure"):
         try:
             module = __import__(f"director.{module_name}", fromlist=["register"])
         except ImportError:
