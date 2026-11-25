@@ -242,7 +242,7 @@ def test_check_estimates_the_cost_at_the_pace_the_loop_keeps(
 
 
 def test_check_estimate_for_the_settings_of_the_repository_is_about_a_dollar() -> None:
-    """The numbers the README gives: about $1.00 in talk mode and about $1.31 in Q&A mode."""
+    """The numbers the README gives: about $1 in talk mode and about $1.30 in Q&A mode."""
     done = run_cli(["check"])
     assert done.code == 0, done.text
     found, line = _check_estimate(done.out)
