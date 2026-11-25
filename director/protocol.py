@@ -299,7 +299,9 @@ def hello(
         ],
         "vocabulary": list(deck.vocabulary),
         "settings": settings_to_dict(settings),
-        "rules": [{"id": rule.id, "modes": list(rule.modes), "summary": rule.summary} for rule in (*RULES, NO_ANSWER, STALE)],
+        "rules": [
+            {"id": rule.id, "modes": list(rule.modes), "summary": rule.summary} for rule in (*RULES, NO_ANSWER, STALE)
+        ],
     }
 
 
@@ -370,7 +372,11 @@ def tick(
         tail = ranked[top:]
         rest = {"count": len(tail), "max": _round(tail[0][0]) if tail else None}
         ranked_blocks = sorted(
-            ((p, index, block) for index, block in enumerate(deck.blocks) if (p := answers.blocks.get(block.id)) is not None),
+            (
+                (p, index, block)
+                for index, block in enumerate(deck.blocks)
+                if (p := answers.blocks.get(block.id)) is not None
+            ),
             key=lambda item: (-_rank(item[0]), item[1]),
         )
         for p, _, block in ranked_blocks[:top]:

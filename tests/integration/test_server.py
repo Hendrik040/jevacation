@@ -1462,7 +1462,8 @@ async def test_a_message_that_is_not_json_is_dropped_and_the_hub_carries_on(tmp_
     async with running(tmp_path) as rig:
         ws, _ = await hello_page(rig)
         await asyncio.wait_for(rig.hub.broadcast({"type": "tick", "t": float("nan")}), WAIT_S)
-        assert await rig.hub.send_to(next(iter(rig.hub._pages)), {"type": "tick", "t": float("inf")}) is False  # noqa: SLF001
+        page = next(iter(rig.hub._pages))  # noqa: SLF001
+        assert await rig.hub.send_to(page, {"type": "tick", "t": float("inf")}) is False
         assert len(rig.hub) == 1, "a message that cannot be sent is not the page's fault"
         assert await drain(ws) == []
         await ws.send_json({"type": "key", "action": "goto", "slide": "price"})

@@ -34,25 +34,34 @@ const TYPES = {
 
 /**
  * A stand-in for stage/stt/index.js with the agreed interface. It remembers how it was created in
- * `window.__fakeStt`, and a test speaks through `window.__fakeStt.emit({text, final, utterance})`.
+ * `window.__fakeStt`, and a test speaks through `window.__fakeStt.emit({text, final, utterance})`
+ * and changes the state through `window.__fakeStt.status({state, detail})`.
+ *
+ * How start() behaves is set before the key press: `failStart` true makes it report the error
+ * `failDetail` (when set) and then reject with `failMessage` (default "The microphone is blocked.");
+ * `hang` true makes it wait until the test calls `window.__fakeStt.finishStart()`.
  */
 const FAKE_STT = `
 export function createAdapter(name, options) {
+  const record = window.__fakeStt || (window.__fakeStt = { starts: 0, stops: 0, created: [], failStart: false });
   const adapter = {
     onevent: null,
     onstatus: null,
     async start() {
-      window.__fakeStt.starts += 1;
+      record.starts += 1;
       adapter.onstatus?.({ state: "starting", detail: "" });
-      if (window.__fakeStt.failStart) throw new Error("The microphone is blocked.");
+      if (record.hang) await new Promise((resolve) => { record.finishStart = resolve; });
+      if (record.failStart) {
+        if (record.failDetail) adapter.onstatus?.({ state: "error", detail: record.failDetail });
+        throw new Error(record.failMessage || "The microphone is blocked.");
+      }
       adapter.onstatus?.({ state: "listening", detail: "" });
     },
     async stop() {
-      window.__fakeStt.stops += 1;
+      record.stops += 1;
       adapter.onstatus?.({ state: "stopped", detail: "" });
     },
   };
-  const record = window.__fakeStt || (window.__fakeStt = { starts: 0, stops: 0, created: [], failStart: false });
   record.created.push({ name, options });
   record.emit = (event) => adapter.onevent?.(event);
   record.status = (status) => adapter.onstatus?.(status);
@@ -88,7 +97,8 @@ function sendFile(response, root, relative) {
 /**
  * Start a mock director on a free port of this computer.
  *
- * Options: `stt` is "fake" (the stand-in adapter, the default) or "missing" (404);
+ * Options: `stt` is "fake" (the stand-in adapter, the default), "missing" (404) or "real" (the
+ * colleague's adapters from stage/stt/, for tests that replace the browser's recognition instead);
  * `greet` is the list of messages sent in answer to the page's hello (default: hello, a show of
  * the cover, an empty composed slot and an ok status), or null to answer nothing;
  * `ackKeys` (default true) answers every key message at once with a show of cause "key", as the
@@ -130,7 +140,7 @@ export async function startMock(options = {}) {
       response.writeHead(200, { "Content-Type": TYPES[".json"], "Cache-Control": "no-cache" });
       return response.end(JSON.stringify(payload));
     }
-    if (route === "/stage/stt/index.js") {
+    if (route === "/stage/stt/index.js" && options.stt !== "real") {
       if ((options.stt || "fake") === "missing") {
         response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         return response.end("Not found.");

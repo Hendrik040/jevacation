@@ -187,7 +187,9 @@ def local_guard(host: str) -> Any:
     return guard
 
 
-def build_app(director: Director, *, stage_dir: Path, deck_dir: Path, deck_payload: dict[str, Any], host: str) -> web.Application:
+def build_app(
+    director: Director, *, stage_dir: Path, deck_dir: Path, deck_payload: dict[str, Any], host: str
+) -> web.Application:
     """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned."""
     hub = Hub()
     director.send = hub.broadcast
