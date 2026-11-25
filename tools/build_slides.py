@@ -356,7 +356,7 @@ add("fanout-live", "", f'''
 <p class="label">How this deck works right now</p>
 <h2>It Asks About Slides It May Never Show</h2>
 <p class="lede">On every tick, the last few seconds of what I said go to Jev with one yes/no question per slide. The leaders are rendered before they are needed. Code decides if anything changes.</p>
-<p class="note">Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million tokens that waste is the design.</p>
+<p class="note">Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million input tokens that waste is the design.</p>
 </div>
 {win("deck.tick", '<p class="state">just_said: "...so that is the gate. the same idea works for security"</p>'
      + ans("stay: guardrails", 0.18) + ans("next: security", 0.91, True, mark=70) + ans("skip: breaking it down", 0.07)
