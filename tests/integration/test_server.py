@@ -709,6 +709,89 @@ async def test_a_page_that_was_loaded_again_is_heard_as_it_speaks(tmp_path: Path
         assert tick["just_said"] == f"{ENOUGH_WORDS} {after}"
 
 
+async def gone(rig: kit.Rig, pages: int = 0) -> None:
+    """Wait until the server has noticed that a page closed its connection."""
+
+    async def left() -> bool:
+        return (await rig.health())["pages"] == pages
+
+    await until(left, what=f"{pages} pages to be connected")
+
+
+async def test_a_page_that_connects_again_goes_on_with_its_sentence(tmp_path: Path) -> None:
+    """The page lost its connection in the middle of a sentence. The sentence must not be heard twice."""
+    async with running(tmp_path) as rig:
+        first, _ = await hello_page(rig, load="load-one")
+        await first.send_json({"type": "transcript", "text": "the price is quoted per million", "final": False, "utterance": 4})
+        await read_until(first, "tick", n=1)
+        await first.close()
+        await gone(rig)
+
+        # The engine kept running, and every interim carries the whole sentence so far.
+        again, _ = await hello_page(rig, load="load-one")
+        sentence = "the price is quoted per million input tokens"
+        await again.send_json({"type": "transcript", "text": sentence, "final": False, "utterance": 4})
+        tick = await read_until(again, "tick", n=2)
+        assert tick["just_said"] == sentence
+        await again.send_json({"type": "transcript", "text": sentence + " and output is free", "final": True, "utterance": 4})
+        tick = await read_until(again, "tick", n=3)
+        assert tick["just_said"] == sentence + " and output is free"
+        assert rig.director.window.on_this_slide() == sentence + " and output is free"
+
+
+async def test_a_page_that_was_loaded_again_with_a_new_id_is_a_new_speaker(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        first, _ = await hello_page(rig, load="load-one")
+        await first.send_json({"type": "transcript", "text": ENOUGH_WORDS, "final": False, "utterance": 1})
+        await read_until(first, "tick", n=1)
+        await first.close()
+        await gone(rig)
+
+        second, _ = await hello_page(rig, load="load-two")
+        after = "and a language model call costs far more than that"
+        await second.send_json({"type": "transcript", "text": after, "final": False, "utterance": 1})
+        tick = await read_until(second, "tick", n=2)
+        assert tick["just_said"] == f"{ENOUGH_WORDS} {after}", "utterance 1 of the new load is not utterance 1 of the old one"
+
+
+async def test_two_pages_open_at_once_with_their_own_ids_are_both_heard(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        left, _ = await hello_page(rig, load="left-page")
+        right, _ = await hello_page(rig, load="right-page")
+        say = {"type": "transcript", "final": False, "utterance": 1}
+        await left.send_json({**say, "text": "the left page says six words"})
+        await read_until(left, "tick", n=1)
+        await right.send_json({**say, "text": "and the right page adds its own"})
+        tick = await read_until(left, "tick", n=2)
+        assert tick["just_said"] == "the left page says six words and the right page adds its own"
+
+
+async def test_a_hello_with_an_id_that_is_not_one_is_ignored_like_any_wrong_message(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        ws = await rig.page()
+        for wrong in ("has spaces", "x" * 65, 7, None, ["a"], "né"):
+            await ws.send_json({"type": "hello", "page": "stage", "load": wrong})
+        assert await drain(ws, quiet_s=0.3) == []
+        await ws.send_json({"type": "hello", "page": "stage", "load": "x" * 64})
+        assert (await next_json(ws))["type"] == "hello"
+
+
+async def test_the_server_remembers_only_so_many_page_ids(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page whose id was pushed out is a new speaker when it comes back. Nothing grows without bound."""
+    monkeypatch.setattr(server_module, "REMEMBERED_PAGES", 2)
+    async with running(tmp_path) as rig:
+        first, _ = await hello_page(rig, load="one")
+        await first.send_json({"type": "transcript", "text": "one two three four five six", "final": False, "utterance": 1})
+        await read_until(first, "tick", n=1)
+        for other in ("two", "three"):
+            await hello_page(rig, load=other)
+        await first.close()
+        again, _ = await hello_page(rig, load="one")
+        await again.send_json({"type": "transcript", "text": "one two three four five six seven", "final": False, "utterance": 1})
+        tick = await read_until(again, "tick", n=2)
+        assert tick["just_said"] == "one two three four five six one two three four five six seven"
+
+
 async def test_two_pages_speaking_with_the_same_numbers_are_both_heard(tmp_path: Path) -> None:
     async with running(tmp_path) as rig:
         left, _ = await hello_page(rig)

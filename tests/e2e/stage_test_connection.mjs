@@ -124,7 +124,15 @@ test("when the director goes away an offline badge appears, the keys keep workin
     await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 9000 });
     await settle(page, mock);
     assert.equal(mock.hellos, 2);
-    assert.deepEqual(mock.received[mock.received.length - 1], { type: "hello", page: "stage" });
+    // Both hellos carry the id of this load of the page, so the director knows the same page is back
+    // and goes on with the sentence it was hearing instead of hearing it again from a new speaker.
+    const loadId = await stateOf(page, "loadId");
+    assert.match(loadId, /^[A-Za-z0-9_-]{8,64}$/);
+    assert.deepEqual(
+      mock.received.filter((message) => message.type === "hello"),
+      [{ type: "hello", page: "stage", load: loadId }, { type: "hello", page: "stage", load: loadId }],
+    );
+    assert.deepEqual(mock.received[mock.received.length - 1], { type: "hello", page: "stage", load: loadId });
     assert.equal(await stateOf(page, "slide"), "map");
     assert.equal(await stateOf(page, "mode"), "talk", "the status after hello wins over hello's own mode");
     assert.equal(await stateOf(page, "paused"), true);
@@ -137,6 +145,22 @@ test("when the director goes away an offline badge appears, the keys keep workin
     // And the page talks to the director again.
     await page.keyboard.press("ArrowRight");
     assert.deepEqual(await mock.waitFor((m) => m.type === "key"), { type: "key", action: "next", slide: "paradigm" });
+  });
+});
+
+test("a page that is loaded again says hello with a new id", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    await settle(page, mock);
+    const first = await stateOf(page, "loadId");
+    await page.reload();
+    await page.waitForFunction(() => window.__stage?.state.synced === true, null, { timeout: 9000 });
+    const second = await stateOf(page, "loadId");
+    assert.match(second, /^[A-Za-z0-9_-]{8,64}$/);
+    assert.notEqual(second, first, "a page that was loaded again is a new speaker to the director");
+    assert.deepEqual(
+      mock.received.filter((message) => message.type === "hello").map((message) => message.load),
+      [first, second],
+    );
   });
 });
 
@@ -154,7 +178,7 @@ test("a director that never answers hello gets no other message, and what it sen
     assert.equal(await stateOf(page, "slide"), "hook", "the keys work all the same");
     assert.equal(await page.evaluate(() => window.__stage.say("hello")), 0);
     await new Promise((resolve) => setTimeout(resolve, 150));
-    assert.deepEqual(mock.received, [{ type: "hello", page: "stage" }]);
+    assert.deepEqual(mock.received, [{ type: "hello", page: "stage", load: await stateOf(page, "loadId") }]);
   });
 });
 

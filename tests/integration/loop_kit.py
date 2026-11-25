@@ -62,7 +62,8 @@ class Reply:
 
     Every question the director asked gets an answer in the wire format. A yes/no question
     gets the probability named here, or `default` when none is named. A coverage question gets
-    the coverage named in `covered` (0 to 1, sent as a score from 0 to 4), or 0. A Choice picks
+    the coverage named in `covered` (0 to 1, sent as a score from 0 to 4), or 0. Its lowest level
+    gets the probability named in `not_mentioned`, and without one every level gets the same. A Choice picks
     `layout` or `headline` when that is one of its options, and otherwise its first option.
     Names in `drop` are not answered at all.
     """
@@ -72,6 +73,7 @@ class Reply:
     previewing: float | None = None
     started: Mapping[str, float] = field(default_factory=dict)
     covered: Mapping[str, float] = field(default_factory=dict)
+    not_mentioned: Mapping[str, float] = field(default_factory=dict)
     blocks: Mapping[str, float] = field(default_factory=dict)
     layout: str = ""
     layout_p: float = 0.9
@@ -110,11 +112,13 @@ class Reply:
             elif wire == "score":
                 score = self.covered.get(subject, 0.0) * keys.TOP_LEVEL
                 levels = len(question["criteria"])
+                lowest = self.not_mentioned.get(subject, 1.0 / levels)
+                rest = (1.0 - lowest) / max(1, levels - 1)
                 answers[name] = {
                     "type": "score",
                     "score": score,
                     "confidence": 0.8,
-                    "probabilities": {str(level): 1.0 / levels for level in range(levels)},
+                    "probabilities": {str(level): (lowest if level == 0 else rest) for level in range(levels)},
                 }
             elif wire == "choice":
                 options = list(question["criteria"])

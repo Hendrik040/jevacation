@@ -39,7 +39,7 @@ test("all 29 slides are in the page, in script order, and only the first is visi
     assert.deepEqual(inPage, IDS);
     assert.deepEqual(await visibleSlides(page), ["cover"]);
     assert.equal(await stateOf(page, "slide"), "cover");
-    assert.deepEqual(mock.received[0], { type: "hello", page: "stage" });
+    assert.deepEqual(mock.received[0], { type: "hello", page: "stage", load: await stateOf(page, "loadId") });
 
     const look = await page.evaluate(() => {
       const cover = document.getElementById("cover");

@@ -52,7 +52,9 @@ class Thresholds:
 
     covered_at: float = 0.375
     """A talking point counts as covered at this coverage (0 to 1). 0.375 is an expected score of 1.5
-    on the 0 to 4 scale, which is 2.5 on the 1 to 5 scale TypeSafe's Intelliprompter cookbook uses."""
+    on the 0 to 4 scale, which is 2.5 on the 1 to 5 scale TypeSafe's Intelliprompter cookbook uses.
+    Whatever this is, a point is not marked covered while the lowest level, "Not mentioned at all",
+    has a probability of one half or more (`director.rules.NOT_MENTIONED_WINS`)."""
 
     no_slide_above: float = 0.5
     """Composing is considered only when no slide's `started` is above this."""
@@ -106,6 +108,9 @@ class Window:
 @dataclass(frozen=True)
 class Jev:
     model: str = "jev-latest"
+    """The model to ask. `jev-latest` is an alias that TypeSafe moves to newer models, so the model
+    that answers can change between a rehearsal and the talk. A rehearsal report names the model
+    that answered: put that name here before the talk."""
     price_per_million_input_tokens_usd: float = 0.042
     """TypeSafe's published price, used only to show an estimate. Output tokens are free."""
 

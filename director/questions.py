@@ -346,7 +346,10 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     The name of an answer says what was asked (see `director.keys`), and so which field is read:
 
     - a Noul gives its `noul`, a probability from 0 to 1;
-    - a Score gives coverage: its `score` divided by the top level, kept within 0 to 1;
+    - a Score gives coverage: its `score` divided by the top level, kept within 0 to 1. Its
+      `probabilities` give `not_mentioned`, the probability of the lowest level, when they can be
+      read. The score is a mean over the levels, and TypeSafe's documentation calls the levels
+      weak in numerical calibration, so the rules also look at this one probability;
     - a Choice gives a `ChoiceRead`: the chosen option, that option's probability taken from
       `probabilities` (not `confidence`), and the companion Noul as `fits`, or None without one.
 
@@ -361,6 +364,7 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     nouls: dict[str, float] = {}
     started: dict[str, float] = {}
     covered: dict[str, float] = {}
+    not_mentioned: dict[str, float] = {}
     blocks: dict[str, float] = {}
     picks: dict[str, tuple[str, float]] = {}
 
@@ -376,7 +380,10 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
             elif kind == _ABOUT:
                 _keep(blocks, subject, _read_noul(answer))
             elif kind == _COVERED:
-                _keep(covered, subject, _read_score(answer))
+                coverage = _read_score(answer)
+                _keep(covered, subject, coverage)
+                if coverage is not None:
+                    _keep(not_mentioned, subject, _read_not_mentioned(answer))
             elif kind in _CHOICES:
                 _keep(picks, kind, _read_choice(answer))
         except Exception:  # noqa: BLE001 - see the comment above
@@ -388,6 +395,7 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
         only_previewing=nouls.get(keys.ONLY_PREVIEWING),
         started=started,
         covered=covered,
+        not_mentioned=not_mentioned,
         blocks=blocks,
         layout=_choice_read(picks.get(keys.LAYOUT), nouls.get(keys.LAYOUT_FITS)),
         headline=_choice_read(picks.get(keys.HEADLINE), nouls.get(keys.HEADLINE_FITS)),
@@ -451,6 +459,21 @@ def _read_score(answer: Any) -> float | None:
     if score is None or keys.TOP_LEVEL <= 0:
         return None
     return min(1.0, max(0.0, score / keys.TOP_LEVEL)) + 0.0
+
+
+def _read_not_mentioned(answer: Any) -> float | None:
+    """The probability of the lowest level of a Score, from its `probabilities`, or None when it cannot be read.
+
+    On the wire the levels are the strings "0", "1" and so on. The Python SDK hands them over as
+    whole numbers, so both are looked for.
+    """
+    probabilities = _field(answer, "score", "probabilities")
+    if not isinstance(probabilities, Mapping):
+        return None
+    for lowest in ("0", 0):
+        if lowest in probabilities:
+            return _probability(probabilities[lowest])
+    return None
 
 
 def _read_choice(answer: Any) -> tuple[str, float] | None:

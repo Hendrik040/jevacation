@@ -246,6 +246,9 @@ class TickAnswers:
     """Slide id to the probability that the presenter has started on that slide's topic."""
     covered: Mapping[str, float] = field(default_factory=dict)
     """Talking point id to coverage from 0 to 1 (the expected score divided by the top level)."""
+    not_mentioned: Mapping[str, float] = field(default_factory=dict)
+    """Talking point id to the probability of the lowest level, "Not mentioned at all". A point is
+    missing when its Score came without probabilities that could be read."""
     blocks: Mapping[str, float] = field(default_factory=dict)
     """Block id to the probability that the last thing said is about that block. Asked in Q&A mode only."""
     layout: ChoiceRead | None = None

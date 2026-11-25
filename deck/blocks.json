@@ -180,7 +180,7 @@
       "topic": "which SDKs or programming languages work with Jev",
       "label": "SDKs",
       "text": "There are Python and JavaScript SDKs.",
-      "detail": "pip install typesafe-sdk. The model is called jev-latest.",
+      "detail": "pip install typesafe-sdk. jev-latest is an alias for the current model.",
       "source": "TypeSafe docs"
     },
     {

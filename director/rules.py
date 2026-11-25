@@ -6,8 +6,10 @@ is decided here, from the numbers in a `TickAnswers` and the settings in `config
 How a tick is decided
 ---------------------
 1. Evidence is updated on every tick, whatever is decided afterwards:
-   - A talking point whose coverage reaches `covered_at` is marked covered. It stays
-     covered for the rest of the session.
+   - A talking point whose coverage reaches `covered_at` is marked covered, unless Jev
+     gives the lowest level, "Not mentioned at all", a probability of one half or more (see
+     `NOT_MENTIONED_WINS`). A point without that probability follows its coverage alone.
+     A covered point stays covered for the rest of the session.
    - Each slide other than the one on screen has a count of ticks in a row on which Jev
      said the presenter had started on it. The bar is `next_started` for the next slide in
      the script (talk mode) and `other_started` for every other slide. A tick below the bar,
@@ -50,6 +52,17 @@ from .types import Block, ChoiceRead, ComposedOffer, Decision, Deck, Layout, Mod
 
 COMPOSED = "composed"
 """The id reported as on screen while a composed slide is shown. No slide in a deck may use it."""
+
+NOT_MENTIONED_WINS = 0.5
+"""A talking point is not marked covered while "Not mentioned at all", the lowest level of its
+Score, has this probability or more.
+
+Coverage is the mean of the Score's levels, the reading TypeSafe's Intelliprompter cookbook uses.
+A mean can be carried past `covered_at` by a smaller chance of a high level: 0.6 on "Not mentioned
+at all" and 0.4 on the top level give a mean of 1.6 of 4. TypeSafe's documentation says that Jev's
+score levels "are weak in numerical calibration", so the mean is not trusted against an answer
+that is at least as likely as all the others together. One half is that point by definition. It is
+not a threshold to tune, so it is not in the settings."""
 
 _NEVER = float("-inf")
 
@@ -400,8 +413,11 @@ class Rules:
     def _update_evidence(self, a: TickAnswers) -> None:
         t = self.settings.thresholds
         for point_id, coverage in a.covered.items():
-            if point_id in self._point_ids and coverage >= t.covered_at:
-                self.covered.add(point_id)
+            if point_id not in self._point_ids or coverage < t.covered_at:
+                continue
+            if a.not_mentioned.get(point_id, 0.0) >= NOT_MENTIONED_WINS:
+                continue
+            self.covered.add(point_id)
 
         if a.still_on_topic is not None and a.still_on_topic >= t.still_on_topic:
             self._streak.clear()

@@ -38,6 +38,23 @@ const host = document.getElementById("jv-ui");
 const speechSetup = speechOptions(window.location.search);
 
 /**
+ * An id for this load of the page: at most 64 letters, digits and dashes. It goes out in every hello.
+ * A page that lost its connection says hello again with the same id, and the director goes on with
+ * the sentence it was hearing. A page that was loaded again has a new id and is heard as a new speaker.
+ */
+function makeLoadId() {
+  try {
+    if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  } catch {
+    // Not available on this page (it needs https or localhost). The fallback below will do.
+  }
+  const random = () => Math.floor(Math.random() * 2 ** 32).toString(36);
+  return `p-${Date.now().toString(36)}-${random()}${random()}`;
+}
+
+const LOAD_ID = makeLoadId();
+
+/**
  * Everything the page knows, in one plain object, readable by tests through `window.__stage.state`.
  * `slide` is the id on screen ("composed" for a composed slide), `deckSlide` the last deck slide shown
  * and `received` the number of messages taken from the director on the current connection.
@@ -46,6 +63,7 @@ const speechSetup = speechOptions(window.location.search);
  */
 const state = {
   ready: false,
+  loadId: LOAD_ID,
   loadError: "",
   title: "",
   slides: [],
@@ -260,7 +278,7 @@ function send(message) {
 function onOpen() {
   state.connected = true;
   state.received = 0;
-  socket.send({ type: "hello", page: "stage" });
+  socket.send({ type: "hello", page: "stage", load: LOAD_ID });
   render();
 }
 

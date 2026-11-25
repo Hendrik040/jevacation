@@ -730,6 +730,35 @@ def stale_recording() -> list[Line]:
     ]
 
 
+def torn_recording() -> list[Line]:
+    """A must-say point whose score is past covered_at while "Not mentioned at all" is its most likely level."""
+    torn = {"type": "score", "score": 1.6, "confidence": 0.5, "probabilities": {"0": 0.6, "1": 0.0, "2": 0.0, "3": 0.0, "4": 0.4}}
+    first = {"covered__price.per_million": torn, "covered__price.output_free": score(4), "started__types": noul(0.6)}
+    return [
+        meta(first="price"),
+        tick(1, 7.0, "price", first, "stay", "stay"),
+        tick(2, 8.0, "price", {"covered__price.per_million": score(4), "started__types": noul(0.6)}, "advance", "finished", "types"),
+        show(8.0, "types", "rule", "finished"),
+    ]
+
+
+def test_a_point_the_recording_calls_not_mentioned_is_held_back_in_the_replay_too() -> None:
+    result = replay(torn_recording())
+    assert (result.decisions_changed, result.diverged_at) == (0, None)
+    assert result.replayed == (Shown(8.0, "types", "rule", "finished"),)
+
+
+def test_without_its_probabilities_the_same_score_finishes_the_slide_one_tick_sooner() -> None:
+    lines = torn_recording()
+    del lines[1]["answers"]["covered__price.per_million"]["probabilities"]
+    result = replay(lines)
+    assert result.diverged_at == 7.0
+    assert result.divergence == (
+        'At 7.0 s the recording stayed on "price" (rule "stay"), '
+        'but the replay advanced to "types" (rule "finished").'
+    )
+
+
 def test_a_stale_tick_is_passed_over_and_still_counted() -> None:
     result = replay(stale_recording())
     assert result.ticks == 4, "the stale tick is a tick"

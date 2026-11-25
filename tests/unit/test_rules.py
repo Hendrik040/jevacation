@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from director.rules import COMPOSED, NO_ANSWER, RULE_IDS, RULES, STALE, Rules, offer_title
+from director.rules import COMPOSED, NO_ANSWER, NOT_MENTIONED_WINS, RULE_IDS, RULES, STALE, Rules, offer_title
 from director.types import (
     Block,
     ChoiceRead,
@@ -823,6 +823,85 @@ def test_coverage_reads_covered_at_from_the_settings(value: float, covered: bool
     r = new("price", thresholds={"covered_at": 0.5})
     r.tick(answers(covered={"price.per_million": value}), T0)
     assert ("price.per_million" in r.covered) is covered
+
+
+@pytest.mark.parametrize(
+    "coverage, not_mentioned, covered",
+    [
+        (0.4, 0.6, False),  # 0.6 on the lowest level and 0.4 on the top one: the mean is past covered_at
+        (0.4, 0.5, False),  # one half is enough to hold the point back
+        (0.4, above(0.5), False),
+        (0.4, below(0.5), True),
+        (0.4, 0.0, True),
+        (0.375, below(0.5), True),
+        (1.0, 1.0, False),  # an answer that contradicts itself: the careful reading wins
+        (below(0.375), 0.0, False),  # the lowest level never covers a point its coverage does not
+        (0.0, 0.0, False),
+    ],
+)
+def test_a_point_is_not_covered_while_not_mentioned_has_half_the_probability_or_more(
+    coverage: float, not_mentioned: float, covered: bool
+) -> None:
+    r = new("price")
+    r.tick(answers(covered={"price.per_million": coverage}, not_mentioned={"price.per_million": not_mentioned}), T0)
+    assert ("price.per_million" in r.covered) is covered
+
+
+@pytest.mark.parametrize("covered_at", [0.0, 0.25, 0.375, 0.5, 0.9, 1.0])
+def test_the_bar_for_not_mentioned_is_one_half_whatever_covered_at_is(covered_at: float) -> None:
+    assert NOT_MENTIONED_WINS == 0.5
+    r = new("price", thresholds={"covered_at": covered_at})
+    r.tick(answers(covered={"price.per_million": 1.0}, not_mentioned={"price.per_million": 0.5}), T0)
+    assert r.covered == set()
+    r.tick(answers(covered={"price.per_million": 1.0}, not_mentioned={"price.per_million": below(0.5)}), T0 + 1)
+    assert r.covered == {"price.per_million"}
+
+
+def test_a_point_without_a_not_mentioned_reading_follows_its_coverage_alone() -> None:
+    r = new("price")
+    r.tick(answers(covered=PRICE_COVERED, not_mentioned={"price.output_free": 0.9}), T0)
+    assert r.covered == {"price.per_million"}
+
+
+def test_a_not_mentioned_reading_about_another_point_holds_nothing_back() -> None:
+    r = new("price")
+    others = {"price.output_free": 1.0, "price.compare": 1.0, "types.three": 1.0, "nope": 1.0, "": 1.0}
+    r.tick(answers(covered={"price.per_million": 0.4}, not_mentioned=others), T0)
+    assert r.covered == {"price.per_million"}
+
+
+def test_a_not_mentioned_reading_alone_covers_nothing() -> None:
+    r = new("price")
+    r.tick(answers(not_mentioned={"price.per_million": 0.0, "price.output_free": 0.0, "nope": 0.0}), T0)
+    assert r.covered == set()
+
+
+def test_a_covered_point_stays_covered_when_a_later_answer_says_not_mentioned() -> None:
+    r = new("price")
+    r.tick(answers(covered=PRICE_COVERED), T0)
+    never = {"price.per_million": 1.0, "price.output_free": 1.0}
+    r.tick(answers(covered=PRICE_COVERED, not_mentioned=never), T0 + 1)
+    r.tick(answers(covered={"price.per_million": 0.0, "price.output_free": 0.0}, not_mentioned=never), T0 + 2)
+    assert r.covered == set(PRICE_COVERED) and r.finished("price") is True
+
+
+def test_a_point_that_was_held_back_is_covered_by_a_later_tick_and_only_then_is_the_slide_finished() -> None:
+    r = new("price")
+    held = answers(covered=PRICE_COVERED, not_mentioned={"price.per_million": 0.6}, started={"types": 0.6})
+    assert outcome(r.tick(held, T0)) == ("stay", "stay", None)
+    assert r.covered == {"price.output_free"} and r.finished("price") is False
+
+    clear = answers(covered=PRICE_COVERED, not_mentioned={"price.per_million": 0.2}, started={"types": 0.6})
+    assert outcome(r.tick(clear, T0 + 1)) == ("advance", "finished", "types")
+    assert r.covered == set(PRICE_COVERED)
+
+
+@pytest.mark.parametrize("state", ["paused", "manual_hold", "cooldown", "min_on_screen"])
+def test_a_point_is_held_back_on_every_tick_whatever_is_decided(state: str) -> None:
+    r = prepared(state, "talk")
+    never = {"price.per_million": 0.5, "price.output_free": 0.5}
+    assert r.tick(answers(covered=PRICE_COVERED, not_mentioned=never), T0).rule == state
+    assert r.covered == set() and r.finished("price") is False
 
 
 @pytest.mark.parametrize(

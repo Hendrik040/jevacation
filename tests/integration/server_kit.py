@@ -149,12 +149,15 @@ class Rig:
         assert response.status == 200
         return json.loads(await response.text())
 
-    async def page(self, *, hello: bool = False, **kwargs: Any) -> aiohttp.ClientWebSocketResponse:
-        """Open a WebSocket as a program would (no Origin header). With `hello`, send the hello message."""
+    async def page(self, *, hello: bool = False, load: str = "", **kwargs: Any) -> aiohttp.ClientWebSocketResponse:
+        """Open a WebSocket as a program would (no Origin header). With `hello`, send the hello message.
+
+        `load` is the id a page gives itself when it is loaded. A page that connects again sends the same one.
+        """
         ws = await asyncio.wait_for(self.session.ws_connect(self.url("/ws"), **kwargs), WAIT_S)
         self.sockets.append(ws)
         if hello:
-            await ws.send_json({"type": "hello", "page": "stage"})
+            await ws.send_json({"type": "hello", "page": "stage", **({"load": load} if load else {})})
         return ws
 
     async def close(self) -> None:

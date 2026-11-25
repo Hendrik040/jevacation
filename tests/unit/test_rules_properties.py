@@ -30,6 +30,8 @@ R3. A slide with no must-say point is never finished. The docstring of `Rules.fi
 R4. An answer about the slide on screen itself is ignored. It is neither a candidate nor a rival.
 R5. "Only previewing" means `only_previewing` at or above `yes_above`.
 R6. Accepting a composed slide may start the manual hold, as a key press does.
+R7. A point with no probability for "Not mentioned at all" on a tick follows its coverage alone,
+    and such a probability about a point that has no coverage on the tick does nothing.
 
 Two promises are checked from more than one side. In talk mode no rule goes back to an earlier
 slide or jumps more than `other_reach` slides ahead: the observer checks every jump, the reference
@@ -238,6 +240,10 @@ def _around(x: float) -> set[float]:
 PROBABILITIES = tuple(sorted(set().union(*(_around(x) for x in THRESHOLDS))))
 """Every probability an answer can carry in these tests: each threshold and its two neighbours."""
 
+HALF = 0.5
+"""A talking point is held back while "Not mentioned at all" has this probability or more. The
+module docstring of `director/rules.py` gives the number, and it is not a setting."""
+
 SECONDS = (0, 0.5, 1, 2, 4, 6.0, 10.0)
 """Values for the three timers. Whole numbers are ints on purpose: that is what a TOML file gives."""
 
@@ -339,6 +345,7 @@ def answers_about(deck: Deck, *, junk: bool = True) -> st.SearchStrategy[TickAns
         only_previewing=maybe,
         started=some([slide.id for slide in deck.slides], JUNK_SLIDES),
         covered=some([point.id for slide in deck.slides for point in slide.points], ("ghost.point",)),
+        not_mentioned=some([point.id for slide in deck.slides for point in slide.points], ("ghost.point",)),
         blocks=some([block.id for block in deck.blocks], ("ghost-block",)),
         layout=choice([layout.id for layout in deck.layouts], "ghost-layout"),
         headline=choice([headline.id for headline in deck.headlines], "ghost-headline"),
@@ -462,7 +469,7 @@ def _short(text: str) -> str:
 def _brief(a: TickAnswers) -> str:
     """One tick's answers on one line, leaving out everything that was not asked."""
     singles = (("still_on_topic", a.still_on_topic), ("handing_off", a.handing_off), ("only_previewing", a.only_previewing))
-    maps = (("started", a.started), ("covered", a.covered), ("blocks", a.blocks))
+    maps = (("started", a.started), ("covered", a.covered), ("not_mentioned", a.not_mentioned), ("blocks", a.blocks))
     reads = (("layout", a.layout), ("headline", a.headline))
     parts = [f"{name}={value!r}" for name, value in singles if value is not None]
     parts += [f"{name}={dict(value)!r}" for name, value in maps if value]
@@ -669,11 +676,16 @@ class Session:
         self.check_words(d)
 
         # Evidence is updated on every tick, whatever is decided afterwards.
-        newly = {point for point, coverage in a.covered.items() if point in self.point_ids and coverage >= t.covered_at}
+        newly = {
+            point
+            for point, coverage in a.covered.items()
+            if point in self.point_ids and coverage >= t.covered_at and a.not_mentioned.get(point, 0.0) < HALF
+        }
         expect(
             rules.covered == covered_before | newly,
-            "After a tick the covered points must be the ones covered before plus every point of the deck "
-            f"whose coverage reached covered_at. Expected {sorted(covered_before | newly)}, got {sorted(rules.covered)}.",
+            "After a tick the covered points must be the ones covered before plus every point of the deck whose "
+            "coverage reached covered_at while \"not mentioned\" stayed below one half. "
+            f"Expected {sorted(covered_before | newly)}, got {sorted(rules.covered)}.",
         )
 
         # The first six rules need no counting, so the observer knows which of them has to decide.
@@ -1418,7 +1430,8 @@ class ReferenceTalk:
     def tick(self, a: TickAnswers, now: float) -> Expected:
         """Update the evidence, then try the rules from the top. The first one that matches decides."""
         t, timers = self.t, self.timers
-        self.covered |= {point for point, coverage in a.covered.items() if point in self.points and coverage >= t.covered_at}
+        held_back = {point for point, lowest in a.not_mentioned.items() if lowest >= HALF}
+        self.covered |= {point for point, coverage in a.covered.items() if point in self.points and coverage >= t.covered_at} - held_back
         self.in_a_row.append(a)
 
         nxt = self.next_id()
@@ -1637,7 +1650,13 @@ def test_the_order_of_the_keys_in_an_answer_does_not_matter(scenario: Scenario) 
     """Jev's answers are a mapping. Listing the same answers in the opposite order changes no decision."""
 
     def backwards(a: TickAnswers) -> TickAnswers:
-        return replace(a, started=dict(reversed(a.started.items())), covered=dict(reversed(a.covered.items())), blocks=dict(reversed(a.blocks.items())))
+        return replace(
+            a,
+            started=dict(reversed(a.started.items())),
+            covered=dict(reversed(a.covered.items())),
+            not_mentioned=dict(reversed(a.not_mentioned.items())),
+            blocks=dict(reversed(a.blocks.items())),
+        )
 
     one, other = play(scenario), play(scenario, palette=[backwards(a) for a in scenario.palette])
     assert one == other, f"Reordering the answers changed the decisions: {_rules_fired(one)} and {_rules_fired(other)}."

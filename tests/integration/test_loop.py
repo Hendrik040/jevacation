@@ -412,6 +412,39 @@ async def test_a_covered_talking_point_is_not_asked_about_again(
     assert point["coverage"] == pytest.approx(coverage)
 
 
+@pytest.mark.parametrize(("lowest", "is_covered"), [(0.6, False), (0.5, False), (0.49, True), (0.0, True)])
+async def test_a_point_jev_calls_not_mentioned_is_not_ticked_off_and_is_asked_about_again(
+    make: Callable[..., Kit], lowest: float, is_covered: bool
+) -> None:
+    """A coverage of 0.4 is past covered_at. It does not count while the lowest level has half the probability."""
+    kit = make()
+    await goto(kit, "price")
+    torn = Reply(still=0.95, covered={"price.per_million": 0.4}, not_mentioned={"price.per_million": lowest})
+    await kit.spoken_tick(torn)
+    await kit.spoken_tick(STILL)
+
+    first, second = kit.jev.calls
+    assert "covered__price.per_million" in first.questions
+    assert ("covered__price.per_million" not in second.questions) == is_covered
+    point = next(p for p in kit.outbox.of("tick")[0]["points"] if p["id"] == "price.per_million")
+    assert point["done"] == is_covered
+    assert point["coverage"] == pytest.approx(0.4)
+    assert ("price.per_million" in kit.director.rules.covered) == is_covered
+
+
+async def test_a_slide_is_not_finished_on_points_jev_calls_not_mentioned(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await goto(kit, "price")
+    both = {"price.per_million": 1.0, "price.output_free": 1.0}
+    await kit.advance(20.0)  # past the hold that follows the key press
+
+    held = await kit.spoken_tick(Reply(started={"types": 0.6}, covered=both, not_mentioned={"price.per_million": 0.6}))
+    assert (held.decision.action, held.decision.rule) == ("stay", "stay")
+
+    moved = await kit.spoken_tick(Reply(started={"types": 0.6}, covered=both, not_mentioned={"price.per_million": 0.1}))
+    assert (moved.decision.action, moved.decision.rule, moved.decision.target) == ("advance", "finished", "types")
+
+
 async def test_a_covered_point_stays_covered_after_leaving_and_returning(make: Callable[..., Kit]) -> None:
     kit = make()
     await goto(kit, "price")

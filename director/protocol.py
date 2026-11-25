@@ -5,7 +5,7 @@ shows what the director tells it to show. Slide keys act in the page first and a
 reported, so they keep working when the director or the network is down.
 
 Page to director (`parse` turns each into one of the classes below)
-    {"type": "hello", "page": "stage"}
+    {"type": "hello", "page": "stage", "load": "6f1c..."}   load = an id the page made when it was loaded (optional)
     {"type": "transcript", "text": "...", "final": true, "utterance": 3, "source": "chrome"}
     {"type": "key", "action": "next", "slide": "why"}      slide = the deck slide the page shows NOW
     {"type": "mode", "mode": "qa"}
@@ -22,8 +22,11 @@ Director to page (built by the functions below)
 
 An interim transcript message carries the whole text of the current utterance so far and
 replaces the previous interim text with the same `utterance` number. A final one freezes it.
-An utterance number only has to be unique within one connection and one source: the director
-keeps the connections apart, so a page that is loaded again may count from 1 again.
+An utterance number only has to be unique within one load of a page and one source: the director
+keeps the pages apart, so a page that is loaded again may count from 1 again. A page that only
+lost its connection says hello with the same `load` id again, and the director goes on hearing
+its utterance in progress where it was, instead of hearing the same words from a new speaker.
+A page that sends no `load` id is a new speaker on every connection.
 
 What `parse` guarantees
     It raises `ProtocolError` and nothing else, whatever it is given: a message longer than
@@ -64,6 +67,9 @@ MAX_TEXT_CHARS = 4000
 MAX_MESSAGE_BYTES = 64 * 1024
 """The longest message accepted from a page. The server refuses longer WebSocket frames too."""
 
+MAX_LOAD_ID_CHARS = 64
+"""The longest id a page may give itself in `hello`. Letters, digits, dashes and underscores only."""
+
 _SHOWN_CHARS = 40
 """How much of a refused value an error message repeats, so that a log never fills with one message."""
 
@@ -85,6 +91,9 @@ class ProtocolError(ValueError):
 @dataclass(frozen=True)
 class Hello:
     page: str
+    load: str = ""
+    """The id the page made for itself when it was loaded, or "" when it sent none. It stays the
+    same when the page connects again, and is a new one when the page is loaded again."""
 
 
 @dataclass(frozen=True)
@@ -165,6 +174,11 @@ def _text(data: Mapping[str, Any], name: str, where: str) -> str:
     return clean_text(_field(data, name, str, where))
 
 
+def _is_id(text: str) -> bool:
+    """True when `text` is made of ASCII letters, digits, dashes and underscores only. The empty text is."""
+    return all(char.isascii() and (char.isalnum() or char in "-_") for char in text)
+
+
 def parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
     """Turn one message from the page into its class. Raises `ProtocolError`, and only that, on anything unexpected."""
     try:
@@ -198,7 +212,12 @@ def _parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
         page = data.get("page", "stage")
         if not isinstance(page, str):
             raise ProtocolError("hello: page must be a string")
-        return Hello(page=_one_of(page, PAGES, "page", "hello"))
+        load = data.get("load", "")
+        if not isinstance(load, str) or len(load) > MAX_LOAD_ID_CHARS or not _is_id(load):
+            raise ProtocolError(
+                f"hello: load must be at most {MAX_LOAD_ID_CHARS} letters, digits, dashes or underscores"
+            )
+        return Hello(page=_one_of(page, PAGES, "page", "hello"), load=load)
     if kind == "transcript":
         text = _text(data, "text", kind)
         if len(text) > MAX_TEXT_CHARS:

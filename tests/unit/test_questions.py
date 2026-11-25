@@ -156,11 +156,23 @@ def probability_for(name: str) -> float:
     return (sum(name.encode()) % 101) / 100
 
 
+def score_probabilities(name: str, levels: int) -> dict[str, float]:
+    """Made-up but stable probabilities for the levels of a Score, by level number as text.
+
+    The lowest level gets a share no other level has, so a reader that took the wrong level
+    would be caught. The shares are exact binary fractions and add up to one.
+    """
+    lowest = (1 + sum(name.encode()) % 7) / 16  # 1/16 to 7/16
+    rest = (1 - lowest) / (levels - 1) if levels > 1 else 0.0
+    return {"0": lowest if levels > 1 else 1.0, **{str(i): rest for i in range(1, levels)}}
+
+
 def wire_answers(questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     """An answer in the TypeSafe wire format for every question: a stand-in for Jev with predictable numbers.
 
     A Choice picks by option name, never by position, and reports a `confidence` that differs
     from the probability of its pick, so a reader that used the wrong field would be caught.
+    A Score reports `probabilities` whose lowest level differs from the others for the same reason.
     """
     answers: dict[str, dict[str, Any]] = {}
     for name, question in questions.items():
@@ -173,7 +185,7 @@ def wire_answers(questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[s
                 "score": probability_for(name) * (len(levels) - 1),
                 "confidence": 0.5,
                 "legend": {str(i): level for i, level in enumerate(levels)},
-                "probabilities": {str(i): 1 / len(levels) for i in range(len(levels))},
+                "probabilities": score_probabilities(name, len(levels)),
             }
         else:
             options = sorted(question["criteria"])
@@ -204,12 +216,15 @@ def expected_read(questions: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     def by_prefix(prefix: str, field: str, scale: float = 1.0) -> dict[str, float]:
         return {n.removeprefix(prefix): a[field] / scale for n, a in answers.items() if n.startswith(prefix)}
 
+    scores = {n.removeprefix("covered__"): a for n, a in answers.items() if n.startswith("covered__")}
+
     return TickAnswers(
         still_on_topic=noul("still_on_topic"),
         handing_off=noul("handing_off"),
         only_previewing=noul("only_previewing"),
         started=by_prefix("started__", "noul"),
         covered=by_prefix("covered__", "score", 4.0),
+        not_mentioned={point: answer["probabilities"]["0"] for point, answer in scores.items()},
         blocks=by_prefix("about__", "noul"),
         layout=choice("layout", "layout_fits"),
         headline=choice("headline", "headline_fits"),
@@ -1218,6 +1233,7 @@ FULL_READ = TickAnswers(
     only_previewing=0.07,
     started={"types": 0.93, "limits": 0.02},
     covered={"price.per_million": 1.7 / 4, "price.output_free": 1.0},
+    not_mentioned={"price.per_million": 0.1},  # the other Score names no lowest level
     blocks={"b-price": 0.88, "b-maths": 0.0},
     layout=ChoiceRead(choice="rows", probability=0.8, fits=0.75),
     headline=ChoiceRead(choice="h-careful", probability=0.95, fits=0.4),
@@ -1266,7 +1282,7 @@ def test_no_answers_means_nothing_was_answered() -> None:
     empty = read_answers({})
     assert empty == TickAnswers()
     assert empty.still_on_topic is None and empty.handing_off is None and empty.only_previewing is None
-    assert empty.started == {} and empty.covered == {} and empty.blocks == {}
+    assert empty.started == {} and empty.covered == {} and empty.not_mentioned == {} and empty.blocks == {}
     assert empty.layout is None and empty.headline is None
 
 
@@ -1405,6 +1421,9 @@ BAD_SCORES = [
     pytest.param({"type": "score", "noul": 0.9}, id="a noul where a score was asked"),
     pytest.param({"type": "score", "Score": 3.0}, id="field name in capitals"),
     pytest.param({"type": "score", "probabilities": {"3": 1.0}, "confidence": 1.0}, id="probabilities but no score"),
+    pytest.param({"type": "score", "probabilities": {"0": 0.9, "4": 0.1}}, id="the lowest level but no score"),
+    pytest.param({"type": "score", "score": NAN, "probabilities": {"0": 0.9, "4": 0.1}}, id="NaN with a lowest level"),
+    pytest.param({"type": "noul", "score": 3.0, "probabilities": {"0": 0.9}}, id="type says noul, with a lowest level"),
 ]
 
 
@@ -1458,6 +1477,108 @@ def test_a_scale_with_one_level_gives_no_coverage_and_no_error(monkeypatch: pyte
     assert read_answers({"covered__x": GOOD_SCORE}).covered == {"x": 0.75}
     monkeypatch.setattr(keys, "TOP_LEVEL", 0)
     assert read_answers({"covered__x": GOOD_SCORE, "still_on_topic": GOOD_NOUL}) == TickAnswers(still_on_topic=0.9)
+
+
+def score_with(probabilities: Any, score: float = 1.6) -> dict[str, Any]:
+    """A Score answer with the given `probabilities`."""
+    return {"type": "score", "score": score, "confidence": 0.5, "probabilities": probabilities}
+
+
+@pytest.mark.parametrize(
+    "probabilities, lowest",
+    [
+        pytest.param({"0": 0.6, "1": 0.0, "2": 0.0, "3": 0.0, "4": 0.4}, 0.6, id="levels as text, as on the wire"),
+        pytest.param({0: 0.6, 1: 0.0, 2: 0.0, 3: 0.0, 4: 0.4}, 0.6, id="levels as whole numbers, as the SDK gives them"),
+        pytest.param({"4": 0.4, "0": 0.6}, 0.6, id="in another order"),
+        pytest.param({"0": 0.6}, 0.6, id="only the lowest level"),
+        pytest.param({"0": 0}, 0.0, id="a whole zero"),
+        pytest.param({"0": 1}, 1.0, id="a whole one"),
+        pytest.param({"0": -0.0}, 0.0, id="minus zero"),
+        pytest.param({"0": 0.5}, 0.5, id="one half"),
+        pytest.param({"0": 5e-324}, 5e-324, id="the smallest number above zero"),
+        pytest.param({"0": 0.3, 0: 0.9}, 0.3, id="both spellings: the wire's own comes first"),
+        pytest.param(MappingProxyType({"0": 0.25, "4": 0.75}), 0.25, id="any kind of mapping"),
+    ],
+)
+def test_a_score_gives_the_probability_of_its_lowest_level(probabilities: Any, lowest: float) -> None:
+    read = read_answers({"covered__price.compare": score_with(probabilities)})
+    assert read == TickAnswers(covered={"price.compare": 0.4}, not_mentioned={"price.compare": lowest})
+    assert type(read.not_mentioned["price.compare"]) is float
+    assert math.copysign(1.0, read.not_mentioned["price.compare"]) == 1.0, "minus zero must not reach the rules"
+
+
+UNREADABLE_LEVELS = [
+    pytest.param(None, id="null"),
+    pytest.param([], id="an empty list"),
+    pytest.param([0.6, 0.0, 0.0, 0.0, 0.4], id="a list by position"),
+    pytest.param([["0", 0.6], ["4", 0.4]], id="pairs"),
+    pytest.param("0", id="text"),
+    pytest.param(0.6, id="a bare number"),
+    pytest.param(True, id="true"),
+    pytest.param({}, id="an empty object"),
+    pytest.param({"1": 0.6, "4": 0.4}, id="no lowest level"),
+    pytest.param({"Not mentioned at all": 0.6}, id="the level by its words"),
+    pytest.param({"00": 0.6}, id="the level as 00"),
+    pytest.param({"0.0": 0.6}, id="the level as 0.0"),
+    pytest.param({" 0": 0.6}, id="the level with a space"),
+    pytest.param({0.5: 0.6}, id="a level between two levels"),
+    pytest.param({"0": None}, id="lowest is null"),
+    pytest.param({"0": True}, id="lowest is true"),
+    pytest.param({"0": False}, id="lowest is false"),
+    pytest.param({"0": "0.6"}, id="lowest is text"),
+    pytest.param({"0": [0.6]}, id="lowest is a list"),
+    pytest.param({"0": {"p": 0.6}}, id="lowest is an object"),
+    pytest.param({"0": NAN}, id="lowest is NaN"),
+    pytest.param({"0": INF}, id="lowest is infinity"),
+    pytest.param({"0": -0.0000001}, id="lowest just below zero"),
+    pytest.param({"0": 1.0000001}, id="lowest just above one"),
+    pytest.param({"0": 60}, id="lowest as a percentage"),
+    pytest.param({"0": 10**400}, id="lowest too large for a float"),
+    pytest.param({"0": "0.6", 0: 0.6}, id="the wire's spelling unreadable, the other one not tried"),
+]
+
+
+@pytest.mark.parametrize("probabilities", UNREADABLE_LEVELS)
+def test_a_score_whose_lowest_level_cannot_be_read_gives_its_coverage_alone(probabilities: Any) -> None:
+    control = score_with({"0": 0.25, "4": 0.75}, score=3.0)
+    read = read_answers({"covered__price.compare": score_with(probabilities), "covered__end.ask": control})
+    assert read == TickAnswers(covered={"price.compare": 0.4, "end.ask": 0.75}, not_mentioned={"end.ask": 0.25})
+
+
+def test_a_score_without_probabilities_gives_its_coverage_alone() -> None:
+    read = read_answers({"covered__price.compare": {"type": "score", "score": 1.6}})
+    assert read == TickAnswers(covered={"price.compare": 0.4})
+
+
+def test_the_lowest_level_is_never_guessed_from_the_other_levels() -> None:
+    """Four levels that add up to 0.4 leave 0.6 for the lowest one. The reader reports what was sent, not that sum."""
+    read = read_answers({"covered__x": score_with({"1": 0.1, "2": 0.1, "3": 0.1, "4": 0.1})})
+    assert read.covered == {"x": 0.4} and read.not_mentioned == {}
+
+
+def test_only_a_score_gives_a_lowest_level() -> None:
+    raw = {
+        "started__types": {"type": "noul", "noul": 0.9, "probabilities": {"0": 0.9}},
+        "about__b-price": {"type": "noul", "noul": 0.9, "probabilities": {"0": 0.9}},
+        "layout": {"type": "choice", "choice": "0", "probabilities": {"0": 0.9}},
+        "still_on_topic": {"type": "noul", "noul": 0.9, "probabilities": {"0": 0.9}},
+    }
+    assert read_answers(raw).not_mentioned == {}
+
+
+def test_the_lowest_level_is_read_from_the_answers_the_sdk_types_build(sdk: Any) -> None:
+    """The SDK's own answer type, dumped both ways a client can dump it, gives the same reading."""
+    wire = {
+        "type": "score",
+        "score": 1.6,
+        "confidence": 0.5,
+        "legend": {str(i): level for i, level in enumerate(keys.SCORE_LEVELS)},
+        "probabilities": {"0": 0.6, "1": 0.0, "2": 0.0, "3": 0.0, "4": 0.4},
+    }
+    _, response = send_offline(sdk, STATE, {"covered__x": dict(ask(make_deck(), on_screen="price")["covered__price.compare"])}, {"covered__x": wire})
+    answer = response.answers["covered__x"]
+    for dumped in (answer.model_dump(), answer.model_dump(mode="json")):
+        assert read_answers({"covered__x": dumped}) == TickAnswers(covered={"x": 0.4}, not_mentioned={"x": 0.6})
 
 
 BAD_CHOICES = [

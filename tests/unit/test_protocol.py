@@ -329,6 +329,26 @@ def test_hello_page_must_be_one_of_the_documented_pages(value: Any) -> None:
     assert "page" in _refused({"type": "hello", "page": value})
 
 
+@pytest.mark.parametrize(
+    "load",
+    ["", "a", "0", "load-1_b", "6f1c2a9e-0b7d-4c1e-9a55-3f2b1c0d9e8f", "p-lz3k9a-1x2y3z4a5b", "A" * 64],
+)
+def test_hello_takes_the_id_a_page_gave_itself(load: str) -> None:
+    assert parse({"type": "hello", "page": "stage", "load": load}) == Hello(page="stage", load=load)
+
+
+def test_hello_without_an_id_has_the_empty_one() -> None:
+    assert parse({"type": "hello", "page": "stage"}).load == ""  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    "load",
+    [None, 0, 1.5, True, [], {}, ["a"], " ", "a b", "a.b", "a/b", "a\nb", "né", "ｘ", "🙂", "a\u0000", "A" * 65, "x" * 10_000],
+)
+def test_hello_refuses_an_id_that_is_not_a_short_plain_one(load: Any) -> None:
+    assert "load" in _refused({"type": "hello", "page": "stage", "load": load})
+
+
 # -------------------------------------------------------------------------------------- not an object
 
 

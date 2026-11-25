@@ -33,6 +33,8 @@ other_reach = 3
 
 # A talking point counts as covered at this coverage, from 0 to 1.
 # 0.375 is 2.5 on the 1 to 5 scale used by TypeSafe's Intelliprompter cookbook.
+# Whatever this is set to, a point is not marked covered while Jev gives the lowest level,
+# "Not mentioned at all", a probability of one half or more.
 covered_at = 0.375
 
 # Q&A mode. A composed slide is considered only when no slide's started is above no_slide_above,
@@ -76,6 +78,8 @@ on_this_slide_max_words = 220
 carry_s = 3.0
 
 [jev]
+# jev-latest is an alias, and TypeSafe moves it to newer models. A rehearsal report names the model
+# that answered. Before the talk, put that name here, so the talk runs on the model you tuned on.
 model = "jev-latest"
 # TypeSafe's published price, used only to show a cost estimate. Output tokens are free.
 price_per_million_input_tokens_usd = 0.042

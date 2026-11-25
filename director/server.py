@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 import logging
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -38,6 +39,9 @@ LOOP_STOP_TIMEOUT_S = 2.0
 MAX_MESSAGE_BYTES = protocol.MAX_MESSAGE_BYTES
 GOING_AWAY = 1001
 """The WebSocket close code a page sees when the director shuts down."""
+REMEMBERED_PAGES = 64
+"""How many page loads the server remembers by the id they gave themselves, so that one of them
+that connects again is heard as the same speaker. A talk has one or two."""
 
 
 class Hub:
@@ -195,6 +199,24 @@ def build_app(
     hub = Hub()
     director.send = hub.broadcast
     connections = itertools.count(1)
+    # For the pages that gave themselves an id in hello: the number their words are heard under.
+    speakers: OrderedDict[str, int] = OrderedDict()
+
+    def speaker_of(load: str, number: int) -> int:
+        """The number a page's words are heard under, for the page that just said hello.
+
+        A page without an id is heard under the number of its connection, so it is a new speaker
+        every time it connects. A page with an id keeps the number of the connection it first
+        said hello on. When it connects again, in the middle of a sentence, the director goes on
+        with that sentence instead of hearing it a second time from someone new.
+        """
+        if not load:
+            return number
+        heard_as = speakers.setdefault(load, number)
+        speakers.move_to_end(load)
+        while len(speakers) > REMEMBERED_PAGES:
+            speakers.popitem(last=False)
+        return heard_as
 
     async def index(request: web.Request) -> web.StreamResponse:
         return web.FileResponse(stage_dir / "index.html")
@@ -225,8 +247,9 @@ def build_app(
         page = web.WebSocketResponse(heartbeat=20.0, max_msg_size=MAX_MESSAGE_BYTES)
         await page.prepare(request)
         hub.add(page, request.transport)
-        # Utterance numbers are only unique within one connection: a page that is loaded again
-        # counts from 1 again. The number tells the director which connection is speaking.
+        # Utterance numbers are only unique within one load of a page: a page that is loaded again
+        # counts from 1 again. The number tells the director who is speaking. It is the number of
+        # this connection until the page says hello with an id it has said hello with before.
         number = next(connections)
         try:
             async for frame in page:
@@ -235,7 +258,7 @@ def build_app(
                 if page not in hub:
                     # The hub dropped this page; it is being disconnected and nothing it sends counts any more.
                     break
-                await handle_frame(page, frame.data, number)
+                number = await handle_frame(page, frame.data, number)
                 # A burst of buffered frames is read without waiting, so give the tick loop and the
                 # other pages their turn after every message.
                 await asyncio.sleep(0)
@@ -243,18 +266,20 @@ def build_app(
             hub.discard(page)
         return page
 
-    async def handle_frame(page: web.WebSocketResponse, data: str, number: int) -> None:
+    async def handle_frame(page: web.WebSocketResponse, data: str, number: int) -> int:
         """Act on one text frame from a page. Nothing a page sends can end its connection or the director.
 
-        `number` is the number of the page's connection, counted from 1.
+        `number` is the number the page's words are heard under. The result is that number for the
+        frames that follow: the same one, or after a hello the one `speaker_of` gives.
         """
         try:
             message = protocol.parse(data)
         except protocol.ProtocolError as error:
             log.warning("ignored a message from a page: %s", error)
-            return
+            return number
         try:
             if isinstance(message, protocol.Hello):
+                number = speaker_of(message.load, number)
                 for reply in director.hello_messages():
                     if not await hub.send_to(page, reply):
                         break
@@ -270,6 +295,7 @@ def build_app(
                 type(error).__name__,
                 exc_info=True,
             )
+        return number
 
     async def start_loop(app: web.Application) -> None:
         app[LOOP_TASK] = asyncio.create_task(director.run(), name="director-loop")
