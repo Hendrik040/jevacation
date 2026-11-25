@@ -528,6 +528,22 @@ async def test_the_recording_has_the_transcript_the_tick_and_the_show_in_order(m
     assert times == sorted(times)
 
 
+async def test_a_page_that_was_loaded_again_is_heard_as_it_speaks(make: Callable[..., Kit]) -> None:
+    """A reloaded page counts its utterances from 1 again. Its words are new words, not late repeats."""
+    kit = make(settings=fast_settings())
+    before = {"type": "transcript", "text": words(8), "final": True, "utterance": 1, "source": "chrome"}
+    await kit.director.handle(protocol.parse(before), 1)
+    assert await kit.tick() is not None
+    await kit.clock.advance(1.0)
+    # The page is loaded again: the server gives its new connection the next number.
+    after = {"type": "transcript", "text": words(8, start=8), "final": False, "utterance": 1, "source": "chrome"}
+    await kit.director.handle(protocol.parse(after), 2)
+    record = await kit.tick()
+    assert record is not None, "the words of the page that was loaded again were taken for a late repeat"
+    assert record.state["just_said"] == f"{words(8)} {words(8, start=8)}"
+    assert [(line["page"], line["utterance"]) for line in kit.lines("transcript")] == [(1, 1), (2, 1)]
+
+
 async def test_unusual_speech_reaches_jev_the_page_and_the_recording(make: Callable[..., Kit]) -> None:
     kit = make()
     odd = "café 中文 \U0001f600 naïve \ud83d half \u0000 zero ‮ right-to-left"

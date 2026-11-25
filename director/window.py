@@ -10,7 +10,11 @@ How events are read
 -------------------
 1. An interim event carries the whole text of the current utterance so far and replaces the
    earlier interim text of the same utterance. A final event freezes the utterance: its words
-   become committed words. An utterance is told apart by its source and its number.
+   become committed words. An utterance is told apart by the page connection it came over,
+   its source and its number. Every source of every connection has its own utterance in
+   progress, so the microphone and a typed line, or the microphone and the `speak` command,
+   can talk at the same time without disturbing each other. And a page that was loaded again,
+   which counts its utterances from 1 again, is heard like a new speaker.
 2. Every word remembers the time it was first heard. When an utterance is revised, the new
    text is compared with the previous text word by word from the start, ignoring letter case
    and punctuation at the two ends of a word. The unchanged leading words keep their times.
@@ -19,12 +23,14 @@ How events are read
    because a client that never numbers its utterances sends 0 every time. An interim event
    for an utterance that was already finalised is ignored, so a late interim cannot say the
    same words twice. The last `REMEMBERED_FINALS` finalised utterances are remembered.
-4. When the engine moves on to another utterance without sending the final of the one in
-   progress, the words of the one in progress are committed as they are. Heard words are
-   never silently lost. That utterance then counts as finalised.
+   "Finalised before" always means on the same connection.
+4. When a source moves on to another utterance without sending the final of the one it has
+   in progress, the words of the one in progress are committed as they are. Heard words are
+   never silently lost. That utterance then counts as finalised. An event from another source
+   does not end it.
 5. An event without words withdraws the words of the utterance in progress when it carries
-   the same source and number: the engine took its guess back. Any other event without
-   words changes nothing.
+   the same connection, source and number: the engine took its guess back. Any other event
+   without words changes nothing.
 6. Text is cleaned on arrival: runs of white space become one space, then the `fixes` are
    applied (see `Window`), then the text is split into words on white space. Punctuation
    stays attached to its word.
@@ -33,14 +39,19 @@ Time
 ----
 Event times normally never go backwards. An event whose time is earlier than the latest
 time seen, or is not a usable number, counts as arriving at the latest time seen. Because
-of that, the words held are always in the order of the time they were first heard.
+of that, the words held are always in the order of the time they were first heard,
+whichever source they came from. Words first heard at the same time are in the order they
+arrived. So when two sources talk at the same time their words are mixed as they were
+heard, and no word is counted twice.
 
 Forgetting
 ----------
 `cut(at)` forgets every word first heard before `at`. The loop calls it when the slide
 changes. Words that can never be returned again are dropped at once, so memory stays the
 same size however long the talk runs: at most as many committed words as the longer of the
-two texts may hold, plus the one utterance in progress.
+two texts may hold, plus one utterance in progress for each source that is talking. At most
+`IN_PROGRESS_SOURCES` sources have one at a time, counting the same source on two connections
+as two.
 """
 
 from __future__ import annotations
@@ -49,7 +60,8 @@ import math
 import re
 import unicodedata
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from operator import attrgetter
 from typing import Any, Hashable, Mapping
 
 from .config import Window as WindowSettings
@@ -57,6 +69,12 @@ from .types import TranscriptEvent
 
 REMEMBERED_FINALS = 256
 """How many finalised utterances are remembered, so that a late interim event for one of them is ignored."""
+
+IN_PROGRESS_SOURCES = 8
+"""How many sources may have an utterance in progress at the same time. A source is one engine on
+one page connection, and a talk normally has one or two. When one more than this many talk at
+once, the utterance that began first is committed as it stands. That also clears away what a
+page left unfinished when it was closed or loaded again, so memory stays bounded."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +88,13 @@ class _Word:
     utterance are compared in this form."""
     heard: float
     """When the word was first heard, in director clock seconds."""
+    order: int = field(compare=False)
+    """The place of the word among all words in the order they were first heard. A later word never
+    has an earlier time. It is left out when two words are compared, because a word is the same
+    word when its text and its time are the same."""
+
+
+_by_order = attrgetter("order")
 
 
 def _number(value: Any) -> float | None:
@@ -119,14 +144,25 @@ def _compile_fixes(fixes: Mapping[str, str] | None) -> tuple[tuple[re.Pattern[st
     return tuple((re.compile(re.escape(phrase), re.IGNORECASE), correction) for phrase, correction in usable)
 
 
-def _utterance_of(event: TranscriptEvent) -> Hashable:
-    """What tells one utterance from another: its source and its number."""
-    key = (event.source, event.utterance)
+def _source_of(event: TranscriptEvent) -> Hashable:
+    """What tells one speaker from another: the page connection and the source."""
+    key = (event.page, event.source)
     try:
         hash(key)
     except TypeError:
-        # A source or number that cannot be looked up is odd input. Its written form still tells utterances apart.
-        return (repr(event.source), repr(event.utterance))
+        # A page or source that cannot be looked up is odd input. Its written form still tells speakers apart.
+        return (repr(event.page), repr(event.source))
+    return key
+
+
+def _utterance_of(event: TranscriptEvent) -> Hashable:
+    """What tells one utterance from another: the page connection, the source and the number."""
+    key = (event.page, event.source, event.utterance)
+    try:
+        hash(key)
+    except TypeError:
+        # A value that cannot be looked up is odd input. Its written form still tells utterances apart.
+        return (repr(event.page), repr(event.source), repr(event.utterance))
     return key
 
 
@@ -153,12 +189,15 @@ class Window:
         self.settings = settings
         self._fixes = _compile_fixes(fixes)
         self._committed: deque[_Word] = deque()
-        """Words of finished utterances, oldest first. None of them was first heard before the latest cut."""
-        self._pending: list[_Word] = []
-        """Every word of the utterance in progress. Words first heard before the latest cut stay here,
-        unseen, because the next version of the utterance has to be compared with the whole text."""
-        self._pending_key: Hashable | None = None
-        """Which utterance is in progress, or None."""
+        """Words of finished utterances, in the order they were first heard. None of them was first
+        heard before the latest cut."""
+        self._in_progress: dict[Hashable, tuple[Hashable, list[_Word]]] = {}
+        """For every source that has an utterance in progress: which utterance it is, and every word
+        of it. Words first heard before the latest cut stay here, unseen, because the next version of
+        the utterance has to be compared with the whole text. The source whose utterance began first
+        comes first."""
+        self._order = 0
+        """How many words were given a time so far. The next word heard gets this as its place."""
         self._finalised: OrderedDict[Hashable, None] = OrderedDict()
         """The utterances finalised most recently, oldest first."""
         self._cut_at = -math.inf
@@ -196,10 +235,10 @@ class Window:
         """The state of the window as plain values, for debugging.
 
         `just_said` and `on_this_slide` are the two texts. `words` is how many words are held,
-        `pending` is the text of the utterance in progress that is still held, and `version`
+        `pending` is the text of the utterances in progress that is still held, and `version`
         is the counter.
         """
-        seen = self._seen(self._pending)
+        seen = self._seen_in_progress()
         return {
             "just_said": self.just_said(now),
             "on_this_slide": self.on_this_slide(),
@@ -217,49 +256,66 @@ class Window:
         as the latest time seen, and a text that is not a string counts as empty.
         """
         heard = self._clock(event.t)
-        key = _utterance_of(event)
+        source, key = _source_of(event), _utterance_of(event)
         texts = self._clean(event.text)
         final = bool(event.final)
-        in_progress = self._pending_key is not None and self._pending_key == key
+        mine = self._in_progress.get(source)
+        in_progress = mine is not None and mine[0] == key
 
         if not texts:
-            if not in_progress:
+            if mine is None or not in_progress:
                 return False
             # The engine took its guess back.
-            withdrawn = self._seen(self._pending)
-            self._pending = []
+            withdrawn = self._seen(mine[1])
             if final:
-                self._pending_key = None
+                del self._in_progress[source]
                 self._remember(key)
+            else:
+                self._in_progress[source] = (key, [])
             return self._changed(bool(withdrawn))
 
         if not final and not in_progress and key in self._finalised:
             # A late interim for an utterance that is already committed would say its words twice.
             return False
 
-        if self._pending_key is not None and not in_progress:
-            # The engine moved on without sending the final. What was heard is kept as it is.
-            self._commit(self._pending)
-            self._remember(self._pending_key)
-            self._pending, self._pending_key = [], None
+        before = self._held()
+        if mine is not None and not in_progress:
+            # This source moved on without sending the final. What was heard is kept as it is.
+            self._commit(mine[1])
+            self._remember(mine[0])
+            del self._in_progress[source]
 
-        earlier = self._pending if in_progress else []
+        earlier = mine[1] if mine is not None and in_progress else []
         words: list[_Word] = []
         unchanged = True
         for index, text in enumerate(texts):
             plain = _plain(text)
             unchanged = unchanged and index < len(earlier) and earlier[index].plain == plain
-            words.append(_Word(text, plain, earlier[index].heard if unchanged else heard))
+            if unchanged:
+                words.append(_Word(text, plain, earlier[index].heard, earlier[index].order))
+            else:
+                words.append(_Word(text, plain, heard, self._order))
+                self._order += 1
 
-        # A word is the same word only when its text and the time it was first heard are both the same.
-        # Comparing the text alone would miss a revision that makes an old word count as newly heard.
-        changed = self._seen(earlier) != self._seen(words)
         if final:
             self._commit(words)
             self._remember(key)
-            self._pending, self._pending_key = [], None
+            self._in_progress.pop(source, None)
         else:
-            self._pending, self._pending_key = words, key
+            self._in_progress[source] = (key, words)
+            while len(self._in_progress) > IN_PROGRESS_SOURCES:
+                # Too many sources talk at once. The utterance that began first is kept as it stands.
+                oldest = next(iter(self._in_progress))
+                oldest_key, oldest_words = self._in_progress.pop(oldest)
+                self._commit(oldest_words)
+                self._remember(oldest_key)
+
+        # Every word that can be returned is compared, in order, with what could be returned before.
+        # A word is the same word only when its text and the time it was first heard are both the same.
+        # Looking at this utterance alone would not be enough: a word that is heard anew moves behind
+        # the words another source said in the meantime.
+        changed = self._held() != before
+        self._trim()
         return self._changed(changed)
 
     def cut(self, at: float) -> bool:
@@ -277,7 +333,9 @@ class Window:
         while self._committed and self._committed[0].heard < moment:
             self._committed.popleft()
             dropped = True
-        dropped = dropped or any(self._cut_at <= word.heard < moment for word in self._pending)
+        dropped = dropped or any(
+            self._cut_at <= word.heard < moment for _, words in self._in_progress.values() for word in words
+        )
         self._cut_at = moment
         return self._changed(dropped)
 
@@ -342,9 +400,19 @@ class Window:
         """The words of an utterance that were not forgotten by a cut."""
         return [word for word in words if word.heard >= self._cut_at]
 
+    def _seen_in_progress(self) -> list[_Word]:
+        """The words of the utterances in progress that were not forgotten by a cut, in the order they were heard."""
+        words = [word for _, pending in self._in_progress.values() for word in self._seen(pending)]
+        if len(self._in_progress) > 1:
+            words.sort(key=_by_order)
+        return words
+
     def _held(self) -> list[_Word]:
-        """Every word that can still be returned, oldest first: the committed words, then the utterance in progress."""
-        return [*self._committed, *self._seen(self._pending)]
+        """Every word that can still be returned, in the order the words were first heard."""
+        words = [*self._committed, *self._seen_in_progress()]
+        # With one source the list is in order already, and sorting an ordered list is one pass over it.
+        words.sort(key=_by_order)
+        return words
 
     def _recent(self, now: Any) -> list[str]:
         """The words of `just_said(now)`."""
@@ -356,10 +424,21 @@ class Window:
         return _last(recent, self.settings.just_said_max_words)
 
     def _commit(self, words: list[_Word]) -> None:
-        """Move the words of an utterance to the committed words, and drop what can never be returned again."""
-        self._committed.extend(self._seen(words))
-        # Both texts end with the newest word and neither is longer than `keep` words. Committed words
-        # are only ever added at the end, so a word further back than that can never be returned again.
+        """Add the words of an utterance to the committed words, each at the place it was first heard."""
+        seen = self._seen(words)
+        if not seen:
+            return
+        if self._committed and seen[0].order < self._committed[-1].order:
+            # Another source finished a later utterance first.
+            self._committed = deque(sorted([*self._committed, *seen], key=_by_order))
+        else:
+            self._committed.extend(seen)
+
+    def _trim(self) -> None:
+        """Drop the committed words that can never be returned again."""
+        # The words are held in the order they were first heard, and a later word never has an earlier
+        # time. So both texts are made of the newest words held, and neither is longer than `keep` words:
+        # a committed word with `keep` committed words behind it can never be returned again.
         keep = max(0, self.settings.just_said_max_words, self.settings.on_this_slide_max_words)
         while len(self._committed) > keep:
             self._committed.popleft()

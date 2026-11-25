@@ -138,10 +138,13 @@ class Director:
 
     # ------------------------------------------------------------- from the page
 
-    async def handle(self, message: protocol.ClientMessage) -> None:
-        """Act on one parsed message from a page. `Hello` is answered by the server with `hello_messages`."""
+    async def handle(self, message: protocol.ClientMessage, page: int = 0) -> None:
+        """Act on one parsed message from a page. `Hello` is answered by the server with `hello_messages`.
+
+        `page` is the number the server gave the connection the message came over.
+        """
         if isinstance(message, protocol.Transcript):
-            await self.on_transcript(message.text, message.final, message.utterance, message.source)
+            await self.on_transcript(message.text, message.final, message.utterance, message.source, page)
         elif isinstance(message, protocol.Key):
             await self.on_key(message.action, message.slide)
         elif isinstance(message, protocol.SetMode):
@@ -153,9 +156,18 @@ class Director:
         elif isinstance(message, protocol.DismissComposed):
             await self.dismiss_composed()
 
-    async def on_transcript(self, text: str, final: bool, utterance: int = 0, source: str = "chrome") -> None:
-        """Words from the speech-to-text engine. The time of arrival is the director's own clock."""
-        event = TranscriptEvent(text=text, final=final, t=self.clock.now(), utterance=utterance, source=source)
+    async def on_transcript(
+        self, text: str, final: bool, utterance: int = 0, source: str = "chrome", page: int = 0
+    ) -> None:
+        """Words from the speech-to-text engine. The time of arrival is the director's own clock.
+
+        `page` tells the connections of the pages apart. A page that is loaded again numbers its
+        utterances from 1 again, and without this its words would be taken for late repeats of
+        the utterances heard before.
+        """
+        event = TranscriptEvent(
+            text=text, final=final, t=self.clock.now(), utterance=utterance, source=source, page=page
+        )
         self.recorder.transcript(event)
         if self.window.add(event):
             self._changed.set()

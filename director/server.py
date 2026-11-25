@@ -15,6 +15,7 @@ it answers only requests that were addressed to this computer by name.
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 from pathlib import Path
 from typing import Any
@@ -193,6 +194,7 @@ def build_app(
     """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned."""
     hub = Hub()
     director.send = hub.broadcast
+    connections = itertools.count(1)
 
     async def index(request: web.Request) -> web.StreamResponse:
         return web.FileResponse(stage_dir / "index.html")
@@ -223,6 +225,9 @@ def build_app(
         page = web.WebSocketResponse(heartbeat=20.0, max_msg_size=MAX_MESSAGE_BYTES)
         await page.prepare(request)
         hub.add(page, request.transport)
+        # Utterance numbers are only unique within one connection: a page that is loaded again
+        # counts from 1 again. The number tells the director which connection is speaking.
+        number = next(connections)
         try:
             async for frame in page:
                 if frame.type != WSMsgType.TEXT:
@@ -230,7 +235,7 @@ def build_app(
                 if page not in hub:
                     # The hub dropped this page; it is being disconnected and nothing it sends counts any more.
                     break
-                await handle_frame(page, frame.data)
+                await handle_frame(page, frame.data, number)
                 # A burst of buffered frames is read without waiting, so give the tick loop and the
                 # other pages their turn after every message.
                 await asyncio.sleep(0)
@@ -238,8 +243,11 @@ def build_app(
             hub.discard(page)
         return page
 
-    async def handle_frame(page: web.WebSocketResponse, data: str) -> None:
-        """Act on one text frame from a page. Nothing a page sends can end its connection or the director."""
+    async def handle_frame(page: web.WebSocketResponse, data: str, number: int) -> None:
+        """Act on one text frame from a page. Nothing a page sends can end its connection or the director.
+
+        `number` is the number of the page's connection, counted from 1.
+        """
         try:
             message = protocol.parse(data)
         except protocol.ProtocolError as error:
@@ -251,7 +259,7 @@ def build_app(
                     if not await hub.send_to(page, reply):
                         break
             else:
-                await director.handle(message)
+                await director.handle(message, number)
         except asyncio.CancelledError:
             raise
         except Exception as error:  # noqa: BLE001 - one bad message must not end the page's connection

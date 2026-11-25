@@ -186,7 +186,9 @@ def test_a_jump_keeps_its_target() -> None:
 
 
 def test_event_round_trip_is_exact() -> None:
-    event = TranscriptEvent(text="so the price is four cents", final=True, t=12.75, utterance=9, source="whisper")
+    event = TranscriptEvent(
+        text="so the price is four cents", final=True, t=12.75, utterance=9, source="whisper", page=4
+    )
     data = event_to_dict(event)
     assert data == {
         "kind": "transcript",
@@ -195,6 +197,7 @@ def test_event_round_trip_is_exact() -> None:
         "final": True,
         "utterance": 9,
         "source": "whisper",
+        "page": 4,
     }
     assert event_from_dict(strict_loads(json.dumps(data))) == event
 
@@ -477,7 +480,7 @@ def test_the_other_lines(tmp_path: Path) -> None:
     path = tmp_path / "talk.jsonl"
     offer = make_offer()
     with Recorder(path) as recorder:
-        recorder.transcript(TranscriptEvent("so the price", False, 0.25, utterance=3, source="chrome"))
+        recorder.transcript(TranscriptEvent("so the price", False, 0.25, utterance=3, source="chrome", page=2))
         recorder.show(t=1.0, slide="price", cause="rule", rule="handoff", reason='You handed off to "What It Costs".')
         recorder.show(t=2.0, slide="types", cause="key")
         recorder.key(t=2.0, action="next", slide="types")
@@ -490,7 +493,15 @@ def test_the_other_lines(tmp_path: Path) -> None:
         recorder.composed(t=99.0, event="expired", offer=None)
     offer_dict = {"blocks": ["b-price", "b-speed"], "layout": "numbers", "headline": "h-numbers", "made_at": 41.5}
     assert file_lines(path) == [
-        {"kind": "transcript", "t": 0.25, "text": "so the price", "final": False, "utterance": 3, "source": "chrome"},
+        {
+            "kind": "transcript",
+            "t": 0.25,
+            "text": "so the price",
+            "final": False,
+            "utterance": 3,
+            "source": "chrome",
+            "page": 2,
+        },
         {
             "kind": "show",
             "t": 1.0,

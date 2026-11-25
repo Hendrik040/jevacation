@@ -159,6 +159,10 @@ class TranscriptEvent:
     """Counter from the source. Events with the same number belong to the same utterance."""
     source: str = "chrome"
     """`chrome`, `whisper`, `typed` or `replay`."""
+    page: int = 0
+    """Which connection of a page the event came over. The server numbers its connections from 1,
+    and 0 stands for events that came another way, such as a rehearsal. An utterance number only
+    means something within one connection: a page that is loaded again counts from 1 again."""
 
 
 # ------------------------------------------------------------------------ jev

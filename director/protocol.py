@@ -22,6 +22,8 @@ Director to page (built by the functions below)
 
 An interim transcript message carries the whole text of the current utterance so far and
 replaces the previous interim text with the same `utterance` number. A final one freezes it.
+An utterance number only has to be unique within one connection and one source: the director
+keeps the connections apart, so a page that is loaded again may count from 1 again.
 
 What `parse` guarantees
     It raises `ProtocolError` and nothing else, whatever it is given: a message longer than

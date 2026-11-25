@@ -25,7 +25,7 @@ from hypothesis import strategies as st
 
 from director.config import Window as WindowSettings
 from director.types import TranscriptEvent
-from director.window import REMEMBERED_FINALS, Window
+from director.window import IN_PROGRESS_SOURCES, REMEMBERED_FINALS, Window
 from tests.helpers import make_deck, make_settings
 
 SOAK = int(os.environ.get("WINDOW_SOAK", "0"))
@@ -47,14 +47,14 @@ def make_window(fixes: Mapping[Any, Any] | None = None, **changes: Any) -> Windo
     return Window(replace(WindowSettings(), **changes), fixes)
 
 
-def interim(text: Any, t: Any, utterance: Any = 1, source: Any = "chrome") -> TranscriptEvent:
+def interim(text: Any, t: Any, utterance: Any = 1, source: Any = "chrome", page: Any = 0) -> TranscriptEvent:
     """An event that may still be revised."""
-    return TranscriptEvent(text=text, final=False, t=t, utterance=utterance, source=source)
+    return TranscriptEvent(text=text, final=False, t=t, utterance=utterance, source=source, page=page)
 
 
-def final(text: Any, t: Any, utterance: Any = 1, source: Any = "chrome") -> TranscriptEvent:
+def final(text: Any, t: Any, utterance: Any = 1, source: Any = "chrome", page: Any = 0) -> TranscriptEvent:
     """An event that freezes its utterance."""
-    return TranscriptEvent(text=text, final=True, t=t, utterance=utterance, source=source)
+    return TranscriptEvent(text=text, final=True, t=t, utterance=utterance, source=source, page=page)
 
 
 def first_heard(window: Window, *moments: float) -> list[tuple[str, float]]:
@@ -370,6 +370,187 @@ def test_an_event_from_another_source_keeps_the_words_in_progress() -> None:
     window.add(interim("spoken so far", 1.0, utterance=4, source="chrome"))
     assert window.add(final("typed", 2.0, utterance=4, source="typed")) is True
     assert window.on_this_slide() == "spoken so far typed"
+    # The spoken utterance was not ended by the typed line. It goes on, and its final adds nothing twice.
+    assert window.snapshot(2.0)["pending"] == "spoken so far"
+    assert window.add(interim("spoken so far and on", 3.0, utterance=4, source="chrome")) is True
+    assert window.on_this_slide() == "spoken so far typed and on"
+    assert window.add(final("spoken so far and on", 4.0, utterance=4, source="chrome")) is False
+    assert window.on_this_slide() == "spoken so far typed and on"
+    assert window.snapshot(4.0)["pending"] == ""
+
+
+# ---------------------------------------------------------------- two sources talking at the same time
+
+
+def test_two_sources_talking_at_once_are_each_heard_once() -> None:
+    # Found with `python -m director speak` while the microphone was on: each interim of one source
+    # used to end the other's utterance, and that one's final then added its first words again.
+    window = make_window()
+    window.add(interim("the price is", 1.0, utterance=1, source="chrome"))
+    window.add(interim("slides are picked", 1.5, utterance=1, source="replay"))
+    window.add(interim("the price is quoted per", 2.0, utterance=1, source="chrome"))
+    window.add(final("slides are picked live", 2.5, utterance=1, source="replay"))
+    window.add(final("the price is quoted per million", 3.0, utterance=1, source="chrome"))
+    assert first_heard(window, 1.0, 1.5, 2.0, 2.5, 3.0) == [
+        ("the", 1.0),
+        ("price", 1.0),
+        ("is", 1.0),
+        ("slides", 1.5),
+        ("are", 1.5),
+        ("picked", 1.5),
+        ("quoted", 2.0),
+        ("per", 2.0),
+        ("live", 2.5),
+        ("million", 3.0),
+    ]
+    assert window.snapshot(3.0)["pending"] == ""
+    assert window.snapshot(3.0)["words"] == 10
+
+
+def test_a_source_that_moves_on_does_not_end_the_utterance_of_another_source() -> None:
+    window = make_window()
+    window.add(interim("mic one", 1.0, utterance=1, source="chrome"))
+    window.add(interim("replay one", 2.0, utterance=1, source="replay"))
+    # The replay moves on without a final. Its words are kept, and the microphone's utterance stays open.
+    window.add(interim("replay two", 3.0, utterance=2, source="replay"))
+    assert window.add(interim("mic one more", 4.0, utterance=1, source="chrome")) is True
+    assert window.on_this_slide() == "mic one replay one replay two more"
+    # The replay's first utterance counts as finalised, so a late interim for it is still ignored.
+    assert window.add(interim("replay one again", 5.0, utterance=1, source="replay")) is False
+    assert window.on_this_slide() == "mic one replay one replay two more"
+
+
+def test_words_heard_at_the_same_moment_stay_in_the_order_they_arrived() -> None:
+    window = make_window()
+    window.add(interim("a b", 1.0, utterance=1, source="chrome"))
+    window.add(final("typed line", 1.0, utterance=1, source="typed"))
+    window.add(interim("a b c", 1.0, utterance=1, source="chrome"))
+    assert window.on_this_slide() == "a b typed line c"
+
+
+def test_a_word_heard_anew_comes_after_what_another_source_said_in_the_meantime() -> None:
+    window = make_window()
+    window.add(interim("the prize", 1.0, utterance=1, source="chrome"))
+    window.add(final("typed", 2.0, utterance=1, source="typed"))
+    # The engine corrects its second word. That word counts as heard now, after the typed line.
+    assert window.add(interim("the price", 3.0, utterance=1, source="chrome")) is True
+    assert first_heard(window, 1.0, 2.0, 3.0) == [("the", 1.0), ("typed", 2.0), ("price", 3.0)]
+
+
+def test_the_version_moves_when_only_the_order_of_the_words_changes() -> None:
+    # Every event has the same time, so nothing but the order tells the two states apart.
+    window = make_window()
+    window.add(interim("x", 1.0, utterance=1, source="chrome"))
+    window.cut(2.0)
+    window.add(interim("x a", 2.0, utterance=1, source="chrome"))
+    window.add(final("z", 2.0, utterance=1, source="typed"))
+    assert window.on_this_slide() == "a z"
+    version = window.version
+    # Without its first word, "a" is a different first word and counts as heard anew: behind "z".
+    assert window.add(interim("a", 2.0, utterance=1, source="chrome")) is True
+    assert window.on_this_slide() == "z a"
+    assert window.version == version + 1
+
+
+def test_a_word_heard_anew_at_the_same_time_with_nothing_said_in_between_is_no_change() -> None:
+    window = make_window()
+    window.add(interim("x", 1.0, utterance=1))
+    window.cut(2.0)
+    window.add(interim("x a", 2.0, utterance=1))
+    version = window.version
+    assert window.add(interim("a", 2.0, utterance=1)) is False
+    assert window.on_this_slide() == "a"
+    assert window.version == version
+
+
+def test_withdrawing_a_guess_leaves_the_other_source_alone() -> None:
+    window = make_window()
+    window.add(interim("mic words", 1.0, utterance=1, source="chrome"))
+    window.add(interim("whisper words", 2.0, utterance=1, source="whisper"))
+    assert window.add(interim("", 3.0, utterance=1, source="chrome")) is True
+    assert window.on_this_slide() == "whisper words"
+    assert window.snapshot(3.0)["pending"] == "whisper words"
+    # The withdrawn utterance is still the one its source has in progress.
+    assert window.add(interim("mic again", 4.0, utterance=1, source="chrome")) is True
+    assert window.on_this_slide() == "whisper words mic again"
+
+
+def test_a_cut_forgets_the_old_words_of_every_utterance_in_progress() -> None:
+    window = make_window()
+    window.add(interim("old mic", 1.0, utterance=1, source="chrome"))
+    window.add(interim("old replay", 2.0, utterance=1, source="replay"))
+    assert window.cut(5.0) is True
+    assert window.on_this_slide() == ""
+    window.add(interim("old mic new", 6.0, utterance=1, source="chrome"))
+    window.add(final("old replay fresh", 7.0, utterance=1, source="replay"))
+    assert window.on_this_slide() == "new fresh"
+    # The microphone's final comes last, but its word was heard first and stays first.
+    assert window.add(final("old mic new", 8.0, utterance=1, source="chrome")) is False
+    assert window.on_this_slide() == "new fresh"
+    assert window.snapshot(8.0)["pending"] == ""
+
+
+def test_an_utterance_finished_late_is_committed_where_it_was_heard() -> None:
+    window = make_window(just_said_max_words=3, on_this_slide_max_words=3)
+    window.add(interim("m1", 1.0, utterance=1, source="chrome"))
+    assert window.add(final("r1 r2 r3 r4", 2.0, utterance=1, source="replay")) is True
+    assert window.on_this_slide() == "r2 r3 r4"
+    assert window.snapshot(2.0)["words"] == 4, "three committed words and the one in progress"
+    # The microphone's word was heard before all of them, so it is the first that can never come back.
+    assert window.add(final("m1", 3.0, utterance=1, source="chrome")) is False
+    assert window.on_this_slide() == "r2 r3 r4"
+    assert window.snapshot(3.0)["words"] == 3
+
+
+# ---------------------------------------------------------------- a page that was loaded again
+
+
+def test_a_page_that_was_loaded_again_is_heard_from_its_first_word() -> None:
+    # Found by a browser test against the real director. A page that is loaded again numbers its
+    # utterances from 1 again, and its growing words were taken for late repeats of what was heard
+    # before, so only its finals counted and the deck stopped following.
+    window = make_window()
+    window.add(interim("one two three", 1.0, utterance=1, page=1))
+    window.add(final("one two three four", 2.0, utterance=1, page=1))
+    assert window.add(interim("new words after", 5.0, utterance=1, page=2)) is True
+    assert window.add(interim("new words after the reload", 6.0, utterance=1, page=2)) is True
+    assert window.on_this_slide() == "one two three four new words after the reload"
+    # On the first connection that number is still finalised, so a late interim there is still ignored.
+    assert window.add(interim("one two three four five", 7.0, utterance=1, page=1)) is False
+
+
+def test_two_pages_with_the_same_engine_do_not_disturb_each_other() -> None:
+    window = make_window()
+    window.add(interim("left page", 1.0, utterance=1, page=1))
+    window.add(interim("right page", 2.0, utterance=1, page=2))
+    window.add(interim("left page goes on", 3.0, utterance=1, page=1))
+    window.add(final("right page done", 4.0, utterance=1, page=2))
+    window.add(final("left page goes on", 5.0, utterance=1, page=1))
+    assert window.on_this_slide() == "left page right page goes on done"
+    assert window.snapshot(5.0)["pending"] == ""
+
+
+def test_what_a_closed_page_left_unfinished_stays_heard() -> None:
+    window = make_window()
+    window.add(interim("cut off in the", 1.0, utterance=7, page=1))
+    # The page is loaded again and never sends that final.
+    assert window.add(final("a new sentence", 2.0, utterance=1, page=2)) is True
+    assert window.on_this_slide() == "cut off in the a new sentence"
+
+
+def test_only_so_many_sources_have_an_utterance_in_progress_at_once() -> None:
+    window = make_window()
+    sources = [f"source{number}" for number in range(IN_PROGRESS_SOURCES + 3)]
+    for number, source in enumerate(sources):
+        assert window.add(interim(f"word{number}", float(number), utterance=1, source=source)) is True
+    assert len(window._in_progress) == IN_PROGRESS_SOURCES
+    # Nothing heard is lost: the utterances that began first were kept as they stood ...
+    assert window.on_this_slide().split() == [f"word{number}" for number in range(len(sources))]
+    # ... and they count as finalised, so a late interim cannot say their words a second time.
+    assert window.add(interim("word0 again", 99.0, utterance=1, source="source0")) is False
+    # The newest sources still have theirs in progress.
+    assert window.add(interim(f"word{len(sources) - 1} more", 100.0, utterance=1, source=sources[-1])) is True
+    assert window.on_this_slide().split()[-1] == "more"
 
 
 def test_words_kept_as_they_are_keep_the_times_they_were_first_heard() -> None:
@@ -1132,6 +1313,9 @@ ODD_EVENTS = [
     TranscriptEvent(text="words", final=False, t=1.0, source=None),  # type: ignore[arg-type]
     TranscriptEvent(text="words", final=False, t=1.0, source=["chrome"]),  # type: ignore[arg-type]
     TranscriptEvent(text="words", final=True, t=1.0, source=""),
+    TranscriptEvent(text="words", final=False, t=1.0, page=None),  # type: ignore[arg-type]
+    TranscriptEvent(text="words", final=False, t=1.0, page=[1]),  # type: ignore[arg-type]
+    TranscriptEvent(text="words", final=True, t=1.0, page=-3),
     TranscriptEvent(text="\x00\x01 \ud800 \U0001f600", final=True, t=-1e308),
     TranscriptEvent(text="words", final=False, t=1e308, utterance=10**30),
 ]
@@ -1179,7 +1363,7 @@ def test_memory_stays_bounded_over_a_long_talk() -> None:
     assert window.snapshot(3000.0)["words"] == 8 + 3, "eight committed words at most, and the three in progress"
     # White box: nothing behind the public face grows either.
     assert len(window._committed) == 8
-    assert len(window._pending) == 3
+    assert [len(words) for _, words in window._in_progress.values()] == [3]
     assert len(window._finalised) == REMEMBERED_FINALS
 
 
@@ -1335,6 +1519,7 @@ class Say:
     step: float
     utterance: int
     source: str
+    page: int
 
 
 @dataclass(frozen=True)
@@ -1352,6 +1537,8 @@ def says(steps: tuple[float, ...] = (0.0, 0.0, 1.0, 1.0, 2.0, 5.0, -1.0, -4.0)) 
         step=st.sampled_from(steps),
         utterance=st.integers(0, 3),
         source=st.sampled_from(("chrome", "chrome", "chrome", "whisper")),
+        # Mostly one connection. Now and then a second one, which uses the same numbers for other utterances.
+        page=st.sampled_from((1, 1, 1, 2)),
     )
 
 
@@ -1389,7 +1576,7 @@ def play(script: list[Say | Cut], *targets: Any) -> Iterator[tuple[Say | Cut, fl
         else:
             clock += step.step
             latest = max(latest, clock)
-            event = TranscriptEvent(step.text, step.final, clock, step.utterance, step.source)
+            event = TranscriptEvent(step.text, step.final, clock, step.utterance, step.source, step.page)
             results = [target.add(event) for target in targets]
         yield step, latest, results
 
@@ -1407,59 +1594,85 @@ def plain_form(word: str) -> str:
 class Reference:
     """The window written a second time in the plainest way, to check the real one against.
 
-    It keeps every word since the latest cut and works everything out again on every call.
-    Only two things are taken over from the real window instead of from its rules: how many
-    finalised utterances are remembered (the made-up talks have far fewer), and that a word
-    further back than both caps is no longer held, which decides what a cut reports.
+    It keeps every word since the latest cut, each with the time it was first heard and its place
+    in the order of hearing, and works everything out again on every call. Only two things are
+    taken over from the real window instead of from its rules: how many finalised utterances are
+    remembered (the made-up talks have far fewer), and that a word further back than both caps is
+    no longer held, which decides what a cut reports and which words an event is compared with.
+    The made-up talks have two sources on two connections, so the cap on sources that talk at once
+    is left out too.
     """
 
     def __init__(self, config: WindowSettings) -> None:
         self.config = config
         self.keep = max(config.just_said_max_words, config.on_this_slide_max_words)
-        self.committed: list[tuple[str, float]] = []
-        self.pending: list[tuple[str, float]] = []
-        self.pending_key: tuple[str, int] | None = None
-        self.finalised: set[tuple[str, int]] = set()
+        self.committed: list[tuple[str, float, int]] = []
+        """Every committed word since the latest cut as (text, first heard, place), in the order of hearing."""
+        self.pending: dict[tuple[int, str], tuple[tuple[int, str, int], list[tuple[str, float, int]]]] = {}
+        """For each source of each connection that has one: its utterance in progress and every word of it."""
+        self.finalised: set[tuple[int, str, int]] = set()
         self.cut_at = -math.inf
         self.latest = -math.inf
+        self.place = 0
         self.version = 0
 
+    def seen(self, words: list[tuple[str, float, int]]) -> list[tuple[str, float, int]]:
+        return [word for word in words if word[1] >= self.cut_at]
+
+    def in_progress(self) -> list[tuple[str, float, int]]:
+        return [word for _, words in self.pending.values() for word in self.seen(words)]
+
+    @staticmethod
+    def in_order(words: list[tuple[str, float, int]]) -> list[tuple[str, float]]:
+        """The words in the order they were first heard, each as (text, first heard)."""
+        return [(text, heard) for text, heard, _ in sorted(words, key=lambda word: word[2])]
+
     def since_the_cut(self) -> list[tuple[str, float]]:
-        return self.committed + [word for word in self.pending if word[1] >= self.cut_at]
+        return self.in_order(self.committed + self.in_progress())
 
     def held(self) -> list[tuple[str, float]]:
-        return self.committed[-self.keep:] + [word for word in self.pending if word[1] >= self.cut_at]
+        return self.in_order(self.committed[-self.keep:] + self.in_progress())
 
     def add(self, event: TranscriptEvent) -> bool:
         self.latest = heard = max(self.latest, event.t)
         words = event.text.split()
-        key = (event.source, event.utterance)
-        before = self.since_the_cut()
+        source, key = (event.page, event.source), (event.page, event.source, event.utterance)
+        mine = self.pending.get(source)
+        in_progress = mine is not None and mine[0] == key
+        still_held = self.committed[-self.keep:]
+        before = self.in_order(still_held + self.in_progress())
+        added: list[tuple[str, float, int]] = []
         if not words:
-            if key == self.pending_key:
-                self.pending = []
+            if in_progress:
                 if event.final:
-                    self.pending_key = None
+                    del self.pending[source]
                     self.finalised.add(key)
+                else:
+                    self.pending[source] = (key, [])
         elif event.final or key not in self.finalised:
-            if self.pending_key is not None and self.pending_key != key:
-                self.committed += [word for word in self.pending if word[1] >= self.cut_at]
-                self.finalised.add(self.pending_key)
-                self.pending, self.pending_key = [], None
+            if mine is not None and not in_progress:
+                added += self.seen(mine[1])
+                self.finalised.add(mine[0])
+                del self.pending[source]
+            earlier = mine[1] if mine is not None and in_progress else []
             same = 0
-            while (
-                same < min(len(words), len(self.pending))
-                and plain_form(words[same]) == plain_form(self.pending[same][0])
-            ):
+            while same < min(len(words), len(earlier)) and plain_form(words[same]) == plain_form(earlier[same][0]):
                 same += 1
-            revised = [(word, self.pending[index][1] if index < same else heard) for index, word in enumerate(words)]
+            revised: list[tuple[str, float, int]] = []
+            for index, word in enumerate(words):
+                if index < same:
+                    revised.append((word, earlier[index][1], earlier[index][2]))
+                else:
+                    revised.append((word, heard, self.place))
+                    self.place += 1
             if event.final:
-                self.committed += [word for word in revised if word[1] >= self.cut_at]
+                added += self.seen(revised)
                 self.finalised.add(key)
-                self.pending, self.pending_key = [], None
+                self.pending.pop(source, None)
             else:
-                self.pending, self.pending_key = revised, key
-        changed = self.since_the_cut() != before
+                self.pending[source] = (key, revised)
+        self.committed = sorted(self.committed + added, key=lambda word: word[2])
+        changed = self.in_order(still_held + added + self.in_progress()) != before
         self.version += changed
         return changed
 
@@ -1483,7 +1696,7 @@ class Reference:
         return len(self.just_said(now).split()) >= self.config.just_said_min_words
 
     def pending_text(self) -> str:
-        return " ".join(text for text, heard in self.pending if heard >= self.cut_at)
+        return " ".join(text for text, _ in self.in_order(self.in_progress()))
 
 
 @check
@@ -1636,6 +1849,48 @@ def growing_talks(draw: st.DrawFn) -> list[tuple[str, Any]]:
     return steps
 
 
+@st.composite
+def two_growing_talks(draw: st.DrawFn) -> list[tuple[str, Any, str]]:
+    """Two growing talks from two sources, mixed. Each source keeps the order of its own steps."""
+    mine = [(kind, detail, "chrome") for kind, detail in draw(growing_talks())]
+    theirs = [
+        (kind, (detail[0].replace("u", "v"), *detail[1:]) if kind == "say" else detail, "replay")
+        for kind, detail in draw(growing_talks())
+    ]
+    mixed: list[tuple[str, Any, str]] = []
+    while mine or theirs:
+        take_mine = bool(mine) and (not theirs or draw(st.booleans()))
+        mixed.append(mine.pop(0) if take_mine else theirs.pop(0))
+    return mixed
+
+
+@check
+@given(talk=two_growing_talks())
+def test_two_sources_at_once_give_every_word_once_in_the_order_it_was_first_heard(
+    talk: list[tuple[str, Any, str]],
+) -> None:
+    window = Window(ROOMY)
+    first_seen: dict[str, float] = {}
+    clock = 0.0
+    latest_cut = -math.inf
+    for kind, detail, source in talk:
+        if kind == "cut":
+            latest_cut = max(latest_cut, clock + detail)
+            window.cut(clock + detail)
+        else:
+            text, is_final, number, step = detail
+            clock += step
+            for word in text.split():
+                first_seen.setdefault(word, clock)
+            window.add(TranscriptEvent(text, is_final, clock, number, source))
+        # `first_seen` lists the words in the order they first arrived, which is the order to return them in.
+        on_slide = window.on_this_slide().split()
+        assert on_slide == [word for word, seen in first_seen.items() if seen >= latest_cut]
+        for now in (clock, clock + 2.0, clock + ROOMY.just_said_s, clock + ROOMY.just_said_s + 1.0):
+            since = max(latest_cut, now - ROOMY.just_said_s)
+            assert window.just_said(now).split() == [word for word, seen in first_seen.items() if seen >= since]
+
+
 @check
 @given(talk=growing_talks())
 def test_no_word_first_heard_before_the_latest_cut_is_returned(talk: list[tuple[str, Any]]) -> None:
@@ -1671,7 +1926,9 @@ def test_the_number_of_words_held_stays_bounded(config: WindowSettings, script: 
         assert window.snapshot(latest)["words"] <= keep + in_progress
         # White box: the hidden lists are bounded too, not only what the snapshot shows.
         assert len(window._committed) <= keep
-        assert len(window._pending) <= 6, "an utterance in progress never holds more words than its last text"
+        assert len(window._in_progress) <= 4, "the made-up talks have two sources on two connections"
+        for _, words in window._in_progress.values():
+            assert len(words) <= 6, "an utterance in progress never holds more words than its last text"
         assert len(window._finalised) <= REMEMBERED_FINALS
 
 

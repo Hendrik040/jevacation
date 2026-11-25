@@ -690,6 +690,40 @@ async def test_five_words_are_not_enough_and_six_are(tmp_path: Path) -> None:
         assert tick["just_said"] == "one two three four five six"
 
 
+async def test_a_page_that_was_loaded_again_is_heard_as_it_speaks(tmp_path: Path) -> None:
+    """A reloaded page counts its utterances from 1 again. The director must not take its words for late repeats."""
+    async with running(tmp_path) as rig:
+        first, _ = await hello_page(rig)
+        await first.send_json({"type": "transcript", "text": ENOUGH_WORDS, "final": True, "utterance": 1})
+        await read_until(first, "tick", n=1)
+        await first.close()
+
+        async def no_page_left() -> bool:
+            return (await rig.health())["pages"] == 0
+
+        await until(no_page_left, what="the first page to be gone")
+        second, _ = await hello_page(rig)
+        after = "and a language model call costs far more than that"
+        await second.send_json({"type": "transcript", "text": after, "final": False, "utterance": 1})
+        tick = await read_until(second, "tick", n=2)
+        assert tick["just_said"] == f"{ENOUGH_WORDS} {after}"
+
+
+async def test_two_pages_speaking_with_the_same_numbers_are_both_heard(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        left, _ = await hello_page(rig)
+        right, _ = await hello_page(rig)
+        say = {"type": "transcript", "final": False, "utterance": 1}
+        await left.send_json({**say, "text": "the left page says six words"})
+        await read_until(left, "tick", n=1)
+        await right.send_json({**say, "text": "and the right page adds its own"})
+        tick = await read_until(left, "tick", n=2)
+        assert tick["just_said"] == "the left page says six words and the right page adds its own"
+        await left.send_json({**say, "text": "the left page says six words here", "final": True})
+        tick = await read_until(left, "tick", n=3)
+        assert tick["just_said"] == "the left page says six words and the right page adds its own here"
+
+
 @pytest.mark.parametrize("text", ["", "   ", "\n\t", "​"])
 async def test_empty_transcript_text_leads_to_nothing(tmp_path: Path, text: str) -> None:
     async with running(tmp_path) as rig:
@@ -1478,10 +1512,10 @@ async def test_a_failure_while_handling_one_message_does_not_end_the_connection(
         real = rig.director.handle
         secret = "the words of the talk that must not be logged in full " * 20
 
-        async def handle_once_badly(message: Any) -> None:
+        async def handle_once_badly(message: Any, page: int = 0) -> None:
             if getattr(message, "text", "") == secret:
                 raise RuntimeError("a bug in the director")
-            await real(message)
+            await real(message, page)
 
         monkeypatch.setattr(rig.director, "handle", handle_once_badly)
         await ws.send_json({"type": "transcript", "text": secret, "final": True, "utterance": 1})

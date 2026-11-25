@@ -162,6 +162,7 @@ def event_to_dict(event: TranscriptEvent) -> dict[str, Any]:
             "final": event.final,
             "utterance": event.utterance,
             "source": event.source,
+            "page": event.page,
         }
     )
 
@@ -327,9 +328,9 @@ def tick_from_dict(data: Mapping[str, Any]) -> TickRecord:
 def event_from_dict(data: Mapping[str, Any]) -> TranscriptEvent:
     """The `TranscriptEvent` that `event_to_dict` was given, from its dictionary or from a recorded transcript line.
 
-    `utterance` and `source` may be left out, as in a transcript written by hand: they then
-    take the defaults of `TranscriptEvent`. Raises `RecordingError`, a `ValueError`, when a
-    field is missing or holds the wrong type.
+    `utterance`, `source` and `page` may be left out, as in a transcript written by hand or
+    recorded before connections were numbered: they then take the defaults of `TranscriptEvent`.
+    Raises `RecordingError`, a `ValueError`, when a field is missing or holds the wrong type.
     """
     _check_kind(data, "transcript", "transcript line")
     event = _Object(data, "transcript line")
@@ -339,6 +340,7 @@ def event_from_dict(data: Mapping[str, Any]) -> TranscriptEvent:
         t=event.number("t"),
         utterance=event.whole("utterance", 0),
         source=event.text("source", "chrome"),
+        page=event.whole("page", 0),
     )
 
 
