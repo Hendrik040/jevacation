@@ -33,6 +33,11 @@ const STOP_WAIT_MS = 8000;
 /** The Whisper server command the page suggests when no server answers. */
 const WLK_COMMAND = "wlk --model base.en --language en --pcm-input --port";
 
+/** Where that command comes from, for someone who has never installed the server. */
+const WLK_INSTALL_NOTE =
+  "The command comes with WhisperLiveKit: pip install whisperlivekit, in an environment with Python 3.11, 3.12 or " +
+  "3.13. The README says what its first start downloads.";
+
 const STATE_WORDS = {
   idle: "Not started",
   starting: "Starting",
@@ -608,7 +613,10 @@ function renderEngine(record) {
       sentence.textContent =
         `No Whisper server answered at ${shownAddress(page.config.whisper_url)}, so this run goes on without ` +
         "Whisper. To include it, start the server in a terminal with this command and run again:";
-      problem.append(sentence, commandCode(whisperCommand(), "command"));
+      const install = document.createElement("p");
+      install.className = "install-note";
+      install.textContent = WLK_INSTALL_NOTE;
+      problem.append(sentence, commandCode(whisperCommand(), "command"), install);
     }
   } else if (record.error) {
     problem.hidden = false;

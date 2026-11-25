@@ -549,6 +549,7 @@ async def test_a_server_that_is_not_there_gives_one_plain_sentence() -> None:
     message = str(caught.value)
     assert message.startswith(f"The Whisper server at {url} cannot be reached or refused the connection.")
     assert SERVER_COMMAND in message and "base.en.pt" in message and "140 MB" in message
+    assert "jfk.wav" in message, "the small download is named too"
     assert "hidden" not in message
     assert "Traceback" not in message and "Errno" not in message
 

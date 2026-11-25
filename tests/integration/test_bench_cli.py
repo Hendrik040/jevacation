@@ -128,6 +128,9 @@ async def test_help_of_the_program_and_every_command(tmp_path: Path) -> None:
         if command in ("serve", "whisper", "chrome"):
             assert "wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO" in out
             assert "base.en.pt (about 140 MB) from" in out and "openaipublic.azureedge.net" in out
+            flat = " ".join(out.split())
+            assert "jfk.wav, about 0.4 MB) from github.com" in flat, "every download is named, the small one too"
+            assert "`pip install whisperlivekit`, which needs Python 3.11, 3.12 or 3.13" in flat
             assert "--retention-seconds" not in out
     code, out, _ = await run_cli("chrome", "--help", cwd=tmp_path)
     assert "could not be tested against a real Chrome" in " ".join(out.split())
@@ -412,6 +415,7 @@ async def test_serve_end_to_end(tmp_path: Path) -> None:
     assert "is not built yet" in text
     assert "wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO" in text
     assert "base.en.pt (about 140 MB)" in text
+    assert "jfk.wav" in text and "pip install whisperlivekit" in text
     assert "bench-results/" in text
     assert "Traceback" not in err.decode()
 

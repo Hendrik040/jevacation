@@ -304,6 +304,11 @@ a:focus-visible {
   margin: 0;
 }
 
+.engine-problem .install-note {
+  margin-top: 0.5rem;
+  font-size: 0.9em;
+}
+
 .engine.missing .engine-needs,
 .engine.missing .engine-caps {
   display: none;

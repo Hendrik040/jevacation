@@ -170,7 +170,7 @@ The slide keys act on the page directly, so they keep working when the director 
 Speech-to-text has two engines behind one adapter (`stage/stt/`):
 
 - `http://localhost:8765/` uses Chrome's built-in recognition. The deck's vocabulary is handed to it as phrases to expect, and `deck/talk.json` lists fixes for words it mishears, such as "Jeff" for Jev.
-- `http://localhost:8765/?stt=whisper` uses a local [WhisperLiveKit](https://github.com/QuentinFuxa/WhisperLiveKit) server at `ws://localhost:8000/asr`, started with `wlk --model base.en --language en --pcm-input --port 8000`. On its first start that server downloads its model files. `?whisper=ws://host:port/asr` points the page at another address.
+- `http://localhost:8765/?stt=whisper` uses a local [WhisperLiveKit](https://github.com/QuentinFuxa/WhisperLiveKit) server at `ws://localhost:8000/asr`, started with `wlk --model base.en --language en --pcm-input --port 8000`. That server is a separate install, described under "Which speech engine" below. `?whisper=ws://host:port/asr` points the page at another address.
 
 ### Which speech engine
 
@@ -184,7 +184,15 @@ The two engines make different mistakes, and the names in this talk (Jev, TypeSa
 
 The page runs both engines on the same microphone at the same time and stores what each one reported, with times. `score` prints the word error rate, which of the talk's terms each engine got, how often it revised a word, and how much later one engine showed each word than the other. `whisper --wav FILE` and `chrome --wav FILE` repeat a run from a recording.
 
-The Whisper column needs a WhisperLiveKit server that you start yourself (the command is above and on the page). No command here starts a server or downloads a model. Without a server the page says so and measures Chrome alone.
+The Whisper column needs a WhisperLiveKit server that you install and start yourself. No command here starts a server or downloads a model. Without a server the page says so and measures Chrome alone.
+
+```bash
+python3.11 -m venv ~/whisper-env                    # WhisperLiveKit 0.2.28 installs on Python 3.11, 3.12 and 3.13 only
+~/whisper-env/bin/pip install whisperlivekit==0.2.28
+~/whisper-env/bin/wlk --model base.en --language en --pcm-input --port 8000
+```
+
+The director itself runs on newer Pythons too, which is why the server gets an environment of its own. On an Apple Silicon Mac the install is 70 packages and about 250 MB of downloads, torch being the largest. The server's first start then downloads two model files of about 140 MB each (`base.en.pt` from openaipublic.azureedge.net, and the same model in a second format from huggingface.co) and a short recording to warm up with (`jfk.wav`, about 0.4 MB, from github.com). These numbers come from the package index and from the server's source; the install has not been run yet.
 
 This is built and tested against stand-ins only. It has not been run with a real voice, a real Chrome recognizer or a real Whisper server yet, and `chrome --wav`, which plays a recording into Chrome's fake microphone, could not be tried against a real Chrome at all.
 

@@ -11,8 +11,10 @@ WhisperLiveKit server that the presenter starts himself:
 
     wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO
 
+The wlk command comes with `pip install whisperlivekit`, which needs Python 3.11, 3.12 or 3.13.
 Its first start downloads two model files of about 140 MB each: base.en.pt from
-openaipublic.azureedge.net, and the same model in a second format from huggingface.co.
+openaipublic.azureedge.net, and the same model in a second format from huggingface.co. It also
+fetches a short recording to warm up with (jfk.wav, about 0.4 MB) from github.com.
 
 Exit codes: 0 when the command did its work, 1 when a run failed (no server, no result in time, an
 engine error), 2 for wrong input (arguments, an unreadable file, a page that is not built yet).
@@ -36,7 +38,7 @@ from urllib.parse import quote
 from . import metrics, results
 from .audio import AudioError, read_wav
 from .results import ResultError
-from .wlk import DEFAULT_URL, SERVER_COMMAND, SERVER_DOWNLOAD_NOTE, WlkError, shown_address
+from .wlk import DEFAULT_URL, SERVER_COMMAND, SERVER_DOWNLOAD_NOTE, SERVER_INSTALL_NOTE, WlkError, shown_address
 
 ENGINES = ("chrome", "whisper")
 DEFAULT_PORT = 8766
@@ -138,6 +140,7 @@ def _whisper_help(url: str) -> list[str]:
     return [
         f"a WhisperLiveKit server at {shown_address(url)}, started in another terminal with:",
         f"  {SERVER_COMMAND}",
+        SERVER_INSTALL_NOTE,
         SERVER_DOWNLOAD_NOTE,
     ]
 
@@ -494,6 +497,8 @@ def _describe(text: str) -> str:
         paragraphs.append(
             "The Whisper engine needs a WhisperLiveKit server that you start yourself, in another terminal:\n\n"
             f"  {SERVER_COMMAND}\n\n"
+            + textwrap.fill(SERVER_INSTALL_NOTE, 79)
+            + "\n\n"
             + textwrap.fill(f"{SERVER_DOWNLOAD_NOTE} No command here downloads a model or starts a server.", 79)
         )
     return "\n\n".join(paragraphs)

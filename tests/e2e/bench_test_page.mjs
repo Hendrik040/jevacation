@@ -243,6 +243,11 @@ describe("the benchmark page", () => {
         await column.locator(".engine-problem code.command").innerText(),
         `wlk --model base.en --language en --pcm-input --port ${port}`,
       );
+      assert.match(
+        await column.locator(".engine-problem .install-note").innerText(),
+        /pip install whisperlivekit, in an environment with Python 3\.11, 3\.12 or 3\.13/,
+        "the page says where the command comes from",
+      );
       assert.equal(await column.locator(".engine-state").innerText(), "Not running", "a calm label, not an alarm");
       assert.equal(await column.locator(".engine-needs").isVisible(), false, "the problem is said once, not twice");
       assert.equal((await benchState(page)).phase, "running", "the run goes on");

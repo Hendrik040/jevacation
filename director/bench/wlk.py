@@ -4,11 +4,20 @@ The server is started by the presenter himself, never by this program:
 
     wlk --model base.en --language en --pcm-input --port 8000 --log-level INFO
 
+The `wlk` command comes with `pip install whisperlivekit`. Version 0.2.28 installs on Python 3.11,
+3.12 and 3.13 only (its package says so), so it needs an environment of its own wherever the
+director runs on a newer Python. On an Apple Silicon Mac with Python 3.11 that is 70 packages
+and about 250 MB of downloads, torch being the largest (worked out from the package index, not
+installed).
+
 Its first start downloads two model files: base.en.pt (about 140 MB) from
 openaipublic.azureedge.net, and the same model in a second format (about 140 MB) from
 huggingface.co, which is Systran/faster-whisper-base.en, or mlx-community/whisper-base.en-mlx
-on a Mac that has mlx-whisper installed (read from the source of WhisperLiveKit 0.2.28, not
-tried). Nothing here downloads a model or starts a server.
+on a Mac that has mlx-whisper installed. Unless it is given --warmup-file, it also fetches a
+short recording to warm the model up with (jfk.wav, about 0.4 MB, from github.com) whenever
+none is left in the temporary folder. Its voice detector comes inside the package. (All of
+this is read from the source of WhisperLiveKit 0.2.28, not tried.) Nothing here downloads a
+model or starts a server.
 
 THE PROTOCOL (WhisperLiveKit 0.2.28, read from its source, whisperlivekit/basic_server.py):
 
@@ -66,6 +75,7 @@ __all__ = [
     "SAMPLE_RATE",
     "SERVER_COMMAND",
     "SERVER_DOWNLOAD_NOTE",
+    "SERVER_INSTALL_NOTE",
     "UpdateTracker",
     "WlkError",
     "WlkRun",
@@ -95,9 +105,16 @@ SERVER_COMMAND = "wlk --model base.en --language en --pcm-input --port 8000 --lo
 
 SERVER_DOWNLOAD_NOTE = (
     "Its first start downloads two model files: base.en.pt (about 140 MB) from openaipublic.azureedge.net, "
-    "and the same model in a second format (about 140 MB) from huggingface.co."
+    "and the same model in a second format (about 140 MB) from huggingface.co. It also fetches a short "
+    "recording to warm up with (jfk.wav, about 0.4 MB) from github.com."
 )
 """What the first start of the server downloads, for every message that names the server command."""
+
+SERVER_INSTALL_NOTE = (
+    "The wlk command comes with `pip install whisperlivekit`, which needs Python 3.11, 3.12 or 3.13 "
+    "(version 0.2.28 does not install on 3.14 or later), so give it an environment of its own."
+)
+"""Where the server command comes from, for the help texts."""
 
 WRONG_INPUT_MODE = f"The Whisper server does not take raw audio. Start it with --pcm-input: {SERVER_COMMAND}"
 NO_WORDS_YET = "Connected. The Whisper server has not heard any words yet."
