@@ -1,70 +1,252 @@
 # jevacation
 
-A talk and demo about building with Jev, TypeSafe AI's System One decision model: **Find Your One Decision**.
+**Find Your One Decision** is a talk about building with Jev, TypeSafe AI's System One decision model. This repository holds the slides and the program that shows them: a deck that listens to the presenter the whole time and lets Jev pick the slide.
 
-Status: the slide deck is built. The live part, where the deck listens and Jev picks the slide, is designed but not built yet. See "Planned: the always-on loop" below.
+![The stage page while a run-through is spoken to it. A yellow badge says the answers are simulated.](docs/stage-simulated.png)
 
-## What is here
+*The stage page during a run-through with the simulated client, which the yellow badge says. The top band shows what was heard, the probability for each slide that could come next, and the rule that decided. The bottom band shows the talking points of the slide and the slides that are ready. `o` hides the overlay and `t` the tray, which leaves only the slide.*
 
-| Path | What it is |
+## The idea
+
+About once a second the director sends Jev what the presenter just said, together with one typed question for everything that could happen next. Is the presenter still on this slide's topic? Has the presenter started on that slide? How completely is this talking point covered? This is TypeSafe's [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md) pattern: ask about slides the deck may never show, because one more question in the same request costs almost nothing.
+
+- **Jev answers and never acts.** It returns probabilities. A short list of rules in plain code decides whether the slide changes, and staying is the default.
+- **The presenter always wins.** A key press changes the slide at once, with the director or the network down too, and holds the rules back for ten seconds.
+- **No model writes anything on screen.** In Q&A mode the deck can offer a slide made of prepared blocks. Jev only picks which blocks, and every word on them was written by a person before the talk.
+- **Every tick is recorded**, so a rehearsal can be replayed against other settings instead of tuning them by feel.
+
+The loop starts from TypeSafe's [Intelliprompter cookbook](https://docs.typesafe.ai/cookbooks/intelliprompter.md), which ticks off talking points from a live transcript, and extends it to drive the slides.
+
+## Status on 25 November 2026
+
+| | |
 | --- | --- |
-| `deck/project/` | The Claude Slides artifact source: `deck.json`, `deck.css`, `slides/*.html` (28 slides with speaker notes) |
-| `deck/assets/` | Textures used by the deck (sky wash, dither blob and ramp) |
-| `tools/build_slides.py` | Generates every slide file from one script. Edit this, not the HTML |
-| `tools/preview.py`, `tools/shot.js`, `tools/sheet.py` | Local preview: one HTML page, Playwright screenshots, contact sheets |
-| `brand-kit/` | Visual tokens and components inspired by TypeSafe's public site (`kit.css`, textures, style board) |
+| Built | The director (speech window, questions, rules, loop, server, recorder), the stage page, the replay, the rehearsal, and two speech-to-text adapters (Chrome's built-in recognition and a local Whisper server) |
+| Tested | About 4,200 Python tests and 226 browser tests. All of them run against stand-ins for Jev and for the speech engines |
+| Not done yet | No request has been sent to the real Jev so far. Every number below about how well the deck follows a talk comes from the simulated client, which matches words and says nothing about Jev's judgment. The latency measurement and the comparison of the two speech engines have not been run yet |
 
-## Rebuild and preview
+## Try it without an API key
+
+You need Python 3.11 or later and Chrome.
 
 ```bash
-python3 tools/build_slides.py deck > order.json   # writes deck/project/slides/*.html, updates the order in deck.json
-python3 tools/preview.py                          # writes preview.html
-mkdir -p shots && node tools/shot.js              # needs `npm i playwright`; writes shots/<slide>.png
-node tools/shot.js hook fanout-live               # or only the slides you name
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+
+.venv/bin/python -m director check                 # is the deck valid, and how big is one tick?
+.venv/bin/python -m director rehearse --simulate   # play the written run-through, report how the deck followed
+.venv/bin/python -m director serve --simulate      # then open http://localhost:8765 in Chrome
 ```
 
-The generator is the source of truth: it rewrites every slide file, sets the slide order in `deck.json`, and removes slide files it no longer produces.
+On the page, `m` turns the microphone on (Chrome asks for permission once) and `?` lists every key. Without a key the answers come from `SimulatedJev`, which matches words. The page, the terminal, the recording and the rehearsal report all say so, and its numbers are never shown as Jev's. It follows best when you say the words that are on the slides.
 
-The published deck loads the three images as artifact assets (`/_blob/...` ids in `build_slides.py`); `preview.py` maps them back to `deck/assets/`.
+## With the real Jev
 
-## Planned: the always-on loop
+1. Copy `.env.example` to `.env` and put your TypeSafe API key after the equals sign. `.env` is git-ignored. Never commit a key and never paste one into a chat or an issue.
+2. Start `python -m director serve` without `--simulate`. The terminal then reports Jev as live, with the model name, and the yellow badge is gone.
+3. `python -m director measure` times real requests. It prints what it will send and asks before it sends anything.
 
-Not built yet. The deck will listen all the time. On every tick it asks Jev one yes/no question per slide it might need, which is TypeSafe's [speculative fan-out](https://docs.typesafe.ai/patterns/fan-out.md) pattern. The leading options are rendered before they are needed, and plain code decides whether anything changes. Staying on the current slide is the default.
+The key stays in the director. The page in the browser never sees it.
+
+**What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the most recent words said on the current slide (at most 220), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
+
+**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 34 questions and about 3,500 input tokens, which comes to about $0.40 for 45 minutes at one tick a second. In Q&A mode it is 64 questions and about $0.56. The token counts are estimates until `measure` has been run.
+
+## How one tick works
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Stage page (browser)"]
-    mic["Mic and speech-to-text"]
+  subgraph Browser["Stage page (Chrome)"]
+    stt["Speech-to-text: Chrome or local Whisper"]
     keys["Keys: arrows override, space pauses"]
-    stage["Stage: shows one slide"]
-    tray["Candidate tray: leading options, already rendered"]
+    stage["Stage: one slide"]
+    overlay["Overlay and tray"]
   end
   subgraph Director["Director (local Python server)"]
-    win["Rolling window: just_said, on_this_slide"]
-    pick["Candidate picker"]
-    ask["Question builder: one yes/no per candidate"]
-    rules["Rules: thresholds, repeated agreement, timers"]
-    comp["Composer"]
+    win["Window: just_said, on_this_slide"]
+    ask["Questions: one per slide, point and block"]
+    rules["Rules: thresholds, ticks in a row, timers"]
+    comp["Composer: prepared blocks only"]
     rec["Recorder"]
   end
-  jev["Jev (TypeSafe API): one call per tick"]
-  files["Deck files: slides, talking points, blocks"]
-  replay["Replay harness"]
-  mic --> win --> pick --> ask --> jev --> rules --> stage
-  files --> pick
-  rules --> comp --> tray --> stage
+  jev["Jev (TypeSafe API): one request per tick"]
+  files["deck/: slides, talking points, blocks"]
+  replay["replay and rehearse"]
+  stt -- "transcripts over a WebSocket" --> win --> ask --> jev --> rules
+  files --> ask
+  rules -- "show" --> stage
+  rules -- "tick" --> overlay
+  rules --> comp --> overlay
   keys --> stage
-  rec --> replay
+  keys --> rules
+  rules --> rec --> replay
 ```
 
-- Jev returns probabilities and never acts. The rules that change a slide live in code.
-- The browser decides nothing. Arrow keys act on the stage directly, so they work with the server or the network down.
-- Every tick is recorded, so a rehearsal can be replayed to tune thresholds.
-- The loop starts from TypeSafe's [Intelliprompter cookbook](https://docs.typesafe.ai/cookbooks/intelliprompter.md), which ticks off talking points from a live transcript, and extends it to drive the slides.
+1. The stage page turns speech into text and sends every interim and final transcript to the director.
+2. The director keeps two windows: `just_said` (the last 12 seconds) and `on_this_slide` (what has been said since the slide came up).
+3. When there is new speech, and at least 0.4 seconds after the last request, it sends one request with a small state and all questions.
+4. A request that takes longer than 2 seconds is dropped: a late answer is about speech that is no longer current.
+5. The rules read the numbers and change the slide at most once per tick.
+6. The page shows the slide, the overlay and the tray. The tick is written to the recording.
+
+### The questions
+
+| Question | Type | Asked |
+| --- | --- | --- |
+| `still_on_topic` | Noul | Always: is the presenter still talking about the topic of the slide on screen? |
+| `started__<slide>` | Noul | Always, once for every other slide: has the presenter started explaining this topic? |
+| `handing_off` | Noul | Talk mode: is the presenter moving on to a different topic? |
+| `only_previewing` | Noul | Talk mode: is the presenter only announcing topics that come later? |
+| `covered__<point>` | Score | Talk mode, for every talking point of the slide that is not covered yet |
+| `about__<block>` | Noul | Q&A mode, once for every prepared block: is the latest question about this? |
+| `layout`, `headline` | Choice | Q&A mode: which layout and which headline suit an answer? |
+| `layout_fits`, `headline_fits` | Noul | Q&A mode: does any of the options fit at all? A Choice always picks something, so it is read only when this companion says yes |
+
+The wording lives in one file, `director/questions.py`, and follows TypeSafe's guidance: one judgment per question, the state field named in backticks, a small state, and no policy in a question. No question names a threshold or asks whether the slide should change.
+
+### The rules
+
+The rules are tried in this order and the first match decides. The numbers are the defaults from `settings.toml`.
+
+| # | Rule | Mode | What it does |
+| --- | --- | --- | --- |
+| 1 | `paused` | both | The presenter paused the director: stay |
+| 2 | `manual_hold` | both | A slide key was pressed less than 10 s ago: stay |
+| 3 | `cooldown` | both | The slide changed less than 4 s ago: stay |
+| 4 | `handoff` | talk | A spoken hand-off and the next slide's `started` are both at 0.7 or more: advance on this tick |
+| 5 | `min_on_screen` | both | The slide has been up for less than 6 s: stay |
+| 6 | `still_on_topic` | both | `still_on_topic` is at 0.7 or more: stay |
+| 7 | `next_started` | talk | The next slide's `started` was at 0.7 or more on 2 ticks in a row, and the presenter is not only previewing: advance |
+| 8 | `finished` | talk | Every must-say point is covered, the next slide's `started` is at 0.5 or more, and the presenter is not only previewing: advance |
+| 9 | `other_started` | both | Another slide's `started` was at 0.85 or more on 3 ticks in a row and 0.2 ahead of every other slide: jump. In talk mode only forward, and at most 3 slides |
+| 10 | `compose` | Q&A | No slide fits and at least 2 prepared blocks matched on 3 ticks in a row: put a composed slide in the tray. It is shown only when the presenter presses Enter |
+| 11 | `stay` | both | Nothing is clear enough: stay |
+
+A request that failed or timed out is not a tick. The deck stays and every count of "ticks in a row" starts again. A missing answer is never evidence.
+
+Three things only the presenter does:
+
+- **Going back.** In talk mode no rule moves the deck to an earlier slide. A recap repeats the words of earlier slides, and that must not turn the deck back.
+- **Skipping far ahead.** In talk mode a rule jumps at most `other_reach` slides ahead. An opening that says what the talk will cover names many later slides.
+- **Saying no.** A composed slide the presenter dismissed stays out of the tray for a minute, and so does one that takes half or more of its blocks from it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `python -m director serve` | Runs the director and serves the stage page on http://localhost:8765. `--simulate` never calls Jev. A recording goes to `recordings/<time>.jsonl` unless `--no-record` is given |
+| `python -m director check` | Validates the deck and the settings, and prints the size and estimated cost of one tick |
+| `python -m director replay <recording>` | Runs the recorded answers through the rules again. With `--settings other.toml` it shows the first decision those settings would change |
+| `python -m director rehearse` | Plays the written run-through in `deck/rehearsal.json` to the director and reports, slide by slide, how the deck followed. `--qa` also asks the audience questions in the script. Without `--simulate` it sends real requests and asks first |
+| `python -m director measure` | Times real requests to Jev: latency against the number of questions, how repeatable the answers are, and the cost of the real tick. Needs a key and asks before it sends anything |
+
+Every command takes `--deck` and `--settings`, and `--help` lists the rest.
+
+## The stage page
+
+| Key | What it does |
+| --- | --- |
+| → or PageDown | Next slide |
+| ← or PageUp | Previous slide |
+| Home / End | First slide / last slide |
+| Space | Pause or resume the director |
+| q | Q&A mode on or off |
+| o | Show or hide the overlay |
+| t | Show or hide the tray |
+| Enter or c | Show the composed slide that is waiting |
+| Escape | Dismiss the composed slide, or close a box |
+| m | Microphone on or off |
+| / | Type a line instead of saying it |
+| f | Full screen on or off |
+| ? | Show or hide the list of keys |
+
+The slide keys act on the page directly, so they keep working when the director or the network is down. Speaker notes are cut out before anything is served, because the room sees this page.
+
+Speech-to-text has two engines behind one adapter (`stage/stt/`):
+
+- `http://localhost:8765/` uses Chrome's built-in recognition. The deck's vocabulary is handed to it as phrases to expect, and `deck/talk.json` lists fixes for words it mishears, such as "Jeff" for Jev.
+- `http://localhost:8765/?stt=whisper` uses a local [WhisperLiveKit](https://github.com/QuentinFuxa/WhisperLiveKit) server at `ws://localhost:8000/asr`, started with `wlk --model base.en --language en --pcm-input --port 8000`. On its first start that server downloads its model files. `?whisper=ws://host:port/asr` points the page at another address.
+
+## Rehearse, record, replay
+
+`deck/rehearsal.json` is a written run-through of the whole talk, with twelve questions from an audience. `rehearse` speaks it to the director at 150 words a minute on a virtual clock, so 17 minutes of talk take about two seconds with the simulated client.
+
+```
+SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.
+
+Rehearsal: 29 parts, 17 min 26 s of talk at 150 words a minute. Model: simulated.
+
+    #   start  slide               lag  cause              ticks    wrong
+    1    0:00  cover            +0.0 s  start                 53    0.0 s
+    2    0:24  hook             +8.2 s  rule:next_started    107    0.0 s
+    3    1:08  why              +7.0 s  rule:finished         87    0.0 s
+    ...
+Followed by rule: 28 of 28 transitions.
+No slide was missed.
+No change by rule went to a slide that was neither being spoken nor next.
+Lag of the slides a rule reached: median +5.2 s, worst +9.0 s.
+```
+
+These numbers show that the plumbing and the rules work on a script. They are not a measurement of Jev. The same command without `--simulate` asks Jev, and its recording can then be replayed with other thresholds:
+
+```bash
+.venv/bin/python -m director rehearse --record recordings/rehearsal.jsonl
+.venv/bin/python -m director replay recordings/rehearsal.jsonl --settings tighter.toml
+```
+
+A replay answers one question honestly: what is the first decision these settings would change? It stops there and says so, because every later answer in the recording is about a slide that would no longer be on screen.
+
+Recordings hold what was said, so the `recordings/` folder is git-ignored.
+
+## Settings
+
+`settings.toml` lists every threshold and timer with its default and a comment. Deleting a line changes nothing, and a name the loader does not know is an error, so a typo cannot silently fall back to a default. The yes and no thresholds of 0.7 and 0.3 are TypeSafe's suggested starting points.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest tests/unit tests/integration -q   # about a minute
+cd tests/e2e && npm install && npm test                      # browser tests, under a minute
+```
+
+The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay and the command line. The browser tests drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. They need [Playwright](https://playwright.dev) with Chromium, which is not listed in `tests/e2e/package.json`.
+
+No test calls TypeSafe. The stand-ins for the API read request bodies the way the server would, including the compression the SDK applies to larger bodies.
+
+## The deck
+
+| Path | What it is |
+| --- | --- |
+| `deck/project/` | The slide deck as a Claude Slides artifact: `deck.json`, `deck.css`, `slides/*.html` (29 slides with speaker notes) |
+| `deck/talk.json` | What the director listens for: the topic and the talking points of every slide, the vocabulary, and fixes for misheard words |
+| `deck/blocks.json` | The prepared blocks, headlines and layouts that composed slides are made of |
+| `deck/rehearsal.json` | The written run-through and the audience questions |
+| `deck/assets/` | Textures used by the deck |
+| `tools/build_slides.py` | Generates every slide file from one script. Edit this, not the HTML |
+
+```bash
+python3 tools/build_slides.py deck > order.json   # writes deck/project/slides/*.html and deck/slides.json, updates the order in deck.json
+python3 tools/preview.py                          # writes preview.html
+mkdir -p shots && node tools/shot.js              # needs Playwright; writes shots/<slide>.png
+node tools/stage_shot.cjs docs/stage-simulated.png   # retakes the picture at the top of this page
+```
+
+The generator is the source of truth: it rewrites every slide file, sets the slide order in `deck.json`, and removes slide files it no longer produces. The published deck loads its three images as artifact assets (`/_blob/...` ids in `build_slides.py`), and `preview.py` maps them back to `deck/assets/`.
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `director/` | The local server: `window.py`, `questions.py`, `rules.py`, `loop.py`, `server.py`, `jev.py`, `composer.py`, `recorder.py`, `replay.py`, `rehearse.py`, `measure.py` |
+| `stage/` | The page the room sees: the slide, the overlay, the tray, and the speech-to-text adapters in `stage/stt/` |
+| `tests/` | `unit/` and `integration/` in Python, `e2e/` in the browser |
+| `settings.toml` | Every threshold and timer |
+| `brand-kit/` | Visual tokens and components inspired by TypeSafe's public site |
+| `tools/` | The slide generator and the screenshot scripts |
 
 ## Notes
 
 - Fonts are free stand-ins (Inter Tight, Inter, Fragment Mono, VT323). No TypeSafe logo, artwork or font files are included.
-- Numbers on slides about speed and cost are TypeSafe's own claims, labelled as such. Numbers inside the example windows are illustrative.
+- Numbers on slides about speed and cost are TypeSafe's own claims and are labelled as such. Numbers inside the example windows are illustrative.
 - Bracketed items in the speaker notes mark details only the presenter can fill in.
-- Never commit a `TYPESAFE_API_KEY`. The key belongs on a server, in `.env`, which is git-ignored.
+- Never commit a `TYPESAFE_API_KEY`. The key belongs in `.env`, which is git-ignored and read only by the director.

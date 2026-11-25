@@ -20,7 +20,17 @@ repeatability is measured on the very questions the rules read, and nothing is s
 The measuring functions (`Runner`, `run_measurements`, the summaries) take any
 `director.types.JevClient`, so they can be tested offline. The command (`cmd_measure`) is a
 thin layer on top: it checks the key, prints the plan, asks, runs, prints a table and writes a
-JSON file. The key is never printed or stored, and neither is any request header.
+JSON file. The key is never printed or stored, and neither is any request header. Error
+messages are cleaned of the key before they are kept, printed or written (`_scrub`), in case a
+client or an HTTP library built one from the request.
+
+Nothing is sent before the person said yes: the plan is built and printed from the deck alone,
+the client is only constructed (which opens no connection), and the first request is the first
+`JevClient.ask` of `Runner.run_plan`, which runs after the question was answered or --yes given.
+
+The plan and the table also say whether this computer compresses request bodies (the TypeSafe
+SDK does so with zstd from Python 3.14 on, or earlier with the backports.zstd package), because
+that changes what a latency means; `body_compression` asks the SDK rather than guessing.
 """
 
 from __future__ import annotations
@@ -29,14 +39,16 @@ import argparse
 import asyncio
 import datetime
 import json
+import logging
 import math
 import os
+import platform
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Mapping, Sequence
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 from . import keys
 from .config import Settings, SettingsError, load_settings, settings_to_dict
@@ -67,6 +79,8 @@ __all__ = [
     "default_out_path",
     "write_report",
     "parse_sizes",
+    "body_compression",
+    "compression_sentence",
     "register",
     "cmd_measure",
 ]
@@ -116,7 +130,10 @@ Now = Callable[[], float]
 
 
 class MeasureError(ValueError):
-    """The measurement cannot be planned: a bad option, or a deck without anything to say. The message is for a person."""
+    """The measurement cannot be planned: a bad option, or a deck without anything to say.
+
+    The message is for a person.
+    """
 
 
 # ------------------------------------------------------------------------------ statistics
@@ -565,7 +582,9 @@ def build_plan(
             )
         )
     for mode, words in (("talk", "talk mode"), ("qa", "Q&A mode")):
-        questions = build_questions(deck=deck, on_screen=slide.id, mode=mode, covered=(), tick=0)  # type: ignore[arg-type]
+        questions = build_questions(
+            deck=deck, on_screen=slide.id, mode=mode, covered=(), tick=0  # type: ignore[arg-type]
+        )
         plan.append(
             PlannedRequest(
                 key=f"tick-{mode}",
@@ -596,7 +615,9 @@ def parse_sizes(text: str) -> tuple[int, ...]:
         if not part:
             continue
         if not part.isascii() or not part.isdigit():
-            raise MeasureError(f'--sizes takes whole numbers separated by commas, for example 10,30,60,100, but got "{part}".')
+            raise MeasureError(
+                f'--sizes takes whole numbers separated by commas, for example 10,30,60,100, but got "{part}".'
+            )
         size = int(part)
         if not 1 <= size <= MAX_SIZE:
             raise MeasureError(f"Each size in --sizes must be from 1 to {MAX_SIZE}, but got {size}.")
@@ -724,6 +745,10 @@ class Runner:
 
     `sleep` and `now` exist so tests can run without waiting. Results are kept on the runner
     (`results`, `events`) as they arrive, so an interrupted run still has what it measured.
+
+    `secret` is the API key when the caller has one. The message of every failed request is
+    cleaned of it before it is kept (see `_scrub`), so a client that put the key into an error
+    message cannot carry it into the table or the file.
     """
 
     def __init__(
@@ -735,10 +760,12 @@ class Runner:
         sleep: Sleep = asyncio.sleep,
         now: Now = time.monotonic,
         progress: Callable[[str], None] | None = None,
+        secret: str = "",
     ) -> None:
         self.client = client
         self.timeout_s = timeout_s
         self.max_requests = max_requests
+        self._secret = secret
         self.results: list[MeasurementResult] = []
         self.events: list[RateLimitEvent] = []
         self.aborted = ""
@@ -828,7 +855,9 @@ class Runner:
             failures += 1
             repeat += 1
             if failures >= FAILURES_IN_A_ROW:
-                result.stopped = f"It stopped after {failures} failed requests in a row. The last one said: {sample.error}"
+                result.stopped = (
+                    f"It stopped after {failures} failed requests in a row. The last one said: {sample.error}"
+                )
                 break
         return result
 
@@ -852,7 +881,7 @@ class Runner:
                 ok=False,
                 wall_ms=(self._now() - started) * 1000.0,
                 error_kind=str(error.kind),
-                error=str(error),
+                error=_scrub(str(error), self._secret),
                 backoff_s=float(error.backoff_s or 0.0),
                 **common,
             )
@@ -917,9 +946,12 @@ async def run_measurements(
     sleep: Sleep = asyncio.sleep,
     now: Now = time.monotonic,
     progress: Callable[[str], None] | None = None,
+    secret: str = "",
 ) -> Runner:
     """Run a whole plan against any `JevClient` and return the `Runner` that holds the results."""
-    runner = Runner(client, timeout_s=timeout_s, max_requests=max_requests, sleep=sleep, now=now, progress=progress)
+    runner = Runner(
+        client, timeout_s=timeout_s, max_requests=max_requests, sleep=sleep, now=now, progress=progress, secret=secret
+    )
     await runner.run_plan(plan)
     return runner
 
@@ -937,13 +969,17 @@ def build_report(
     arguments: Mapping[str, Any],
     when_utc: datetime.datetime,
     interrupted: bool = False,
+    compression: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Everything that was measured, as one JSON object: the summaries and every single request.
 
     The report holds the settings, the plan with the exact state and questions of each request,
-    the model the API reported and the date. It never holds the API key or a request header:
-    this module never sees either.
+    the model the API reported, the date, and whether this computer compressed request bodies
+    (`compression`, as `body_compression` gives it; asked here when it is None). It never holds
+    the API key or a request header: this module never sees a header, and the key is removed
+    from error messages before they are kept.
     """
+    compression = dict(body_compression() if compression is None else compression)
     t = settings.thresholds
     price = settings.jev.price_per_million_input_tokens_usd
     by_key = {result.request.key: result for result in runner.results}
@@ -1013,6 +1049,7 @@ def build_report(
         "host": host,
         "model_asked": settings.jev.model,
         "models_reported": models,
+        "request_compression": {**compression, "sentence": compression_sentence(compression)},
         "arguments": dict(arguments),
         "settings": settings_to_dict(settings),
         "passage": {
@@ -1096,8 +1133,13 @@ def format_plan(
     passage: Passage,
     host: str,
     simulated: bool = False,
+    compression: Mapping[str, Any] | None = None,
 ) -> str:
-    """What will be sent, for the person who has to say yes: how much, where to, at what cost, and which text."""
+    """What will be sent, for the person who has to say yes: how much, where to, at what cost, and which text.
+
+    For a real client it also says whether this computer compresses request bodies
+    (`compression` as `body_compression` gives it; asked here when it is None).
+    """
     total = sum(request.repeats for request in plan)
     tokens = sum(estimate_tokens(request.state, request.questions) * request.repeats for request in plan)
     price = settings.jev.price_per_million_input_tokens_usd
@@ -1106,7 +1148,9 @@ def format_plan(
         f"This will send {total} requests to {host}, one after another, with the model {settings.jev.model}.",
     ]
     if simulated:
-        lines.append("SIMULATED: this client is not Jev. Its answers are word matching, and its timings say nothing about Jev.")
+        lines.append(
+            "SIMULATED: this client is not Jev. Its answers are word matching, and its timings say nothing about Jev."
+        )
     for request in plan:
         detail = _mix_words(request.mix) if request.kind == "size" else _types_words(request.types)
         lines.append(f"  {request.repeats} x {request.title} ({len(request.questions)} questions: {detail})")
@@ -1119,8 +1163,22 @@ def format_plan(
         f'said before it on the slide "{passage.slide}", from {passage.source}, plus this deck\'s slide titles '
         f"and topics, its talking points, and the topics and descriptions of its prepared blocks, layouts and "
         f"headlines. Nothing else is sent.",
+        f'The words sent as just said: "{passage.just_said}"',
     ]
+    if not simulated:
+        lines.append(compression_sentence(body_compression() if compression is None else compression))
+        if _unencrypted(host):
+            lines.append(
+                f"Warning: {host} is not an encrypted address (it starts with http://, not https://), "
+                "so the API key would cross the network as plain text."
+            )
     return "\n".join(lines)
+
+
+def _unencrypted(host: str) -> bool:
+    """True for an http:// address on another computer: the key would travel unencrypted. This computer is fine."""
+    parts = urlsplit(host)
+    return parts.scheme == "http" and (parts.hostname or "") not in ("localhost", "127.0.0.1", "::1")
 
 
 def format_table(report: Mapping[str, Any]) -> str:
@@ -1130,8 +1188,13 @@ def format_table(report: Mapping[str, Any]) -> str:
     passage = report["passage"]
     lines.append(f"Measurements of Jev, {report['date_utc']}")
     if report["simulated"]:
-        lines.append("SIMULATED: these answers and timings come from a stand-in, not from Jev. They say nothing about Jev.")
+        lines.append(
+            "SIMULATED: these answers and timings come from a stand-in, not from Jev. They say nothing about Jev."
+        )
     lines.append(f"Host {report['host']}. Model asked for: {report['model_asked']}. Model that answered: {models}.")
+    compression = report.get("request_compression")
+    if not report["simulated"] and isinstance(compression, Mapping) and compression.get("sentence"):
+        lines.append(str(compression["sentence"]))
     lines.append(
         f"State: {passage['just_said_words']} words just said and {passage['on_this_slide_words']} words on the slide "
         f"\"{passage['slide']}\" ({passage['slide_talking_points']} talking points), from {passage['source']}."
@@ -1162,7 +1225,17 @@ def format_table(report: Mapping[str, Any]) -> str:
         ]
         for row in report["latency_by_size"]
     ]
-    header = ["questions", "answered", "min ms", "median ms", "p90 ms", "max ms", "first ms", "input tokens", f"over {timeout_s:g} s"]
+    header = [
+        "questions",
+        "answered",
+        "min ms",
+        "median ms",
+        "p90 ms",
+        "max ms",
+        "first ms",
+        "input tokens",
+        f"over {timeout_s:g} s",
+    ]
     lines += _table(header, rows) if rows else ["  No sizes were measured."]
     for row in report["latency_by_size"]:
         lines.append(f"  {row['questions']} questions were: {_mix_words(row['mix'])} ({_types_words(row['types'])}).")
@@ -1260,13 +1333,21 @@ def format_table(report: Mapping[str, Any]) -> str:
     if not events:
         sent, seconds = report["requests_sent"], report["run_seconds"]
         pace = f" ({sent / seconds:.1f} requests a second)" if seconds > 0 else ""
-        lines.append(f"  No rate limit or overload answer was seen in {sent} requests over {seconds:.1f} seconds{pace}.")
+        lines.append(
+            f"  No rate limit or overload answer was seen in {_count(sent, 'request')} "
+            f"over {seconds:.1f} seconds{pace}."
+        )
     for number, event in enumerate(events, start=1):
-        what = "A rate limit answer (HTTP 429)" if event["kind"] == "rate_limit" else "An overload answer (HTTP 529)"
+        what = (
+            "A rate limit answer (HTTP 429)"
+            if event["kind"] == "rate_limit"
+            else "An answer that TypeSafe was overloaded (HTTP 529)"
+        )
         pace = "" if event["per_second"] is None else f", at {event['per_second']:.1f} requests a second"
         line = (
-            f"  {number}. {what} came after {event['after_requests']} requests in {event['elapsed_s']:.1f} seconds{pace} "
-            f"({event['in_last_10s']} requests in the ten seconds before it), during {event['request']}."
+            f"  {number}. {what} came after {_count(event['after_requests'], 'request')} in "
+            f"{event['elapsed_s']:.1f} seconds{pace} ({_count(event['in_last_10s'], 'request')} in the ten seconds "
+            f"before it, itself included), during {_title_of(report, event['request'])}."
         )
         if event["waited"]:
             outcome = "was answered" if event["retry_ok"] else "failed as well, so that measurement stopped"
@@ -1274,7 +1355,39 @@ def format_table(report: Mapping[str, Any]) -> str:
         else:
             line += " That measurement had already waited once, so it stopped."
         lines.append(line)
+
+    lines += ["", "Failed requests"]
+    failures = _failures(report)
+    if not failures:
+        lines.append("  No request failed.")
+    for (request, kind, error), count in failures.items():
+        reason = error or f"The client gave no reason, only the kind of failure ({kind or 'unknown'})."
+        lines.append(f"  {_title_of(report, request)}: {_count(count, 'request')} failed. {reason}")
     return "\n".join(lines)
+
+
+def _failures(report: Mapping[str, Any]) -> dict[tuple[str, str, str], int]:
+    """Every distinct failure of the run, by measurement, kind and message, with how often it happened."""
+    counts: dict[tuple[str, str, str], int] = {}
+    for measurement in report.get("measurements", ()):
+        for sample in measurement.get("samples", ()):
+            if not sample.get("ok"):
+                key = (str(measurement.get("key", "")), str(sample.get("error_kind", "")), str(sample.get("error", "")))
+                counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _title_of(report: Mapping[str, Any], key: str) -> str:
+    """The plain title of a measurement ("60 questions", "the real tick in talk mode"), or its key when it has none."""
+    for measurement in report.get("measurements", ()):
+        if measurement.get("key") == key and measurement.get("title"):
+            return str(measurement["title"])
+    return str(key)
+
+
+def _count(number: int, noun: str) -> str:
+    """A count with its noun: "1 request", "3 requests"."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 def default_out_path(when_utc: datetime.datetime) -> Path:
@@ -1298,10 +1411,32 @@ def write_report(report: Mapping[str, Any], path: str | Path, *, secret: str = "
     return target
 
 
+REMOVED = "[the API key was removed here]"
+"""What stands where the API key was found in a text."""
+
+
 def _scrub(text: str, secret: str) -> str:
-    """`text` without the API key. Nothing here is expected to hold it, and this makes sure."""
-    if secret and secret in text:
-        return text.replace(secret, "[the API key was removed here]")
+    """`text` without the API key. Nothing here is expected to hold it, and this makes sure.
+
+    The key is looked for as it is and in the forms an error message or a file may hold it in:
+    escaped as in Python's repr of text or of bytes, escaped as in JSON (with and without
+    non-ASCII escapes), and percent-encoded as in an address. The longest form is replaced first.
+    """
+    secret = secret.strip() if isinstance(secret, str) else ""
+    if not secret or not isinstance(text, str):
+        return text
+    forms = {
+        secret,
+        repr(secret)[1:-1],
+        repr(secret.encode("utf-8"))[2:-1],
+        json.dumps(secret)[1:-1],
+        json.dumps(secret, ensure_ascii=False)[1:-1],
+        quote(secret, safe=""),
+        quote_plus(secret, safe=""),
+    }
+    for form in sorted((f for f in forms if f), key=len, reverse=True):
+        if form in text:
+            text = text.replace(form, REMOVED)
     return text
 
 
@@ -1316,6 +1451,58 @@ def _host_of(base_url: str | None) -> str:
     return f"{parts.scheme or 'https'}://{parts.hostname}{port}"
 
 
+def body_compression() -> dict[str, Any]:
+    """Whether the TypeSafe SDK on this computer compresses request bodies, as the SDK itself decides it.
+
+    The SDK compresses a body of `min_body_bytes` or more with zstd wherever Python has zstd:
+    from Python 3.14 on, or earlier with the backports.zstd package. `SdkJev` leaves the choice
+    to the SDK, so this asks the SDK's own resolver what its default is on this computer rather
+    than repeating its rule here. `encoding` is "zstd" or None. `known` is False when the SDK
+    could not be asked (another SDK version that moved the resolver): then nothing is claimed.
+    The Python and SDK versions are kept beside it, because both decide the answer.
+    """
+    info: dict[str, Any] = {
+        "known": False,
+        "encoding": None,
+        "min_body_bytes": None,
+        "python": platform.python_version(),
+        "sdk_version": None,
+    }
+    try:
+        import typesafe_sdk
+
+        info["sdk_version"] = str(getattr(typesafe_sdk, "__version__", "")) or None
+    except Exception:  # noqa: BLE001 - a missing SDK shows up elsewhere; this is only a note in the report
+        return info
+    try:
+        from typesafe_sdk._core.compression import MIN_COMPRESSED_BODY_LENGTH, resolve_compression
+
+        encoding = resolve_compression(None)
+        info.update(known=True, encoding=encoding or None, min_body_bytes=int(MIN_COMPRESSED_BODY_LENGTH))
+    except Exception:  # noqa: BLE001 - see the docstring: without an answer from the SDK nothing is claimed
+        pass
+    return info
+
+
+def compression_sentence(info: Mapping[str, Any]) -> str:
+    """One plain sentence on request body compression, for the plan and the table."""
+    if not info.get("known"):
+        return (
+            "Whether this computer compresses request bodies could not be found out from the TypeSafe SDK, "
+            "so the latencies below may not compare with those of another computer."
+        )
+    if info.get("encoding"):
+        return (
+            f"This computer compresses every request body of {info['min_body_bytes']:,} bytes or more with "
+            f"{info['encoding']} before sending it (Python {info['python']}), so the latencies include that."
+        )
+    return (
+        f"This computer sends request bodies uncompressed, because this Python ({info['python']}) has no zstd. "
+        "A computer with Python 3.14 or later, or with the backports.zstd package, compresses them, "
+        "so its latencies may differ."
+    )
+
+
 # ------------------------------------------------------------------------------ the command
 
 
@@ -1326,16 +1513,25 @@ def register(sub: Any, common: Callable[[argparse.ArgumentParser], None]) -> Non
         help="time real requests to Jev (needs an API key; asks before it sends anything)",
         description=(
             "Time real requests to Jev: latency against the number of questions, how repeatable the answers "
-            "are, the cost of the real tick, and what the rate limit does. It needs TYPESAFE_API_KEY and "
-            "asks before it sends anything."
+            "are, the cost of the real tick, and what the rate limit does. It needs the API key in the "
+            "environment variable TYPESAFE_API_KEY or in a file named .env in the current folder, and it sends "
+            "to TYPESAFE_BASE_URL when that is set. It prints what it will send and asks before it sends "
+            "anything. The results are printed as a table and written to a JSON file."
         ),
     )
     common(parser)
-    parser.add_argument("--sizes", default=DEFAULT_SIZES, help=f"numbers of questions to time (default: {DEFAULT_SIZES})")
     parser.add_argument(
-        "--repeats", type=int, default=DEFAULT_REPEATS, help=f"how often each request is sent (default: {DEFAULT_REPEATS})"
+        "--sizes", default=DEFAULT_SIZES, help=f"numbers of questions to time (default: {DEFAULT_SIZES})"
     )
-    parser.add_argument("--out", default=None, help="where to write the JSON file (default: bench-results/measure-<UTC time>.json)")
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=DEFAULT_REPEATS,
+        help=f"how often each request is sent (default: {DEFAULT_REPEATS})",
+    )
+    parser.add_argument(
+        "--out", default=None, help="where to write the JSON file (default: bench-results/measure-<UTC time>.json)"
+    )
     parser.add_argument(
         "--max-requests",
         type=int,
@@ -1390,6 +1586,11 @@ def _confirmed() -> bool:
     return reply.strip().lower() in ("y", "yes")
 
 
+QUIET_LOGGERS = ("httpx", "httpx2", "httpcore", "typesafe_sdk")
+"""Loggers that report every request at the INFO level. During a measurement that drowns the
+progress lines, so they are held at WARNING unless --verbose was given."""
+
+
 def cmd_measure(args: argparse.Namespace) -> int:
     """Run `python -m director measure`. Returns the exit code.
 
@@ -1397,6 +1598,23 @@ def cmd_measure(args: argparse.Namespace) -> int:
     requests (the file is still written). 2: nothing was sent because the command could not
     start: no key, a bad option, a plan above the limit, or no terminal to ask on and no --yes.
     """
+    if getattr(args, "verbose", False):
+        return _measure(args)
+    loggers = [logging.getLogger(name) for name in QUIET_LOGGERS]
+    levels = [logger.level for logger in loggers]
+    for logger in loggers:
+        if logger.getEffectiveLevel() < logging.WARNING:
+            logger.setLevel(logging.WARNING)
+    try:
+        return _measure(args)
+    finally:
+        # Other commands, and tests in the same process, keep the levels they had.
+        for logger, level in zip(loggers, levels):
+            logger.setLevel(level)
+
+
+def _measure(args: argparse.Namespace) -> int:
+    """The body of `cmd_measure`, with the request loggers already quieted."""
     from .__main__ import _plain, load_env_file
     from .deck import DeckError, load_deck
 
@@ -1429,8 +1647,9 @@ def cmd_measure(args: argparse.Namespace) -> int:
 
     if not secret:
         return fail(
-            f"Nothing was sent, because no API key was found. Set the environment variable {KEY_NAME}, "
-            f"or put a line {KEY_NAME}=<your key> into a file named .env in this folder, and run the command again."
+            f"Nothing was sent, because no API key was found. Set the environment variable {KEY_NAME} "
+            f"(for example: export {KEY_NAME}=<your key>), or put a line {KEY_NAME}=<your key> into a file "
+            f"named .env in this folder ({Path.cwd()}), and run the command again."
         )
 
     total = sum(request.repeats for request in plan)
@@ -1445,9 +1664,17 @@ def cmd_measure(args: argparse.Namespace) -> int:
     except JevError as error:
         return fail(f"Cannot measure: {error}")
     simulated = bool(getattr(client, "simulated", False))
-    host = "this computer (a simulated client, nothing leaves it)" if simulated else _host_of(getattr(client, "base_url", None))
+    host = (
+        "this computer (a simulated client, nothing leaves it)"
+        if simulated
+        else _host_of(getattr(client, "base_url", None))
+    )
 
-    _say(format_plan(plan, settings=settings, passage=passage, host=host, simulated=simulated), secret=secret)
+    compression = body_compression()
+    _say(
+        format_plan(plan, settings=settings, passage=passage, host=host, simulated=simulated, compression=compression),
+        secret=secret,
+    )
     if not args.yes:
         if not _on_terminal():
             asyncio.run(client.aclose())
@@ -1466,6 +1693,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
         timeout_s=args.timeout,
         max_requests=args.max_requests,
         progress=lambda line: _say(line, secret=secret),
+        secret=secret,
     )
 
     async def run() -> None:
@@ -1498,6 +1726,7 @@ def cmd_measure(args: argparse.Namespace) -> int:
         arguments=arguments,
         when_utc=when,
         interrupted=interrupted,
+        compression=compression,
     )
     _say()
     _say(format_table(report), secret=secret)
@@ -1505,12 +1734,27 @@ def cmd_measure(args: argparse.Namespace) -> int:
     try:
         written = write_report(report, out, secret=secret)
     except OSError as error:
-        _say(f"The results could not be written to {out} ({type(error).__name__}). The table above is all there is.", error=True)
+        _say(
+            f"The results could not be written to {out} ({_plain(error)}). The table above is all there is.",
+            secret=secret,
+            error=True,
+        )
         return 1
     _say()
-    _say(f"Every measurement is in {written}.")
-    complete = not interrupted and not runner.aborted and report["requests_failed"] == 0
-    complete = complete and all(not result.stopped for result in runner.results)
+    _say(f"Every measurement is in {written}.", secret=secret)
+    # A measurement is complete when every planned repeat was answered. A request that failed and
+    # was answered on its one retry leaves the measurement complete, but the exit code still says
+    # that something failed on the way.
+    complete = not interrupted and not runner.aborted and all(
+        not result.stopped and sum(1 for s in result.samples if s.ok) >= result.request.repeats
+        for result in runner.results
+    )
+    failed = report["requests_failed"]
     if not complete:
         _say("Some measurements are incomplete. See the notes above.")
-    return 0 if complete else 1
+    elif failed:
+        _say(
+            f"Every measurement is complete, but {_count(failed, 'request')} failed on the way "
+            f'and {"was" if failed == 1 else "were"} sent again. See "Failed requests" above.'
+        )
+    return 0 if complete and not failed else 1

@@ -12,6 +12,7 @@ import asyncio
 import builtins
 import datetime
 import json
+import logging
 import re
 import sys
 from pathlib import Path
@@ -59,6 +60,7 @@ from tests.helpers import make_deck, make_settings, sent_json
 def _sent(request: httpx2.Request) -> Any:
     """The JSON body of a request, whether or not the SDK compressed it."""
     return sent_json(request.content, request.headers.get("content-encoding"))
+
 
 REPO = Path(__file__).resolve().parents[2]
 REAL_DECK = REPO / "deck"
@@ -138,7 +140,9 @@ class Scripted:
         self.closed += 1
 
 
-def planned(key: str = "tick-talk", repeats: int = 8, questions: Mapping[str, Any] | None = None, kind: str = "tick") -> PlannedRequest:
+def planned(
+    key: str = "tick-talk", repeats: int = 8, questions: Mapping[str, Any] | None = None, kind: str = "tick"
+) -> PlannedRequest:
     return PlannedRequest(
         key=key,
         kind=kind,
@@ -161,7 +165,9 @@ async def run_script(
     return runner, client, clock
 
 
-def sample(i: int, latency_ms: float | None, tokens: int | None = 1000, values: Mapping[str, float] | None = None) -> Sample:
+def sample(
+    i: int, latency_ms: float | None, tokens: int | None = 1000, values: Mapping[str, float] | None = None
+) -> Sample:
     return Sample(
         request="r",
         repeat=i,
@@ -208,7 +214,11 @@ def wire_reply(body: Mapping[str, Any], *, noul: float = 0.8, tokens: int | None
 
 
 class Wire:
-    """A stand-in for TypeSafe's server: it answers every request well after `delay_s`, unless `status_for` says otherwise."""
+    """A stand-in for TypeSafe's server.
+
+    It answers every request well after `delay_s`, unless `status_for` says otherwise. Bodies are read
+    through `tests.helpers.sent_json`, so a compressed body reads the same as a plain one.
+    """
 
     def __init__(
         self,
@@ -320,7 +330,7 @@ def test_latency_summary_exact_numbers() -> None:
     assert summary["p90_ms"] == 730.0
     assert summary["max_ms"] == 800.0
     assert summary["first_ms"] == 300.0
-    assert summary["input_tokens"] == 1000 and summary["input_tokens_min"] == 1000 and summary["input_tokens_max"] == 1000
+    assert (summary["input_tokens"], summary["input_tokens_min"], summary["input_tokens_max"]) == (1000, 1000, 1000)
     # 600 ms is exactly the limit and is not over it. 700 and 800 are.
     assert summary["slower_than_tick_timeout"] == 2
 
@@ -329,7 +339,8 @@ def test_latency_summary_leaves_failed_requests_out_of_the_numbers() -> None:
     samples = [sample(0, None), sample(1, 100.0, tokens=900), sample(2, None), sample(3, 300.0, tokens=1100)]
     summary = latency_summary(samples)
     assert (summary["sent"], summary["answered"], summary["failed"]) == (4, 2, 2)
-    assert (summary["min_ms"], summary["median_ms"], summary["max_ms"], summary["first_ms"]) == (100.0, 200.0, 300.0, 100.0)
+    numbers = (summary["min_ms"], summary["median_ms"], summary["max_ms"], summary["first_ms"])
+    assert numbers == (100.0, 200.0, 300.0, 100.0)
     assert (summary["input_tokens"], summary["input_tokens_min"], summary["input_tokens_max"]) == (1000.0, 900, 1100)
     assert summary["slower_than_tick_timeout"] is None
 
@@ -379,9 +390,12 @@ def test_repeatability_exact_spreads_and_crossings() -> None:
     questions.update({"cov_edge": SCORE_Q, "cov_low": SCORE_Q})
     repeats = [
         # steady never moves. yes_edge sits on 0.7 once: 0.7 is a yes and 0.69 is not.
-        dict(steady=0.5, yes_edge=0.70, yes_same_side=0.70, no_edge=0.30, no_same_side=0.30, wide=0.1, cov_edge=0.375, cov_low=0.10),
-        dict(steady=0.5, yes_edge=0.69, yes_same_side=0.95, no_edge=0.31, no_same_side=0.05, wide=0.9, cov_edge=0.350, cov_low=0.30),
-        dict(steady=0.5, yes_edge=0.69, yes_same_side=0.80, no_edge=0.31, no_same_side=0.20, wide=0.5, cov_edge=0.360, cov_low=0.20),
+        dict(steady=0.5, yes_edge=0.70, yes_same_side=0.70, no_edge=0.30, no_same_side=0.30, wide=0.1,
+             cov_edge=0.375, cov_low=0.10),
+        dict(steady=0.5, yes_edge=0.69, yes_same_side=0.95, no_edge=0.31, no_same_side=0.05, wide=0.9,
+             cov_edge=0.350, cov_low=0.30),
+        dict(steady=0.5, yes_edge=0.69, yes_same_side=0.80, no_edge=0.31, no_same_side=0.20, wide=0.5,
+             cov_edge=0.360, cov_low=0.20),
     ]
     result = repeatability([sample(i, 100.0, values=values) for i, values in enumerate(repeats)], questions)
 
@@ -441,8 +455,12 @@ def test_repeatability_compares_only_the_repeats_that_answered_a_question() -> N
 
 
 def test_repeatability_reads_choice_options_as_separate_answers() -> None:
-    first = answer_values({"layout": {"type": "choice", "choice": "rows", "probabilities": {"numbers": 0.25, "rows": 0.75}}})
-    second = answer_values({"layout": {"type": "choice", "choice": "numbers", "probabilities": {"numbers": 0.65, "rows": 0.35}}})
+    first = answer_values(
+        {"layout": {"type": "choice", "choice": "rows", "probabilities": {"numbers": 0.25, "rows": 0.75}}}
+    )
+    second = answer_values(
+        {"layout": {"type": "choice", "choice": "numbers", "probabilities": {"numbers": 0.65, "rows": 0.35}}}
+    )
     result = repeatability([sample(0, 100.0, values=first), sample(1, 100.0, values=second)], {"layout": CHOICE_Q})
     assert result["compared"] == 2
     assert result["largest_spread"] == pytest.approx(0.4)
@@ -514,7 +532,8 @@ def test_pick_passage_takes_twelve_seconds_from_the_practice_run_through(tmp_pat
 
 @pytest.mark.parametrize("wpm, expected_words", [(100, 20), (150, 30), (300, 60), (600, 60), (1, 1)])
 def test_pick_passage_follows_the_pace_within_the_window_limit(tmp_path: Path, wpm: float, expected_words: int) -> None:
-    folder = write_deck_files(tmp_path / "deck", rehearsal={"wpm": wpm, "parts": [{"slide": "price", "say": [numbered(400)]}]})
+    rehearsal = {"wpm": wpm, "parts": [{"slide": "price", "say": [numbered(400)]}]}
+    folder = write_deck_files(tmp_path / "deck", rehearsal=rehearsal)
     passage = pick_passage(make_deck(), folder, make_settings())
     assert len(passage.just_said.split()) == expected_words
     assert passage.just_said.split()[-1] == "w400"
@@ -547,13 +566,15 @@ def test_pick_passage_falls_back_to_the_speaker_notes(tmp_path: Path) -> None:
 
 def test_pick_passage_ignores_a_pace_that_is_not_a_positive_number(tmp_path: Path) -> None:
     for number, wpm in enumerate(["fast", 0, -10, True, None]):
-        folder = write_deck_files(tmp_path / f"d{number}", rehearsal={"wpm": wpm, "parts": [{"slide": "price", "say": [numbered(90)]}]})
+        rehearsal = {"wpm": wpm, "parts": [{"slide": "price", "say": [numbered(90)]}]}
+        folder = write_deck_files(tmp_path / f"d{number}", rehearsal=rehearsal)
         passage = pick_passage(make_deck(), folder, make_settings())
         assert passage.wpm == 150.0 and len(passage.just_said.split()) == 30
 
 
 def test_pick_passage_says_plainly_when_there_is_nothing_to_say(tmp_path: Path) -> None:
-    for folder in (tmp_path / "missing", write_deck_files(tmp_path / "empty", notes={"price": "   ", "intro": "Hello."})):
+    empty = write_deck_files(tmp_path / "empty", notes={"price": "   ", "intro": "Hello."})
+    for folder in (tmp_path / "missing", empty):
         with pytest.raises(MeasureError) as caught:
             pick_passage(make_deck(), folder, make_settings())
         message = str(caught.value)
@@ -592,9 +613,9 @@ def test_questions_of_size_fills_up_with_questions_of_the_same_kinds() -> None:
     assert list(questions)[-1] == "covered__types.three"
     assert questions["covered__types.three"] == {
         "type": "score",
-        "instructions": build_questions(deck=deck, on_screen="types", mode="talk", covered=(), tick=0)["covered__types.three"][
-            "instructions"
-        ],
+        "instructions": build_questions(deck=deck, on_screen="types", mode="talk", covered=(), tick=0)[
+            "covered__types.three"
+        ]["instructions"],
         "criteria": list(keys.SCORE_LEVELS),
     }
 
@@ -642,7 +663,10 @@ def test_build_plan_holds_the_sizes_and_the_real_tick_in_both_modes() -> None:
     assert [len(request.questions) for request in plan[:2]] == [3, 12]
 
     state = build_state(
-        just_said=passage.just_said, on_this_slide=passage.on_this_slide, title="What It Costs", topic="what a call to the model costs"
+        just_said=passage.just_said,
+        on_this_slide=passage.on_this_slide,
+        title="What It Costs",
+        topic="what a call to the model costs",
     )
     assert all(request.state == state for request in plan)
     # The real tick is exactly what the loop sends: nothing covered yet, tick number 0.
@@ -691,7 +715,8 @@ async def test_runner_sends_every_repeat_one_after_another_with_the_same_request
 
     assert len(client.calls) == 5 and runner.sent == 5
     assert all(state is STATE and timeout == 10.0 for state, _questions, timeout in client.calls)
-    assert [[s.latency_ms for s in result.samples] for result in runner.results] == [[110.0, 120.0, 130.0], [210.0, 220.0]]
+    latencies = [[s.latency_ms for s in result.samples] for result in runner.results]
+    assert latencies == [[110.0, 120.0, 130.0], [210.0, 220.0]]
     assert [s.seq for result in runner.results for s in result.samples] == [1, 2, 3, 4, 5]
     assert [s.repeat for s in runner.results[0].samples] == [0, 1, 2]
     assert [s.at_s for s in runner.results[0].samples] == [0.0, 0.5, 1.0]
@@ -758,8 +783,9 @@ async def test_a_second_slow_down_answer_in_the_same_measurement_stops_it_withou
     assert [s.ok for s in first.samples] == [False, True, True, False]
     assert "for the second time" in first.stopped
     assert len(client.calls) == 5
-    assert clock.waits == [2.0, 5.0], "one wait and retry, then a pause before the next measurement, and no second retry"
-    assert [(e.kind, e.waited, e.retry_ok) for e in runner.events] == [("overloaded", True, True), ("rate_limit", False, None)]
+    assert clock.waits == [2.0, 5.0], "one wait and retry, a pause before the next measurement, no second retry"
+    seen = [(e.kind, e.waited, e.retry_ok) for e in runner.events]
+    assert seen == [("overloaded", True, True), ("rate_limit", False, None)]
     assert runner.events[0].after_requests == 0 and runner.events[0].per_second is None
     assert runner.events[1].after_requests == 3
 
@@ -776,7 +802,14 @@ async def test_every_measurement_gets_its_own_single_wait() -> None:
 
 @pytest.mark.parametrize(
     "asked, waited",
-    [(0.0, DEFAULT_BACKOFF_S), (-1.0, DEFAULT_BACKOFF_S), (float("nan"), DEFAULT_BACKOFF_S), (0.25, 0.25), (60.0, 60.0), (3600.0, MAX_BACKOFF_S)],
+    [
+        (0.0, DEFAULT_BACKOFF_S),
+        (-1.0, DEFAULT_BACKOFF_S),
+        (float("nan"), DEFAULT_BACKOFF_S),
+        (0.25, 0.25),
+        (60.0, 60.0),
+        (3600.0, MAX_BACKOFF_S),
+    ],
 )
 async def test_the_wait_is_what_was_asked_for_within_limits(asked: float, waited: float) -> None:
     runner, _client, clock = await run_script([limited("rate_limit", asked), ok()], [planned(repeats=1)])
@@ -844,7 +877,14 @@ async def test_results_are_kept_on_the_runner_while_a_measurement_is_still_runni
         await runner.run_plan([planned(repeats=8)])
     assert len(runner.results) == 1 and len(runner.results[0].samples) == 2
     report = build_report(
-        runner, [planned(repeats=8)], settings=make_settings(), passage=small_passage(), host="h", arguments={}, when_utc=WHEN, interrupted=True
+        runner,
+        [planned(repeats=8)],
+        settings=make_settings(),
+        passage=small_passage(),
+        host="h",
+        arguments={},
+        when_utc=WHEN,
+        interrupted=True,
     )
     assert report["interrupted"] is True and report["requests_answered"] == 2
     assert "The run was interrupted." in format_table(report)
@@ -877,7 +917,8 @@ async def test_report_numbers_from_a_scripted_run() -> None:
 
     (row,) = report["latency_by_size"]
     assert row["questions"] == 3 and row["mix"] == {"tick": 3} and row["types"] == {"noul": 3}
-    assert (row["min_ms"], row["median_ms"], row["p90_ms"], row["max_ms"], row["first_ms"]) == (100.0, 250.0, 370.0, 400.0, 100.0)
+    numbers = (row["min_ms"], row["median_ms"], row["p90_ms"], row["max_ms"], row["first_ms"])
+    assert numbers == (100.0, 250.0, 370.0, 400.0, 100.0)
     assert row["input_tokens"] == 400 and row["slower_than_tick_timeout"] == 0
 
     talk_row, qa_row = report["real_tick"]
@@ -892,7 +933,8 @@ async def test_report_numbers_from_a_scripted_run() -> None:
 
     talk_repeat, qa_repeat = report["repeatability"]
     assert talk_repeat["compared"] == 3
-    assert talk_repeat["largest_spread"] == pytest.approx(0.25) and talk_repeat["largest_spread_answer"] in ("still_on_topic", "handing_off")
+    assert talk_repeat["largest_spread"] == pytest.approx(0.25)
+    assert talk_repeat["largest_spread_answer"] in ("still_on_topic", "handing_off")
     assert talk_repeat["median_spread"] == pytest.approx(0.25)
     assert talk_repeat["crossed_yes_above"] == 1  # still_on_topic fell below 0.7 once
     assert talk_repeat["crossed_no_below"] == 1  # handing_off rose above 0.3 once
@@ -937,7 +979,11 @@ async def test_report_uses_the_thresholds_and_prices_of_the_settings() -> None:
     default = report_of(runner, plan)
     assert default["repeatability"][0]["crossed_yes_above"] == 0
     tuned = report_of(
-        runner, plan, thresholds={"yes_above": 0.6}, tick={"floor_s": 1.4}, jev={"price_per_million_input_tokens_usd": 1.0}
+        runner,
+        plan,
+        thresholds={"yes_above": 0.6},
+        tick={"floor_s": 1.4},
+        jev={"price_per_million_input_tokens_usd": 1.0},
     )
     assert tuned["repeatability"][0]["crossed_yes_above"] == 1
     assert tuned["real_tick"][0]["tick_every_s"] == pytest.approx(2.0)
@@ -969,7 +1015,9 @@ async def test_simulated_answers_are_labelled_in_the_plan_the_table_and_the_repo
     table = format_table(report)
     assert table.splitlines()[1].startswith("SIMULATED")
     assert "not from Jev" in table
-    announced = format_plan(plan, settings=make_settings(), passage=small_passage(), host="this computer", simulated=True)
+    announced = format_plan(
+        plan, settings=make_settings(), passage=small_passage(), host="this computer", simulated=True
+    )
     assert "SIMULATED" in announced and "not Jev" in announced
 
 
@@ -984,7 +1032,10 @@ def test_format_plan_says_how_much_where_to_and_which_text() -> None:
     assert f"about {tokens:,} input tokens" in text
     assert "$0.042 per million input tokens" in text
     assert measure._usd(tokens * 0.042 / 1_000_000) in text
-    assert "4 x 12 questions (12 questions: 9 from the talk-mode tick for this slide, 2 coverage scores for talking points of other slides, 1 yes/no questions about the topics of prepared blocks)" in text
+    assert (
+        "4 x 12 questions (12 questions: 9 from the talk-mode tick for this slide, 2 coverage scores for talking "
+        "points of other slides, 1 yes/no questions about the topics of prepared blocks)"
+    ) in text
     assert "4 x the real tick in Q&A mode" in text
     assert "at most 20 requests in all" in text
     assert 'a passage of 13 words (12 seconds of speech)' in text and 'the slide "price"' in text
@@ -1046,7 +1097,11 @@ async def test_statistics_end_to_end_through_the_real_client_with_a_known_delay(
     assert len(wire.requests) == 16 and report["requests_sent"] == 16 and report["requests_answered"] == 16
     assert wire.overlapped is False, "requests are sent strictly one after another"
     bodies = wire.bodies
-    assert [len(body["questions"]) for body in bodies] == [3] * 4 + [12] * 4 + [9] * 4 + [15] * 4
+    # The Q&A tick is whatever director.questions asks in Q&A mode for this slide: still_on_topic, a
+    # "started" question per other listening slide, one per block, and the layout and headline questions.
+    qa_size = len(plan[3].questions)
+    assert qa_size == 1 + 3 + len(make_deck().blocks) + 4
+    assert [len(body["questions"]) for body in bodies] == [3] * 4 + [12] * 4 + [9] * 4 + [qa_size] * 4
     assert all(body["model"] == "jev-latest" for body in bodies)
     for start in (0, 4, 8, 12):
         assert all(body == bodies[start] for body in bodies[start : start + 4]), "a repeat is the same request"
@@ -1055,22 +1110,26 @@ async def test_statistics_end_to_end_through_the_real_client_with_a_known_delay(
 
     for row in report["latency_by_size"] + report["real_tick"]:
         assert row["answered"] == 4
-        assert delay_s * 1000 <= row["min_ms"] <= row["median_ms"] <= row["p90_ms"] <= row["max_ms"] < 2000.0
+        # Only a lower bound: the stand-in waits `delay_s`, and a slow machine may add any amount to it.
+        assert delay_s * 1000 <= row["min_ms"] <= row["median_ms"] <= row["p90_ms"] <= row["max_ms"]
         assert row["input_tokens"] == 100 + 10 * row["questions"], "the tokens are the ones the API reported"
-        assert row["slower_than_tick_timeout"] == 0
+        latencies = [s.latency_ms for result in runner.results if result.request.key == row["request"]
+                     for s in result.samples if s.ok]
+        assert row["slower_than_tick_timeout"] == sum(1 for ms in latencies if ms > 2000.0)
     talk = report["real_tick"][0]
     assert talk["cost_per_tick_usd"] == pytest.approx(190 * 0.042 / 1_000_000)
     assert talk["tick_every_s"] == pytest.approx(talk["median_ms"] / 1000 + 0.4)
     assert talk["session_cost_usd"] == pytest.approx(talk["cost_per_tick_usd"] * 2700 / talk["tick_every_s"])
     assert report["models_reported"] == ["jev-1.13.0"], "the model is the one the API reported, not the alias"
-    assert report["input_tokens_total"] == 4 * (130 + 220 + 190 + 250)
+    assert report["input_tokens_total"] == 4 * (130 + 220 + 190 + 100 + 10 * qa_size)
     assert report["simulated"] is False
 
     for row in report["repeatability"]:
         assert row["largest_spread"] == 0.0 and row["median_spread"] == 0.0 and row["crossed_any"] == 0
     assert report["repeatability"][0]["compared"] == 9
-    # The Q&A tick has two choices with two options each: 13 yes/no answers and 4 option probabilities.
-    assert report["repeatability"][1]["compared"] == 17
+    # The Q&A tick has two choices with two options each: every yes/no answer and 4 option probabilities.
+    assert plan[3].types == {"noul": qa_size - 2, "choice": 2}
+    assert report["repeatability"][1]["compared"] == qa_size - 2 + 4
 
 
 async def test_answers_that_move_between_repeats_show_up_through_the_real_client() -> None:
@@ -1085,7 +1144,8 @@ async def test_answers_that_move_between_repeats_show_up_through_the_real_client
     assert talk["largest_spread"] == pytest.approx(0.08)
     assert talk["crossed_yes_above"] == 6 and talk["crossed_no_below"] == 0 and talk["crossed_covered_at"] == 0
     assert talk["median_spread"] == pytest.approx(0.08)  # six of nine answers moved by 0.08, the three scores did not
-    assert qa["crossed_yes_above"] == 13
+    # Every yes/no answer of the Q&A tick moved across 0.7. The choices sit at one half and do not move.
+    assert qa["crossed_yes_above"] == plan[1].types["noul"] == 12
 
 
 @pytest.mark.parametrize(
@@ -1097,7 +1157,9 @@ async def test_answers_that_move_between_repeats_show_up_through_the_real_client
         (529, {}, "overloaded", 2.0),
     ],
 )
-async def test_http_429_and_529_through_the_real_client(status: int, headers: dict[str, str], kind: str, backoff_s: float) -> None:
+async def test_http_429_and_529_through_the_real_client(
+    status: int, headers: dict[str, str], kind: str, backoff_s: float
+) -> None:
     refuse = httpx2.Response(status, json={"detail": "slow down"}, headers=headers)
     wire = Wire(status_for=lambda number: refuse if number == 3 else None)
     client = sdk_client(wire)
@@ -1171,6 +1233,8 @@ class Stage:
         self.wire = Wire()
         self.made = 0
         self.prompts: list[str] = []
+        self.sent_before_prompt: list[int] = []
+        """How many requests had reached the wire each time the question was asked."""
         self.seen_before_prompt = ""
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("TYPESAFE_API_KEY", MARKER_KEY)
@@ -1194,6 +1258,7 @@ class Stage:
 
         def fake_input(prompt: str = "") -> str:
             self.prompts.append(prompt)
+            self.sent_before_prompt.append(len(self.wire.requests))
             self.seen_before_prompt = self.capsys.readouterr().out
             if reply is None:
                 raise AssertionError("the command asked although it must not")
@@ -1205,7 +1270,10 @@ class Stage:
         self.monkeypatch.setattr(sys, "stdin", Terminal(terminal))
 
     def run(self, *options: str) -> tuple[int, str, str]:
-        """Run `python -m director measure` with small defaults. Returns the exit code, the output and the error output."""
+        """Run `python -m director measure` with small defaults.
+
+        Returns the exit code, the output and the error output.
+        """
         argv = ["measure", "--deck", str(REAL_DECK), "--sizes", "5", "--repeats", "2", *options]
         code = main(argv)
         captured = self.capsys.readouterr()
@@ -1229,7 +1297,8 @@ def test_command_with_yes_measures_prints_a_table_and_writes_the_file(stage: Sta
 
     assert "This will send 6 requests to https://api.example.test, one after another, with the model jev-latest." in out
     assert "Nothing else is sent." in out
-    for heading in ("1. Latency against the number of questions", "2. Repeatability", "3. The real tick", "4. Rate limits"):
+    headings = ("1. Latency against the number of questions", "2. Repeatability", "3. The real tick", "4. Rate limits")
+    for heading in headings:
         assert heading in out
     assert "Model that answered: jev-1.13.0." in out
     assert "SIMULATED" not in out
@@ -1265,7 +1334,7 @@ def test_command_with_yes_measures_prints_a_table_and_writes_the_file(stage: Sta
 
 
 def test_the_key_never_appears_in_the_output_or_in_the_file(stage: Stage) -> None:
-    code, out, err = stage.run("--yes", "--verbose") if False else stage.run("--yes")
+    code, out, err = stage.run("--yes")
     assert code == 0
     sent = stage.wire.requests[0].headers.get("authorization", "")
     assert MARKER_KEY in sent, "the test only means something when the key really went out on the wire"
@@ -1296,6 +1365,7 @@ def test_command_asks_on_a_terminal_and_sends_after_a_yes(stage: Stage, reply: s
     code, out, _err = stage.run()
     assert code == 0
     assert stage.prompts == ["Send these requests? [y/N] "]
+    assert stage.sent_before_prompt == [0], "nothing reached the wire before the person said yes"
     assert len(stage.wire.requests) == 6
     # Everything a person needs to decide was on screen before the question was asked.
     before = stage.seen_before_prompt
@@ -1305,6 +1375,9 @@ def test_command_asks_on_a_terminal_and_sends_after_a_yes(stage: Stage, reply: s
     assert "a passage of 30 words (12 seconds of speech)" in before
     assert "the practice run-through" in before or "the speaker notes" in before
     assert "talking points" in before and "Nothing else is sent." in before
+    passage = json.loads(stage.files()[0].read_text(encoding="utf-8"))["measurements"][0]["request"]["state"]
+    assert f'The words sent as just said: "{passage["just_said"]}"' in before
+    assert measure.compression_sentence(measure.body_compression()) in before, "compression is said before the question"
     assert "Measurements of Jev" not in before and "Measurements of Jev" in out
 
 
@@ -1335,6 +1408,7 @@ def test_command_without_a_key_says_how_to_set_it_and_sends_nothing(stage: Stage
     assert code == 2
     assert stage.made == 0 and stage.wire.requests == [] and stage.prompts == [] and stage.files() == []
     assert "TYPESAFE_API_KEY" in err and ".env" in err and "environment variable" in err
+    assert str(stage.folder) in err, "the message names the folder the .env file belongs in"
     assert "Nothing was sent" in err
     assert out == ""
 
@@ -1411,7 +1485,10 @@ def test_command_writes_to_the_path_it_is_given(stage: Stage) -> None:
 
 def test_command_uses_the_settings_file_it_is_given(stage: Stage) -> None:
     settings = stage.folder / "mine.toml"
-    settings.write_text('[jev]\nmodel = "jev-preview"\nprice_per_million_input_tokens_usd = 1.5\n[tick]\nfloor_s = 1.0\n', encoding="utf-8")
+    settings.write_text(
+        '[jev]\nmodel = "jev-preview"\nprice_per_million_input_tokens_usd = 1.5\n[tick]\nfloor_s = 1.0\n',
+        encoding="utf-8",
+    )
     code, out, _err = stage.run("--yes", "--settings", str(settings))
     assert code == 0
     assert "with the model jev-preview" in out and "$1.5 per million input tokens" in out
@@ -1430,9 +1507,13 @@ def test_command_reports_a_rate_limit_and_keeps_the_rest(stage: Stage) -> None:
     code, out, _err = stage.run("--yes")
     assert code == 1, "a failed request makes the run incomplete, and the exit code says so"
     assert len(stage.wire.requests) == 7
-    assert "A rate limit answer (HTTP 429) came after 1 requests" in out
+    assert "A rate limit answer (HTTP 429) came after 1 request in" in out
     assert "waited 0.02 seconds and tried once more. That request was answered." in out
     assert "Waiting 0.02 seconds because TypeSafe asked for a slower pace." in out
+    assert "Every measurement is complete, but 1 request failed on the way and was sent again." in out
+    assert "itself included), during 5 questions." in out, "the measurement is named in words, not by its key"
+    assert "  5 questions: 1 request failed. TypeSafe turned the request down because the rate limit was reached" in out
+    assert "Some measurements are incomplete." not in out
     (path,) = stage.files()
     report = json.loads(path.read_text(encoding="utf-8"))
     assert report["rate_limit"]["seen"] is True
@@ -1450,7 +1531,7 @@ def test_command_stops_on_an_overload_that_does_not_go_away(stage: Stage) -> Non
     code, out, _err = stage.run("--yes", "--repeats", "8")
     assert code == 1
     assert len(stage.wire.requests) == 6, "three measurements, two requests each, not twenty-four"
-    assert out.count("An overload answer (HTTP 529)") == 3
+    assert out.count("An answer that TypeSafe was overloaded (HTTP 529)") == 3
     assert "Some measurements are incomplete." in out
     (path,) = stage.files()
     report = json.loads(path.read_text(encoding="utf-8"))
@@ -1495,3 +1576,176 @@ def test_measure_is_listed_on_the_command_line() -> None:
     assert args.run is measure.cmd_measure
     assert (args.sizes, args.repeats, args.out, args.max_requests, args.yes) == ("10,30,60,100", 8, None, 500, False)
     assert args.deck == "deck" and args.settings is None and args.timeout == 10.0
+
+
+# ======================================================================= the key in messages
+
+
+def test_scrub_removes_the_key_in_every_form_a_message_or_a_file_may_hold_it() -> None:
+    key = 'tsk-ünï/"code"+1=2&x'
+    forms = [
+        key,
+        repr(key)[1:-1],
+        repr(key.encode("utf-8"))[2:-1],
+        json.dumps(key)[1:-1],
+        json.dumps(key, ensure_ascii=False)[1:-1],
+        measure.quote(key, safe=""),
+        measure.quote_plus(key, safe=""),
+    ]
+    for form in forms:
+        cleaned = measure._scrub(f"before {form} after", key)
+        assert cleaned == f"before {measure.REMOVED} after", form
+    assert measure._scrub("nothing here", key) == "nothing here"
+    assert measure._scrub(f"x {MARKER_KEY} y", "") == f"x {MARKER_KEY} y", "without a key there is nothing to remove"
+    assert measure._scrub(f"x {MARKER_KEY} y", f"  {MARKER_KEY}\n") == f"x {measure.REMOVED} y"
+
+
+async def test_the_runner_removes_the_key_from_an_error_message_before_it_keeps_it() -> None:
+    # The kind of message an HTTP library builds from a request: the address with a query, and the headers as bytes.
+    built = (
+        f"Client error for url 'https://proxy.example.test/v1/systemone?key={measure.quote(MARKER_KEY, safe='')}' "
+        f"with headers {{b'authorization': b'Bearer {MARKER_KEY}'}}"
+    )
+    script = [JevError(built, kind="http"), ok()]
+    clock = FakeClock()
+    runner = await run_measurements(
+        Scripted(script, clock), [planned(repeats=2)], sleep=clock.sleep, now=clock.now, secret=MARKER_KEY
+    )
+    failed = runner.results[0].samples[0]
+    assert MARKER_KEY not in failed.error and measure.quote(MARKER_KEY, safe="") not in failed.error
+    assert failed.error.count(measure.REMOVED) == 2
+    report = report_of(runner, [planned(repeats=2)])
+    assert MARKER_KEY not in json.dumps(report) and MARKER_KEY not in format_table(report)
+    assert measure.REMOVED in format_table(report), "the failure is still reported, without the key"
+
+
+def test_a_key_built_into_an_http_error_never_reaches_the_terminal_or_the_file(stage: Stage) -> None:
+    escaped = measure.quote(MARKER_KEY, safe="")
+    leaks = [
+        JevError(f"GET https://api.example.test/?api_key={escaped} failed", kind="connection"),
+        JevError(f"headers: {{'Authorization': 'Bearer {MARKER_KEY}'}}", kind="http"),
+        JevError(f'{{"detail": "bad key \\"{MARKER_KEY}\\""}}', kind="auth"),
+    ]
+    client = Scripted(leaks)
+    stage.monkeypatch.setattr(measure, "_make_client", lambda deck, settings: client)
+    code, out, err = stage.run("--yes")
+    assert code == 1
+    (path,) = stage.files()
+    text = path.read_text(encoding="utf-8")
+    for place in (out, err, text):
+        assert MARKER_KEY not in place and escaped not in place
+    assert out.count(measure.REMOVED) >= 3, "each leaking failure is shown, with the key cut out"
+    assert len(client.calls) == 3, "the third failure was an auth failure, and nothing was sent after it"
+
+
+# ============================================================================ compression
+
+
+def test_body_compression_is_what_the_sdk_resolves_on_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typesafe_sdk._core import compression as sdk_compression
+
+    info = measure.body_compression()
+    assert info["known"] is True
+    assert info["encoding"] == sdk_compression.resolve_compression(None)
+    assert info["min_body_bytes"] == 1024
+    assert info["python"] == ".".join(str(part) for part in sys.version_info[:3])
+    import typesafe_sdk
+
+    assert info["sdk_version"] == typesafe_sdk.__version__
+
+    monkeypatch.setattr(sdk_compression, "COMPRESSORS", {})
+    without = measure.body_compression()
+    assert without["known"] is True and without["encoding"] is None
+    sentence = measure.compression_sentence(without)
+    assert sentence.startswith("This computer sends request bodies uncompressed")
+    assert "3.14" in sentence and "backports.zstd" in sentence and "—" not in sentence
+
+    monkeypatch.setattr(sdk_compression, "COMPRESSORS", {"zstd": lambda data: data})
+    with_zstd = measure.body_compression()
+    assert with_zstd["encoding"] == "zstd"
+    assert measure.compression_sentence(with_zstd).startswith(
+        "This computer compresses every request body of 1,024 bytes or more with zstd"
+    )
+
+
+def test_body_compression_claims_nothing_when_the_sdk_cannot_be_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typesafe_sdk._core import compression as sdk_compression
+
+    def broken(_option: Any) -> Any:
+        raise RuntimeError("moved")
+
+    monkeypatch.setattr(sdk_compression, "resolve_compression", broken)
+    info = measure.body_compression()
+    assert info["known"] is False and info["encoding"] is None
+    assert "could not be found out" in measure.compression_sentence(info)
+
+
+def test_the_compression_sentence_is_in_the_plan_the_table_and_the_file_and_matches_the_wire(stage: Stage) -> None:
+    code, out, _err = stage.run("--yes")
+    assert code == 0
+    info = measure.body_compression()
+    sentence = measure.compression_sentence(info)
+    assert out.count(sentence) == 2, "once in the plan and once above the table"
+    (path,) = stage.files()
+    stored = json.loads(path.read_text(encoding="utf-8"))["request_compression"]
+    assert stored["encoding"] == info["encoding"] and stored["sentence"] == sentence and stored["known"] is True
+    # The claim is about what really went out: every request of this run is larger than the threshold.
+    encodings = {request.headers.get("content-encoding") for request in stage.wire.requests}
+    assert all(len(json.dumps(body)) >= 1024 for body in stage.wire.bodies)
+    assert encodings == {info["encoding"]}
+
+
+def test_a_simulated_run_says_nothing_about_compression_on_screen(stage: Stage) -> None:
+    stage.monkeypatch.setattr(measure, "_make_client", lambda deck, settings: SimulatedJev(deck))
+    code, out, _err = stage.run("--yes")
+    assert code == 0
+    assert "request bod" not in out, "nothing leaves this computer, so compression does not matter"
+    (path,) = stage.files()
+    assert "request_compression" in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_a_failed_request_is_listed_with_its_reason() -> None:
+    plan = [planned(repeats=3)]
+    report = report_of(asyncio.run(_run_one(plan)), plan)
+    table = format_table(report)
+    assert "Failed requests" in table
+    assert "tick-talk: 2 requests failed. Jev did not answer within 10 seconds." in table
+    clean = format_table(report_of(asyncio.run(_run_one(plan, failures=0)), plan))
+    assert "No request failed." in clean
+
+
+async def _run_one(plan: Sequence[PlannedRequest], failures: int = 2) -> Runner:
+    timeout = JevError("Jev did not answer within 10 seconds.", kind="timeout")
+    runner, _client, _clock = await run_script([timeout] * failures + [ok()] * 3, plan)
+    return runner
+
+
+def test_request_logs_are_held_back_during_a_measurement_unless_verbose(
+    stage: Stage, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = {name: logging.getLogger(name).level for name in measure.QUIET_LOGGERS}
+    caplog.set_level(logging.INFO)
+    code, out, _err = stage.run("--yes")
+    assert code == 0 and "Measurements of Jev" in out
+    assert not [r for r in caplog.records if r.name.split(".")[0] in measure.QUIET_LOGGERS]
+    assert {name: logging.getLogger(name).level for name in measure.QUIET_LOGGERS} == before, "levels are restored"
+
+    caplog.clear()
+    assert main(["--verbose", "measure", "--deck", str(REAL_DECK), "--sizes", "5", "--repeats", "1", "--yes"]) == 0
+    assert [r for r in caplog.records if r.name.split(".")[0] in measure.QUIET_LOGGERS], "--verbose shows every request"
+    assert all(MARKER_KEY not in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "host, warned",
+    [
+        ("http://proxy.example.test:8080", True),
+        ("http://127.0.0.1:8799", False),
+        ("http://localhost:8799", False),
+        ("https://api.typesafe.ai", False),
+        ("TypeSafe's own address", False),
+    ],
+)
+def test_the_plan_warns_when_the_key_would_travel_unencrypted(host: str, warned: bool) -> None:
+    text = format_plan(small_plan(sizes=(3,), repeats=1), settings=make_settings(), passage=small_passage(), host=host)
+    assert ("not an encrypted address" in text) is warned
