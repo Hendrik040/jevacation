@@ -228,6 +228,7 @@ def build_app(
         return web.json_response(
             {
                 "ok": True,
+                "instance": director.instance,
                 "jev": "simulated" if director.jev.simulated else "live",
                 "model": director.model,
                 "on_screen": director.rules.on_screen,

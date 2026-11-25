@@ -620,6 +620,7 @@ def _hello(**overrides: Any) -> dict[str, Any]:
         "paused": False,
         "simulated": False,
         "model": "jev-latest",
+        "instance": "run-one",
     }
     arguments.update(overrides)
     return protocol.hello(**arguments)
@@ -631,11 +632,18 @@ def _hello(**overrides: Any) -> dict[str, Any]:
 def test_hello_has_exactly_the_documented_fields() -> None:
     message = _hello()
     assert set(message) == {
-        "type", "version", "jev", "model", "mode", "paused", "on_screen", "slides", "vocabulary", "settings", "rules",
+        "type", "version", "instance", "jev", "model", "mode", "paused", "on_screen", "slides", "vocabulary", "settings",
+        "rules",
     }
     assert message["type"] == "hello"
     assert message["version"] == protocol.VERSION == 1
     assert _strict(message) == message, "hello must hold only plain JSON values"
+
+
+def test_hello_names_the_run_of_the_director_as_given() -> None:
+    """A page compares this name with the one from its last connection to tell a restart from a dropped connection."""
+    assert _hello()["instance"] == "run-one"
+    assert _hello(instance="a1b2c3d4e5f60718")["instance"] == "a1b2c3d4e5f60718"
 
 
 def test_hello_says_whether_jev_is_live_or_simulated() -> None:

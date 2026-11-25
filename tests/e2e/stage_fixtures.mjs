@@ -55,9 +55,9 @@ def started(**top):
 out = {}
 for name, simulated in (("hello", False), ("hello_simulated", True)):
     out[name] = protocol.hello(deck=deck, settings=settings, on_screen="cover", mode="talk", paused=False,
-                               simulated=simulated, model="jev-latest")
+                               simulated=simulated, model="jev-latest", instance="run-one")
 out["hello_on_map"] = protocol.hello(deck=deck, settings=settings, on_screen="map", mode="qa", paused=True,
-                                     simulated=False, model="jev-latest")
+                                     simulated=False, model="jev-latest", instance="run-one")
 out["show_cover"] = protocol.show(slide="cover", cause="sync", t=1.0)
 out["show_why"] = protocol.show(slide="why", cause="rule", t=12.0, rule="next_started", reason="The next slide was started on 2 ticks in a row.")
 out["show_hook"] = protocol.show(slide="hook", cause="rule", t=9.0, rule="handoff", reason="The presenter handed off to the next slide.")

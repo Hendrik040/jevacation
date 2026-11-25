@@ -39,7 +39,7 @@ from tests.integration.server_kit import (
 )
 
 HEALTH_FIELDS = {
-    "ok", "jev", "model", "on_screen", "mode", "paused", "manual", "ticks", "failed", "input_tokens", "pages",
+    "ok", "instance", "jev", "model", "on_screen", "mode", "paused", "manual", "ticks", "failed", "input_tokens", "pages",
 }
 
 GOOD_HOSTS = [
@@ -337,6 +337,7 @@ async def test_health_before_any_tick(tmp_path: Path) -> None:
         assert response.headers["Content-Type"].startswith("application/json")
         assert json.loads(await response.text()) == {
             "ok": True,
+            "instance": rig.director.instance,
             "jev": "simulated",
             "model": "simulated",
             "on_screen": "intro",
@@ -348,6 +349,19 @@ async def test_health_before_any_tick(tmp_path: Path) -> None:
             "input_tokens": 0,
             "pages": 0,
         }
+
+
+async def test_health_and_every_hello_name_the_same_run_of_the_director(tmp_path: Path) -> None:
+    """A page that connects again reads the same name, so it knows the director was not started again."""
+    async with running(tmp_path / "first") as rig:
+        _, first = await hello_page(rig)
+        _, again = await hello_page(rig)
+        name = rig.director.instance
+        assert isinstance(name, str) and len(name) >= 8
+        assert first[0]["instance"] == again[0]["instance"] == name
+        assert (await rig.health())["instance"] == name
+    async with running(tmp_path / "again") as restarted:
+        assert restarted.director.instance != name, "a director that is started again gives itself another name"
 
 
 async def test_health_after_ticks(tmp_path: Path) -> None:

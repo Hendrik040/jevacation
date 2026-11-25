@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from dataclasses import replace
 from typing import Any, Awaitable, Callable, Mapping
 
@@ -88,6 +89,9 @@ class Director:
         self.send: Send = send if send is not None else _send_nothing
         self.window = Window(settings.window, deck.fixes)
         self.rules = Rules(deck, settings, now=self.clock.now())
+        self.instance: str = secrets.token_hex(8)
+        """A name for this run of the director, sent in every hello. A director that is started
+        again has another one, so a page can tell a restart from a connection that only dropped."""
 
         self.ticks = 0
         """Ticks that got an answer from Jev."""
@@ -127,6 +131,7 @@ class Director:
                 paused=self.rules.paused,
                 simulated=self.jev.simulated,
                 model=self.model,
+                instance=self.instance,
             ),
             protocol.show(slide=self.rules.on_screen, cause="sync", t=now, html=self._showing_html()),
             self._waiting_message(now),

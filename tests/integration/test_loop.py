@@ -1657,6 +1657,19 @@ async def test_hello_messages_for_a_fresh_director(make: Callable[..., Kit]) -> 
     assert kit.outbox.messages == [], "hello_messages only builds the messages; the server sends them to one page"
 
 
+async def test_every_hello_of_one_director_carries_its_name_and_another_director_has_another(
+    make: Callable[..., Kit],
+) -> None:
+    """A page reads `instance` to tell a director that was started again from a connection that only dropped."""
+    kit, other = make(), make()
+    name = kit.director.instance
+    assert isinstance(name, str) and len(name) >= 8
+    assert kit.director.hello_messages()[0]["instance"] == name
+    await kit.spoken_tick(STILL)
+    assert kit.director.hello_messages()[0]["instance"] == name, "the name does not change while the director runs"
+    assert other.director.instance != name
+
+
 async def test_hello_messages_end_with_the_last_tick(make: Callable[..., Kit]) -> None:
     kit = make()
     await kit.spoken_tick(STILL)

@@ -14,7 +14,8 @@ Page to director (`parse` turns each into one of the classes below)
     {"type": "dismiss_composed"}
 
 Director to page (built by the functions below)
-    hello      once per connection: the deck outline, the settings, whether Jev is live or simulated
+    hello      once per connection: the deck outline, the settings, whether Jev is live or simulated,
+               and `instance`, the name of this run of the director
     show       put this slide on screen, with the cause and, for a rule, the reason
     tick       everything about one tick, for the overlay, the tray and the live windows
     composed   a composed slide is waiting in the tray, or the tray slot is empty again
@@ -27,6 +28,11 @@ keeps the pages apart, so a page that is loaded again may count from 1 again. A 
 lost its connection says hello with the same `load` id again, and the director goes on hearing
 its utterance in progress where it was, instead of hearing the same words from a new speaker.
 A page that sends no `load` id is a new speaker on every connection.
+
+The director's `hello` carries `instance`, a name the director gives itself when it starts.
+A page that connects again and reads another name than before knows that the director was
+started again. Its `on_screen` is then only where a new director begins, not where the talk
+is, so the page keeps its slide and reports it with a `goto` key.
 
 What `parse` guarantees
     It raises `ProtocolError` and nothing else, whatever it is given: a message longer than
@@ -297,11 +303,17 @@ def hello(
     paused: bool,
     simulated: bool,
     model: str,
+    instance: str,
 ) -> dict[str, Any]:
-    """The first message on every connection."""
+    """The first message on every connection.
+
+    `instance` is the name of this run of the director (`Director.instance`). It is the same in
+    every hello of one director and different after a restart, which is how a page tells the two apart.
+    """
     return {
         "type": "hello",
         "version": VERSION,
+        "instance": instance,
         "jev": "simulated" if simulated else "live",
         "model": model,
         "mode": mode,
