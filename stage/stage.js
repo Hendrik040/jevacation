@@ -4,7 +4,9 @@
  * It loads the deck, shows one slide, and listens to the director over a WebSocket. It decides
  * nothing: the director says which slide to show. The slide keys are the one exception in order,
  * not in authority: they act here first and are then reported, so they keep working when the
- * director or the network is down.
+ * director or the network is down. For the same reason the page keeps its slide when it comes back
+ * to a director that was started again, or after the presenter moved with a key while it was
+ * offline, and reports that slide with a key (see onHello). The director then follows the presenter.
  *
  * The parts: ui-socket.js (the connection), ui-overlay.js (overlay, badges, talking points, boxes),
  * ui-tray.js (the tray), ui-live.js (the two live windows on the slides), ui-speech.js (the
@@ -59,7 +61,11 @@ const LOAD_ID = makeLoadId();
  * `slide` is the id on screen ("composed" for a composed slide), `deckSlide` the last deck slide shown
  * and `received` the number of messages taken from the director on the current connection.
  * `keysPending` counts slide keys the director has not answered yet (see keyWins), and
- * `ignoredShows` the shows that gave way to such a key.
+ * `ignoredShows` the shows that gave way to such a key. `instance` is the name of the director run
+ * whose hello was accepted last (`welcomed` is true once any hello was), `movedOffline` is true when
+ * a slide key could not be reported since then, and `keptSlide` counts the hellos after which the
+ * page kept its own slide. `shownBy` says what put the slide on screen
+ * ("rule", "key", "sync", ... as in a show's cause), and `answered` is the last tick that carried answers.
  */
 const state = {
   ready: false,
@@ -91,7 +97,13 @@ const state = {
   offer: null,
   composedHtml: "",
   hello: null,
+  welcomed: false,
+  instance: "",
+  movedOffline: false,
+  keptSlide: 0,
   tick: null,
+  answered: null,
+  shownBy: "",
   ticks: 0,
   holdUntil: 0,
   utterance: 0,
@@ -261,8 +273,8 @@ async function loadDeck() {
   state.ready = true;
   // The director may have said which slide is up before the deck was here.
   const wanted = state.hello && ids.includes(str(state.hello.on_screen)) ? str(state.hello.on_screen) : ids[0];
+  state.shownBy = "load";
   showSlide(wanted);
-  renderLive();
   render();
 }
 
@@ -286,7 +298,8 @@ function onClose() {
   state.connected = false;
   state.synced = false;
   state.offline = true;
-  // Keys pressed now are not sent, so there is nothing to wait for. The next hello is the truth.
+  // Keys pressed now are not sent, so there is nothing to wait for. Whether the next hello's slide
+  // is obeyed depends on that director and on the keys pressed in between (see onHello).
   state.keysPending = 0;
   render();
 }
@@ -306,6 +319,16 @@ function onHello(message) {
     return;
   }
   socket.healthy();
+  // A director that was started again begins on its first slide, in talk mode, and knows nothing
+  // of the talk so far. And a key pressed while the page was offline never reached the director.
+  // In both cases the director's on_screen is not where the presenter is. The page keeps its deck
+  // slide and reports it with a goto key, and the director follows.
+  const instance = str(message.instance);
+  const restarted = state.welcomed && instance !== state.instance;
+  const keep = state.ready && state.welcomed && (restarted || state.movedOffline) && state.slides.includes(state.deckSlide);
+  state.welcomed = true;
+  state.instance = instance;
+  state.movedOffline = false;
   state.versionError = null;
   state.synced = true;
   state.offline = false;
@@ -314,16 +337,26 @@ function onHello(message) {
   state.model = str(message.model);
   state.mode = message.mode === "qa" ? "qa" : "talk";
   state.paused = message.paused === true;
-  // What follows hello is the truth again. Nothing from before the connection is kept.
+  // Everything else that follows hello is the truth again: the mode and the pause state too, also
+  // from a director that was started again. Nothing from before the connection is kept.
   state.manual = false;
   state.detail = "";
   state.tick = null;
+  state.answered = null;
   state.offer = null;
   state.holdUntil = 0;
   state.keysPending = 0;
   done.clear();
   state.done = [];
-  if (state.ready && state.slides.includes(str(message.on_screen))) showSlide(message.on_screen);
+  if (keep) {
+    // A composed slide that was up gives way to the deck slide under it: a director that was started
+    // again knows nothing of it, and the goto below names a deck slide. The key is pending until the
+    // director answers it, so the "sync" show that follows this hello gives way to it (keyWins).
+    state.keptSlide += 1;
+    navigate("goto", state.deckSlide);
+    return;
+  }
+  if (state.ready && state.slides.includes(str(message.on_screen)) && showSlide(message.on_screen)) state.shownBy = "sync";
   render();
 }
 
@@ -357,18 +390,21 @@ function onShow(message) {
   }
   if (id === COMPOSED) {
     const html = str(message.html) || str(state.offer?.html) || state.composedHtml;
-    showComposed(html);
+    if (showComposed(html)) state.shownBy = str(message.cause);
+    render();
     return;
   }
   if (!state.slides.includes(id)) {
     console.warn(`The director asked for the slide ${JSON.stringify(id)}, which this deck does not have. The slide on screen stays.`);
     return;
   }
-  showSlide(id);
+  if (showSlide(id)) state.shownBy = str(message.cause);
+  render();
 }
 
 function onTick(message) {
   state.tick = message;
+  if (message.answers !== null && typeof message.answers === "object") state.answered = message;
   state.ticks += 1;
   const hold = num(message.hold_s);
   state.holdUntil = hold !== null && hold > 0 ? performance.now() + hold * 1000 : 0;
@@ -376,7 +412,6 @@ function onTick(message) {
     if (point && point.done === true && typeof point.id === "string") done.add(point.id);
   }
   state.done = [...done];
-  renderLive();
   render();
 }
 
@@ -446,10 +481,13 @@ function navigate(action, target = "") {
   else if (action === "goto") to = ids.indexOf(target);
   else return false;
   if (to < 0) return false;
-  showSlide(ids[to]);
+  if (showSlide(ids[to])) state.shownBy = "key";
   if (send({ type: "key", action, slide: ids[to] })) {
     state.keysPending += 1;
     state.keySentAt = performance.now();
+  } else {
+    // The director never heard this key. The next hello must not undo it.
+    state.movedOffline = true;
   }
   startHold();
   render();
@@ -465,7 +503,7 @@ function togglePause() {
 function toggleMode() {
   state.mode = state.mode === "qa" ? "talk" : "qa";
   // Back in talk mode a composed slide gives way to the deck slide it was shown over.
-  if (state.mode === "talk" && state.slide === COMPOSED && state.deckSlide) showSlide(state.deckSlide);
+  if (state.mode === "talk" && state.slide === COMPOSED && state.deckSlide && showSlide(state.deckSlide)) state.shownBy = "mode";
   send({ type: "mode", mode: state.mode });
   render();
 }
@@ -474,7 +512,7 @@ function acceptComposed() {
   if (!state.offer) return false;
   const html = state.offer.html;
   state.offer = null;
-  if (html) showComposed(html);
+  if (html && showComposed(html)) state.shownBy = "accept";
   send({ type: "accept_composed" });
   render();
   return true;
@@ -532,14 +570,53 @@ function sendTyped() {
   render();
 }
 
+/**
+ * Ask the browser to let this page have Escape while it is in full screen.
+ *
+ * In full screen that a page asked for, Chrome keeps Escape for itself: a press leaves full screen
+ * and the page never hears it, so Escape could not dismiss a composed slide or close a box. The
+ * Keyboard Lock API hands a short press to the page; holding Escape still leaves full screen.
+ * A browser without the API, or one that refuses, leaves Escape as it was, and "x" still
+ * dismisses the composed slide. Nothing here may throw: full screen is a comfort, never a need.
+ */
+function lockEscape() {
+  try {
+    const keyboard = navigator.keyboard;
+    if (typeof keyboard?.lock !== "function") return;
+    const locked = keyboard.lock(["Escape"]);
+    locked?.catch?.(() => {});
+  } catch (error) {
+    // Refused at once. Escape stays with the browser.
+  }
+}
+
+/** Give Escape back to the browser. Harmless when it was never taken. */
+function releaseEscape() {
+  try {
+    navigator.keyboard?.unlock?.();
+  } catch (error) {
+    // Nothing was locked, or the API is not there.
+  }
+}
+
 function toggleFullScreen() {
   try {
-    const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    if (document.fullscreenElement) {
+      releaseEscape();
+      document.exitFullscreen()?.catch?.(() => {});
+      return;
+    }
     // The browser may refuse, for example without a user gesture. The talk goes on in the window.
-    request?.catch?.(() => {});
+    Promise.resolve(document.documentElement.requestFullscreen()).then(lockEscape, () => {});
   } catch (error) {
     // Full screen is a comfort, never a need.
   }
+}
+
+/** Full screen was entered or left, by "f" or by the browser (holding Escape, F11, another window). */
+function onFullScreenChange() {
+  fit();
+  if (!document.fullscreenElement) releaseEscape();
 }
 
 /** True when the typing box has the keyboard. */
@@ -604,6 +681,9 @@ function press(key) {
         return true;
       }
       return dismissComposed();
+    case "x":
+      // The same as Escape for a waiting composed slide, for a full screen in which the browser kept Escape.
+      return dismissComposed();
     case "m":
       speech.toggle();
       return true;
@@ -623,7 +703,7 @@ function press(key) {
 }
 
 /** The keys that switch something on or off. Holding one down must not flip it back and forth. */
-const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape"]);
+const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape", "x"]);
 
 function onKeyDown(event) {
   // Combinations belong to the browser (Ctrl+R, Alt+Left ...).
@@ -640,6 +720,24 @@ function onKeyDown(event) {
 }
 
 // ------------------------------------------------------------------ drawing
+
+/**
+ * `tick` when it is about the slide on screen now, or null.
+ *
+ * A tick is about the slide that was on screen when Jev was asked (its `on_screen`). After a slide
+ * key or a show the last tick is about a slide that is gone, and shown as current its numbers and
+ * its decision would read as answers about the new slide. One such tick is current all the same:
+ * the one whose rule put this slide on screen. The director sends that show just before the tick,
+ * and the tick's decision is why the slide is up.
+ */
+function aboutSlideOnScreen(tick) {
+  if (!tick) return null;
+  if (str(tick.on_screen) === state.slide) return tick;
+  const decision = tick.decision !== null && typeof tick.decision === "object" ? tick.decision : {};
+  const moved = decision.action === "advance" || decision.action === "jump";
+  if (state.shownBy === "rule" && moved && str(decision.target) === state.slide) return tick;
+  return null;
+}
 
 /** True when the numbers on screen do not come from Jev. */
 function simulated() {
@@ -678,6 +776,7 @@ function view() {
     detail: state.detail,
     mic: state.mic,
     tick: state.tick,
+    tickCurrent: aboutSlideOnScreen(state.tick) !== null,
     thresholds: state.hello?.settings?.thresholds || null,
     outline: outline(),
     slide: state.slide,
@@ -709,13 +808,22 @@ function outlineOrDeck() {
 
 function render() {
   ui.render(view());
+  // Before the tray, so a copy of a slide that the tray makes now holds what the slide shows.
+  renderLive();
   tray.render(trayView());
   ui.layout();
 }
 
+/**
+ * Fill the live windows on the slides. Until the director's hello is here they keep the deck's
+ * illustration. From then on they show the last answers about the slide on screen, or say that
+ * they are waiting for them, and never the deck's made-up numbers.
+ */
 function renderLive() {
   live.render({
-    tick: state.tick,
+    connected: state.hello !== null,
+    tick: aboutSlideOnScreen(state.answered),
+    waiting: state.answered === null ? "first" : "slide",
     thresholds: state.hello?.settings?.thresholds || null,
     outline: outline(),
     simulated: simulated(),
@@ -756,7 +864,7 @@ const speech = createSpeech({
 const socket = connect(socketUrl(window.location), { onopen: onOpen, onmessage: onMessage, onclose: onClose });
 
 window.addEventListener("resize", fit);
-document.addEventListener("fullscreenchange", fit);
+document.addEventListener("fullscreenchange", onFullScreenChange);
 document.addEventListener("keydown", onKeyDown);
 setInterval(clock, 250);
 

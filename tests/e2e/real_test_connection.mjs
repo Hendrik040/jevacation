@@ -223,7 +223,7 @@ test("two pages: a key in one moves the other, and both show the same ticks", { 
   });
 });
 
-test("a director that stops: the page says it is offline and the keys still work; a new one on the same port takes over", { timeout: 90000 }, async () => {
+test("a director that stops: the page says it is offline and the keys still work; a new one on the same port follows the page's slide", { timeout: 90000 }, async () => {
   await withOutput(async () => {
     const { page, problems } = await open();
     const port = director.port;
@@ -244,18 +244,22 @@ test("a director that stops: the page says it is offline and the keys still work
     await shot(page, "real-offline");
 
     director = await startDirector({ settings: FAST_TIMERS, port });
-    // The new director is on another slide and in Q&A mode; the page has to take that over.
+    // The new director starts on the cover and knows nothing of the talk. Someone has also put it in
+    // Q&A mode. The page keeps the slide the presenter chose and reports it, and the director
+    // follows. The mode is the director's to say, so the page takes that over.
+    assert.equal((await director.health()).on_screen, "cover");
     const hands = await openSocket(director);
-    hands.send({ type: "key", action: "goto", slide: "paradigm" });
     hands.send({ type: "mode", mode: "qa" });
-    await waitHealth(director, (h) => h.on_screen === "paradigm" && h.mode === "qa", 10000, "the new director on paradigm in Q&A mode");
+    await waitHealth(director, (h) => h.mode === "qa", 10000, "the new director in Q&A mode");
     hands.close();
 
-    await waitState(page, (s) => s.synced && !s.offline && s.slide === "paradigm" && s.mode === "qa", 30000, "the page to reconnect and take over");
+    await waitState(page, (s) => s.synced && !s.offline && s.mode === "qa", 30000, "the page to reconnect and take over the mode");
+    assert.equal((await stageState(page)).slide, "wrap", "The page gave up the presenter's slide for the new director's.");
+    await waitHealth(director, (h) => h.on_screen === "wrap" && h.pages >= 1, 10000, "the new director to follow the page to its slide");
+    assert.equal((await stageState(page)).slide, "wrap");
     problems.allowOffline(false);
     assert.equal(await uiVisible(page, ".pill.offline"), false);
     assert.equal(await uiVisible(page, ".pill.sim"), true);
-    await waitHealth(director, (h) => h.pages >= 1, 10000, "the page counted by the new director");
     problems.assertNone("the stage page");
   });
 });

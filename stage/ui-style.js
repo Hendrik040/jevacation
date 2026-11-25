@@ -149,6 +149,7 @@ button.listen { height: 30px; padding: 0 12px; font-size: 19px; font-weight: 600
 .help h3 { font-size: 34px; font-weight: 600; margin-bottom: 16px; }
 .help dl { display: grid; grid-template-columns: 300px 1fr; row-gap: 6px; font-size: 25px; line-height: 31px; }
 .help dt { font-family: var(--mono); color: var(--pink); }
+.help .note { margin-top: 16px; font-size: 20px; line-height: 25px; color: var(--mute); }
 
 .fatal { position: absolute; left: 360px; top: 380px; width: 1200px; background: #D7263D; color: #fff; border: 4px solid #fff; padding: 32px 40px; font-size: 34px; line-height: 1.3; font-weight: 600; }
 .fatal small { display: block; font-size: 24px; font-weight: 400; margin-top: 12px; }

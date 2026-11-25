@@ -17,7 +17,7 @@ export const MINI_WIDTH = 192;
 export const MAX_CELLS = 4;
 
 /** What the composed entry tells the presenter to do. */
-export const COMPOSED_HINT = "Enter shows it, Escape dismisses it";
+export const COMPOSED_HINT = "Enter shows it, x or Escape dismisses it";
 
 /**
  * One `<section>` element parsed from `html`, or null when there is none.

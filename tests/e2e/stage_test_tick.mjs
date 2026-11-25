@@ -213,9 +213,16 @@ test("a tick fills the tray with live copies of the slides, each with its score"
 
 test("a tick fills both live windows on the slides, in the deck's own markup", async () => {
   await withStage(browser, {}, async (page, mock) => {
-    const before = await liveWindow(page, "answers");
-    assert.equal(before.tick, null);
-    assert.ok(before.verdict[0].startsWith("rule fired: next ≥ 0.7 on 2 ticks"), "the illustration is there before the first tick");
+    // The deck's illustration holds made-up numbers. Once the director's hello is here it never shows.
+    for (const kind of ["answers", "tick"]) {
+      const before = await liveWindow(page, kind);
+      assert.equal(before.tick, "", `${kind}: no tick is drawn yet`);
+      assert.deepEqual(before.rows, [], `${kind}: none of the deck's made-up rows is left`);
+      assert.deepEqual(before.thumbs, []);
+      assert.deepEqual([...before.q, ...before.state], ['just_said: ""']);
+      assert.deepEqual(before.verdict, ["waiting for the first answers"]);
+    }
+    assert.equal((await liveWindow(page, "answers")).chip, "jev.answers", "the hello says Jev is live");
 
     await tickOnHook(page, mock);
     const answers = await liveWindow(page, "answers");
@@ -262,9 +269,9 @@ test("a tick without answers keeps what the live windows show, and the overlay s
   await withStage(browser, {}, async (page, mock) => {
     await tickOnHook(page, mock, f.tick_no_answer);
     const still = await liveWindow(page, "answers");
-    assert.equal(still.tick, null);
-    assert.ok(still.verdict[0].startsWith("rule fired: next ≥ 0.7"), "the illustration stays on a tick without answers");
-    assert.equal((await liveWindow(page, "tick")).thumbs[0].t, "Security", "the illustration stays in the tick window too");
+    assert.equal(still.tick, "");
+    assert.deepEqual(still.verdict, ["waiting for the first answers"], "a tick without answers gives the window nothing to show");
+    assert.deepEqual((await liveWindow(page, "tick")).thumbs, [], "the deck's made-up thumbnails never come back");
 
     assert.equal(
       await inUi(page, (root) => root.querySelector(".decision .text").textContent),
@@ -290,6 +297,99 @@ test("a tick without answers keeps what the live windows show, and the overlay s
     const kept = await liveWindow(page, "answers");
     assert.equal(kept.tick, "7", "a failed tick must not wipe the last real answers from the window");
     assert.equal(kept.rows[1].prob, "0.91");
+  });
+});
+
+test("with a simulated director the live windows say so from the hello on, before any answers and with the overlay and tray off", async () => {
+  const greet = [f.hello_simulated, f.show_cover, f.composed_none, f.status_ok];
+  await withStage(browser, { greet }, async (page, mock) => {
+    await page.keyboard.press("o");
+    await page.keyboard.press("t");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await stateOf(page, "slide"), "hook");
+    for (const kind of ["answers", "tick"]) {
+      const win = await liveWindow(page, kind);
+      assert.equal(win.chip, "simulated, not jev", `${kind}: the window must not carry Jev's name over simulated answers`);
+      assert.deepEqual(win.rows, [], `${kind}: none of the deck's made-up numbers`);
+      assert.deepEqual(win.verdict, ["waiting for the first answers"]);
+    }
+    assert.equal(await page.evaluate(() => document.querySelector('#hook [data-live]').dataset.liveSource), "simulated");
+  });
+});
+
+test("after a slide key the last tick is about the slide that left: the band says it waits, and the live window waits too", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    // A tick about the cover, which stays.
+    const onCover = { ...f.tick_stay, n: 3, on_screen: "cover", next: "hook" };
+    mock.send(onCover);
+    await settle(page, mock);
+    const band = () =>
+      inUi(page, (root) => ({
+        stale: root.querySelector(".top").classList.contains("stale"),
+        decision: root.querySelector(".decision .text").textContent,
+        cost: root.querySelector(".decision .cost").textContent,
+        bars: getComputedStyle(root.querySelector(".bars")).opacity,
+      }));
+    assert.deepEqual(await band(), {
+      stale: false,
+      decision: "still_on_topic: The presenter is still on this slide's topic.",
+      cost: "112 ms · 31 questions · 1,204 tokens",
+      bars: "1",
+    });
+
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await stateOf(page, "slide"), "hook");
+    assert.deepEqual(await band(), { stale: true, decision: "Waiting for answers about this slide.", cost: "", bars: "0.35" });
+    const waiting = await liveWindow(page, "answers");
+    assert.deepEqual(waiting.rows, [], "the answers about the cover are not shown as answers about the hook slide");
+    assert.deepEqual(waiting.verdict, ["waiting for answers about this slide"]);
+    assert.equal(waiting.tick, "");
+
+    // The first tick about the hook slide makes both current again.
+    mock.send(f.tick_stay);
+    await settle(page, mock);
+    assert.deepEqual(await band(), {
+      stale: false,
+      decision: "still_on_topic: The presenter is still on this slide's topic.",
+      cost: "112 ms · 31 questions · 1,204 tokens",
+      bars: "1",
+    });
+    assert.equal((await liveWindow(page, "answers")).tick, "8");
+
+    // A show from the director that is not a rule's (here the answer to another page's key) does the same as a key.
+    mock.send(f.show_map);
+    await settle(page, mock);
+    assert.equal(await stateOf(page, "slide"), "map");
+    assert.equal((await band()).decision, "Waiting for answers about this slide.");
+  });
+});
+
+test("the tick whose rule put the slide on screen is current on that slide, and the hook window shows it", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    // On the cover Jev hears the hook start. The director sends the show first and the tick after it.
+    const advance = { ...f.tick_advance, n: 4, on_screen: "cover", next: "hook", decision: { ...f.tick_advance.decision, target: "hook" } };
+    mock.send(f.show_hook);
+    await settle(page, mock);
+    assert.equal(await stateOf(page, "slide"), "hook");
+    assert.deepEqual((await liveWindow(page, "answers")).verdict, ["waiting for the first answers"]);
+    mock.send(advance);
+    await settle(page, mock);
+    const win = await liveWindow(page, "answers");
+    assert.equal(win.tick, "4");
+    assert.deepEqual(win.verdict, ['rule fired: next_started → show "hook"']);
+    assert.deepEqual(
+      win.rows.map((row) => [row.chip, row.picked]),
+      [["stay: cover", false], ["next: hook", true], ["skip: why", false]],
+    );
+    assert.equal(await inUi(page, (root) => root.querySelector(".top").classList.contains("stale")), false);
+    assert.equal(await inUi(page, (root) => root.querySelector(".decision .text").textContent), "next_started: The next slide was started on 2 ticks in a row.");
+
+    // The same tick after the presenter went back and forth with the keys is no longer why the slide is up.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await stateOf(page, "slide"), "hook");
+    assert.deepEqual((await liveWindow(page, "answers")).verdict, ["waiting for answers about this slide"]);
+    assert.equal(await inUi(page, (root) => root.querySelector(".decision .text").textContent), "Waiting for answers about this slide.");
   });
 });
 
@@ -400,7 +500,7 @@ test("a composed slide waits in the tray, Enter accepts it, a show draws it, and
           sideShown: getComputedStyle(found.querySelector(".side")).display !== "none",
         };
       });
-    assert.deepEqual(await cell(), { slot: "composed", headline: "The Numbers", hint: "Enter shows it, Escape dismisses it", left: "45 s left", sideShown: true });
+    assert.deepEqual(await cell(), { slot: "composed", headline: "The Numbers", hint: "Enter shows it, x or Escape dismisses it", left: "45 s left", sideShown: true });
     const cells = await inUi(page, (root) => [...root.querySelectorAll(".tray .cell")].filter((c) => !c.hidden).map((c) => [c.dataset.slot, c.dataset.slide]));
     assert.deepEqual(cells, [["current", "why"], ["other", "you"], ["other", "map"], ["composed", "composed"]]);
     const copy = await page.evaluate(() => {

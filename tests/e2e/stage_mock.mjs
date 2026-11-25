@@ -101,8 +101,8 @@ function sendFile(response, root, relative) {
  * colleague's adapters from stage/stt/, for tests that replace the browser's recognition instead);
  * `greet` is the list of messages sent in answer to the page's hello (default: hello, a show of
  * the cover, an empty composed slot and an ok status), or null to answer nothing;
- * `ackKeys` (default true) answers every key message at once with a show of cause "key", as the
- * real director does (director/loop.py, on_key).
+ * `ackKeys` (default true) answers every key message at once with a show of cause "key", sent to
+ * every page that is connected, as the real director does (director/loop.py, on_key).
  *
  * The result has `url`, `received` (every message from the page, parsed, in order), `hellos`
  * (how many times a page said hello), `greet` (replaceable), `send(message)`,
@@ -184,10 +184,7 @@ export async function startMock(options = {}) {
         if (message.type === "key" && mock.ackKeys) {
           const ack = { type: "show", slide: message.slide, cause: "key", rule: "", reason: "", t: 0 };
           if (mock.holding) mock.held.push(ack);
-          else {
-            ws.send(JSON.stringify(ack));
-            mock.sent += 1;
-          }
+          else mock.send(ack);
         }
         for (const waiter of [...waiters]) waiter();
       });

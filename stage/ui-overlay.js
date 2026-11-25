@@ -19,6 +19,9 @@ export const OFFLINE_TEXT = "Director offline";
 /** What stands in the place of the decision while the director is away. */
 export const OFFLINE_REASON = "No answers arrive while the director is offline. The slide keys still work.";
 
+/** What stands in the place of the decision while the last tick is about another slide than the one on screen. */
+export const STALE_REASON = "Waiting for answers about this slide.";
+
 /** The keys, as the help card lists them. */
 export const HELP_KEYS = [
   ["→ or PageDown", "Next slide"],
@@ -29,12 +32,22 @@ export const HELP_KEYS = [
   ["o", "Show or hide the overlay"],
   ["t", "Show or hide the tray"],
   ["Enter or c", "Show the composed slide that is waiting"],
-  ["Escape", "Dismiss the composed slide, or close a box"],
+  ["Escape", "Close a box, or dismiss the composed slide"],
+  ["x", "Dismiss the composed slide that is waiting"],
   ["m", "Microphone on or off"],
   ["/", "Type a line instead of saying it"],
-  ["f", "Full screen on or off"],
+  ["f", "Full screen on or off. Holding Escape also leaves it"],
   ["?", "Show or hide this card"],
 ];
+
+/**
+ * What the help card says under the keys. In full screen Chrome keeps Escape for itself unless it
+ * lets the page lock that key (stage.js, lockEscape), and only a secure page such as one on
+ * localhost may ask.
+ */
+export const HELP_NOTE =
+  "In full screen a short Escape reaches this page only where the browser allows it, as Chrome does on localhost. " +
+  "Elsewhere Escape leaves full screen, and x still dismisses the composed slide.";
 
 /** A new element with a class and, when given, text. */
 export function el(tag, className = "", text = null) {
@@ -86,8 +99,8 @@ export function micNotice(mic) {
 /**
  * Build the interface inside `host` and return it.
  *
- * `actions.listen()` is called by the "Start listening" button, `actions.typed(text)` when a line is
- * sent from the typing box and `actions.closeTyping()` when the box is closed with Escape.
+ * `actions.listen()` is called by the "Start listening" button. The keys of the typing box are
+ * handled by stage.js, which reads the box through `input`.
  * The result has `root` (the shadow root), `trayBox` (where ui-tray.js draws), `input` (the typing
  * box), `render(view)`, `renderClock(view)` (only the parts that count down) and `layout()` (call it
  * after the tray was drawn: it hides the bottom band when nothing is in it).
@@ -151,7 +164,7 @@ export function createInterface(host, actions) {
   help.append(el("h3", "", "Keys"));
   const keys = el("dl");
   for (const [key, what] of HELP_KEYS) keys.append(el("dt", "", key), el("dd", "", what));
-  help.append(keys);
+  help.append(keys, el("p", "note", HELP_NOTE));
 
   const fatal = el("div", "fatal");
   fatal.setAttribute("role", "alert");
@@ -235,7 +248,8 @@ export function createInterface(host, actions) {
     const tick = view.tick;
 
     // Badges. With the overlay off, the simulated and offline badges stay while the tray is on.
-    // With both off nothing covers the slide: the live windows on the slides say "simulated" themselves.
+    // With both off nothing covers the slide: from the director's hello on, the live windows on the
+    // slides say "simulated" themselves (ui-live.js), whether they show numbers or wait for them.
     sim.hidden = !(view.simulated && (view.overlay || view.tray));
     offline.hidden = !view.offline || !(view.overlay || view.tray);
     mode.hidden = !view.overlay;
@@ -257,8 +271,10 @@ export function createInterface(host, actions) {
     if (view.overlay) {
       // While the director is away, the last answers are about a moment that has passed and may be
       // about another slide than the one the keys have put on screen. They stay, dimmed, and the
-      // place of the decision says why nothing new arrives.
-      top.classList.toggle("stale", Boolean(view.offline));
+      // place of the decision says why nothing new arrives. The same holds, until the next tick,
+      // after the slide changed: the last answers are about the slide that left.
+      const stale = Boolean(view.offline) || Boolean(tick && !view.tickCurrent);
+      top.classList.toggle("stale", stale);
       heardWords.textContent = tick && str(tick.just_said).trim() ? tail(tick.just_said, 88) : "Nothing heard yet.";
       renderBars(view);
       decisionText.replaceChildren();
@@ -271,6 +287,9 @@ export function createInterface(host, actions) {
       }
       if (view.offline) {
         decisionText.append(el("b", "", "offline"), document.createTextNode(`: ${OFFLINE_REASON}`));
+        cost.textContent = "";
+      } else if (stale) {
+        decisionText.textContent = STALE_REASON;
         cost.textContent = "";
       } else if (tick) {
         const { rule, reason } = decisionParts(tick);

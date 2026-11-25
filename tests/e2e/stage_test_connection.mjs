@@ -47,7 +47,7 @@ test("the page address chooses the speech engine, and a typo falls back to the d
   assert.deepEqual(speechOptions("?stt=&whisper="), { engine: "chrome", whisperUrl: "ws://localhost:8000/asr" });
 });
 
-test("when the director goes away an offline badge appears, the keys keep working, and after it is back its hello and show are the truth", async () => {
+test("when the director goes away an offline badge appears, the keys keep working, and once it is back it learns the slide they left on screen", async () => {
   // Chrome itself logs every refused attempt to reconnect. That is the scenario, not a fault of the page.
   await withStage(browser, { expected: /^console error: WebSocket connection to '[^']+' failed/ }, async (page, mock) => {
     assert.equal(await shownIn(page, ".pill.offline"), false);
@@ -118,10 +118,12 @@ test("when the director goes away an offline badge appears, the keys keep workin
     assert.ok(c - b >= 1900 && c - b < 3200, `third pause was ${c - b} ms`);
     assert.equal(mock.received.length, sentBefore, "nothing was sent while the director was away");
 
-    // The director is back and knows nothing of what the page did meanwhile. It is the truth.
+    // The director is back. It never heard the slide keys, so its slide is not where the presenter
+    // is: the page keeps "hook" and reports it. Mode and pause state are the director's, as always.
     mock.greet = [f.hello_on_map, f.show_map, f.composed_none, f.status_paused];
     mock.refuse(false);
     await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 9000 });
+    await page.waitForFunction(() => window.__stage.state.keysPending === 0, null, { timeout: 4000 });
     await settle(page, mock);
     assert.equal(mock.hellos, 2);
     // Both hellos carry the id of this load of the page, so the director knows the same page is back
@@ -132,8 +134,11 @@ test("when the director goes away an offline badge appears, the keys keep workin
       mock.received.filter((message) => message.type === "hello"),
       [{ type: "hello", page: "stage", load: loadId }, { type: "hello", page: "stage", load: loadId }],
     );
-    assert.deepEqual(mock.received[mock.received.length - 1], { type: "hello", page: "stage", load: loadId });
-    assert.equal(await stateOf(page, "slide"), "map");
+    assert.deepEqual(mock.received.slice(sentBefore), [
+      { type: "hello", page: "stage", load: loadId },
+      { type: "key", action: "goto", slide: "hook" },
+    ]);
+    assert.equal(await stateOf(page, "slide"), "hook", "the director's slide did not replace the one the keys chose");
     assert.equal(await stateOf(page, "mode"), "talk", "the status after hello wins over hello's own mode");
     assert.equal(await stateOf(page, "paused"), true);
     assert.equal(await stateOf(page, "tick"), null, "a tick from before the break is not kept");
@@ -143,8 +148,9 @@ test("when the director goes away an offline badge appears, the keys keep workin
     assert.equal(await inUi(page, (root) => getComputedStyle(root.querySelector(".bars")).opacity), "1");
 
     // And the page talks to the director again.
+    const from = mock.received.length;
     await page.keyboard.press("ArrowRight");
-    assert.deepEqual(await mock.waitFor((m) => m.type === "key"), { type: "key", action: "next", slide: "paradigm" });
+    assert.deepEqual(await mock.waitFor((m) => m.type === "key", 4000, from), { type: "key", action: "next", slide: "why" });
   });
 });
 
@@ -294,11 +300,11 @@ test("nonsense from the director is ignored and never breaks the page", async ()
     assert.equal(await page.evaluate(() => window.__pwned), undefined);
     assert.equal(await page.evaluate(() => document.querySelectorAll("#composed script, #composed [onclick], #composed [onerror]").length), 0);
 
-    // And a real message still works afterwards.
-    mock.send(f.show_why);
+    // And a real message still works afterwards: a show, and a tick about the slide it showed.
+    mock.send(f.show_hook);
     mock.send(f.tick_stay);
     await settle(page, mock);
-    assert.equal(await stateOf(page, "slide"), "why");
+    assert.equal(await stateOf(page, "slide"), "hook");
     assert.equal(await inUi(page, (root) => root.querySelector(".decision .text").textContent), "still_on_topic: The presenter is still on this slide's topic.");
     assert.deepEqual(page.errors, []);
   });

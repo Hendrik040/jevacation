@@ -1,11 +1,12 @@
 /**
  * The two live windows on the slides: "answers" on the hook slide and "tick" on the fan-out slide.
  *
- * Each window holds a static illustration in the deck's HTML. While ticks with answers arrive, the
- * content of its `.win-body` is replaced by the real numbers of the last tick, in the same markup
- * and classes the deck uses (see win(), ans() and thumb() in tools/build_slides.py), so it looks
- * like the illustration it replaces. Before the first tick, and on a tick without answers, nothing
- * is touched.
+ * Each window holds a static illustration in the deck's HTML, with numbers the deck made up. Once
+ * the page has the director's hello the illustration never shows again: the content of `.win-body`
+ * is replaced by the real numbers of the last tick with answers about the slide on screen, in the
+ * same markup and classes the deck uses (see win(), ans() and thumb() in tools/build_slides.py), so
+ * it looks like the illustration it replaces. Without such a tick the window says it is waiting.
+ * The title chip says "simulated, not jev" whenever the numbers, or the numbers to come, are simulated.
  */
 import { fmtP, pct, shortName } from "./ui-format.js";
 import { answerRows, justSaidLine, restLine, trayThumbs, verdictLine } from "./ui-model.js";
@@ -69,29 +70,57 @@ export function tickBody(tick, thresholds, outline) {
   ];
 }
 
+/** What a window says while it waits: before any answers, and after the slide changed. */
+export const WAITING_TEXT = { first: "waiting for the first answers", slide: "waiting for answers about this slide" };
+
+/** The content of a window that has no answers to show, as a list of elements. */
+export function waitingBody(kind, waiting) {
+  const words = node("p", kind === "tick" ? "state" : "q", justSaidLine({ just_said: "" }, 80));
+  return [words, node("p", "verdict", WAITING_TEXT[waiting] || WAITING_TEXT.first)];
+}
+
 /**
- * Return `render({tick, thresholds, outline, simulated})`, which fills every live window under
- * `roots` from a tick that has answers and leaves them alone otherwise.
+ * Return `render({connected, tick, waiting, thresholds, outline, simulated})`, which fills every
+ * live window under `roots`.
+ *
+ * `connected` is false until the director's hello was accepted; until then the windows keep the
+ * deck's illustration. `tick` is the last tick with answers about the slide on screen, or null, and
+ * `waiting` ("first" or "slide") says which waiting line a window without such a tick shows.
  *
  * The windows are looked up on every call, not once: the tray holds copies of the slides, made at
  * any time, and a copy of a slide with a live window must show the same numbers as the slide.
+ * A call that would draw the same thing as the one before changes nothing, so drawing the page
+ * often costs nothing here.
  */
 export function createLiveWindows(roots) {
+  let drawnTick = null;
+  let drawnRest = "";
+  let version = 0;
+
   function windows() {
-    return roots.flatMap((root) => [...root.querySelectorAll("[data-live]")]);
+    return roots
+      .flatMap((root) => [...root.querySelectorAll("[data-live]")])
+      .filter((win) => (win.dataset.live === "answers" || win.dataset.live === "tick") && win.querySelector(".win-body"));
   }
 
-  function render({ tick, thresholds, outline, simulated }) {
-    if (!tick || tick.answers === null || typeof tick.answers !== "object") return;
-    for (const win of windows()) {
-      const body = win.querySelector(".win-body");
-      if (!body) continue;
-      let children = null;
-      if (win.dataset.live === "answers") children = answersBody(tick, thresholds, outline);
-      else if (win.dataset.live === "tick") children = tickBody(tick, thresholds, outline);
-      if (children === null) continue;
-      body.replaceChildren(...children);
-      win.dataset.liveTick = String(tick.n);
+  function render({ connected, tick, waiting, thresholds, outline, simulated }) {
+    if (!connected) return;
+    const answered = tick && tick.answers !== null && typeof tick.answers === "object" ? tick : null;
+    const rest = JSON.stringify([answered ? "" : waiting, Boolean(simulated)]);
+    const all = windows();
+    if (answered === drawnTick && rest === drawnRest && all.every((win) => win.dataset.liveDrawn === String(version))) return;
+    drawnTick = answered;
+    drawnRest = rest;
+    version += 1;
+    for (const win of all) {
+      const kind = win.dataset.live;
+      let children;
+      if (!answered) children = waitingBody(kind, waiting);
+      else if (kind === "answers") children = answersBody(answered, thresholds, outline);
+      else children = tickBody(answered, thresholds, outline);
+      win.querySelector(".win-body").replaceChildren(...children);
+      win.dataset.liveDrawn = String(version);
+      win.dataset.liveTick = answered ? String(answered.n) : "";
       // The window is titled "jev.answers". With simulated numbers in it that title would be a lie.
       const chip = win.querySelector(".win-bar .chip");
       if (chip) {

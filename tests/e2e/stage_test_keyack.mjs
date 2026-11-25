@@ -101,7 +101,7 @@ test("when the director never answers a key the page listens to it again after a
   });
 });
 
-test("keys pressed while the director is away do not make the page ignore it once it is back", async () => {
+test("keys pressed while the director is away are reported once it is back, and the page then follows the director again", async () => {
   await withStage(browser, { expected: /^console error: WebSocket connection to '[^']+' failed/ }, async (page, mock) => {
     mock.refuse(true);
     mock.drop();
@@ -111,10 +111,20 @@ test("keys pressed while the director is away do not make the page ignore it onc
     assert.equal(await stateOf(page, "slide"), "why");
     assert.equal(await stateOf(page, "keysPending"), 0, "nothing was sent, so nothing is waited for");
 
+    // The director never heard the two keys. Its slide after hello gives way to the presenter's.
+    const from = mock.received.length;
     mock.greet = [f.hello, f.show_map, f.composed_none, f.status_ok];
     mock.refuse(false);
     await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 8000 });
+    assert.deepEqual(await mock.waitFor((m) => m.type === "key", 4000, from), { type: "key", action: "goto", slide: "why" });
+    await page.waitForFunction(() => window.__stage.state.keysPending === 0, null, { timeout: 4000 });
     await settle(page, mock);
-    assert.equal(await stateOf(page, "slide"), "map", "the director's show after hello is the truth");
+    assert.equal(await stateOf(page, "slide"), "why", "the slide the keys chose stays");
+
+    // That one report is all. The director is obeyed again from here on.
+    mock.send(f.show_map);
+    await settle(page, mock);
+    assert.equal(await stateOf(page, "slide"), "map");
+    assert.equal(mock.received.slice(from).filter((m) => m.type === "key").length, 1);
   });
 });

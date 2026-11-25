@@ -115,8 +115,9 @@ for (const [width, height] of [
       for (const id of IDS) {
         assert.equal(await goTo(page, id), id);
         const { content, ui, headline, foot } = await measure(page);
-        assert.ok(ui.some((b) => b.name === "top"), "the overlay band is drawn");
-        assert.ok(ui.some((b) => b.name === "bottom"), "the bottom band is drawn");
+        // The band's class list may carry "stale" too, after a slide key and before the next tick.
+        assert.ok(ui.some((b) => b.name.split(" ")[0] === "top"), "the overlay band is drawn");
+        assert.ok(ui.some((b) => b.name.split(" ")[0] === "bottom"), "the bottom band is drawn");
         if (headline) assert.ok(headline.top >= 0 && headline.bottom <= height, `${id}: the headline is inside the window`);
         for (const c of content) {
           for (const u of ui) if (overlaps(c, u)) covered.push(`${id}: ${c.name} under ${u.name}`);

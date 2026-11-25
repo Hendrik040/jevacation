@@ -8,6 +8,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { fixtures, inUi, loadChromium, settle, stateOf, waitUi, withStage } from "./stage_mock.mjs";
+import * as overlay from "../../stage/ui-overlay.js";
 
 const f = fixtures();
 const IDS = f.hello.slides.map((slide) => slide.id);
@@ -115,7 +116,7 @@ test("the slide keys move in the page and report the slide that is now shown", a
     assert.equal(await page.evaluate(() => window.__stage.press("ArrowRight")), true);
     assert.equal(await stateOf(page, "slide"), "hook");
     assert.deepEqual(await mock.waitFor((m) => m.type === "key", 4000, from), { type: "key", action: "next", slide: "hook" });
-    assert.equal(await page.evaluate(() => window.__stage.press("x")), false, "an unknown key does nothing");
+    assert.equal(await page.evaluate(() => window.__stage.press("z")), false, "an unknown key does nothing");
   });
 });
 
@@ -197,10 +198,12 @@ test("o hides and shows the overlay, t the tray, ? the help card, f full screen,
     await page.keyboard.press("?");
     assert.equal(await hidden(".help"), false);
     const help = await inUi(page, (root) => [...root.querySelectorAll(".help dt")].map((dt) => `${dt.textContent} = ${dt.nextElementSibling.textContent}`));
-    assert.equal(help.length, 13);
-    for (const word of ["PageDown", "PageUp", "Home / End", "Space", "q =", "o =", "t =", "Enter or c", "Escape", "m =", "/ =", "f =", "? ="]) {
+    assert.equal(help.length, 14);
+    for (const word of ["PageDown", "PageUp", "Home / End", "Space", "q =", "o =", "t =", "Enter or c", "Escape", "x =", "m =", "/ =", "f =", "? ="]) {
       assert.ok(help.some((line) => line.includes(word)), `the help card must list ${word}`);
     }
+    assert.ok(help.includes("f = Full screen on or off. Holding Escape also leaves it"), "the help card says how to leave full screen");
+    assert.equal(await inUi(page, (root) => root.querySelector(".help .note")?.textContent), overlay.HELP_NOTE ?? "a note under the keys");
     await page.keyboard.press("Escape");
     assert.equal(await hidden(".help"), true, "Escape closes the help card");
 
@@ -219,6 +222,138 @@ test("o hides and shows the overlay, t the tray, ? the help card, f full screen,
   });
 });
 
+/**
+ * Replace the page's full screen calls and navigator.keyboard with spies that log, in order, what was
+ * called into `window.__fs`. `enter` is "resolve" or "reject" (the browser refuses full screen),
+ * `lock` is "resolve", "reject" (the browser refuses the lock) or "throw", and `keyboard` false takes
+ * the Keyboard Lock API away. `window.__fsChange(element)` plays the browser entering or leaving full
+ * screen by itself. Unhandled promise rejections are kept in `window.__rejections`.
+ */
+async function spyFullScreen(page, options = {}) {
+  await page.evaluate(({ enter = "resolve", lock = "resolve", keyboard = true }) => {
+    const calls = (window.__fs = []);
+    window.__rejections = [];
+    window.addEventListener("unhandledrejection", (event) => window.__rejections.push(String(event.reason)));
+    let element = null;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+    window.__fsChange = (to) => {
+      element = to;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    document.documentElement.requestFullscreen = () => {
+      calls.push("request");
+      if (enter === "reject") return Promise.reject(new TypeError("Permissions check failed"));
+      window.__fsChange(document.documentElement);
+      return Promise.resolve();
+    };
+    document.exitFullscreen = () => {
+      calls.push("exit");
+      window.__fsChange(null);
+      return Promise.resolve();
+    };
+    const api = {
+      lock(keys) {
+        calls.push(`lock ${keys.join(",")}`);
+        if (lock === "reject") return Promise.reject(new DOMException("The lock was refused.", "NotAllowedError"));
+        if (lock === "throw") throw new DOMException("The lock was refused.", "InvalidStateError");
+        return Promise.resolve();
+      },
+      unlock() {
+        calls.push("unlock");
+      },
+    };
+    Object.defineProperty(navigator, "keyboard", { configurable: true, get: () => (keyboard ? api : undefined) });
+  }, options);
+}
+
+/** What the full screen spies logged, once the promises of the last key have run. */
+async function fullScreenCalls(page) {
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  return page.evaluate(() => window.__fs);
+}
+
+test("f takes Escape with the Keyboard Lock once full screen is on, and gives it back whenever full screen ends", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    await spyFullScreen(page);
+    await page.keyboard.press("f");
+    assert.deepEqual(await fullScreenCalls(page), ["request", "lock Escape"], "the lock is asked for after full screen was granted");
+    assert.equal(await page.evaluate(() => Boolean(document.fullscreenElement)), true);
+
+    await page.keyboard.press("f");
+    assert.deepEqual(await fullScreenCalls(page), ["request", "lock Escape", "unlock", "exit", "unlock"], "f gives Escape back and leaves");
+
+    // Full screen left by the browser, for example by holding Escape: the page gives the key back too.
+    await page.keyboard.press("f");
+    await page.evaluate(() => window.__fsChange(null));
+    assert.deepEqual((await fullScreenCalls(page)).slice(5), ["request", "lock Escape", "unlock"]);
+    assert.deepEqual(await page.evaluate(() => window.__rejections), []);
+    await settle(page, mock);
+    assert.deepEqual(sentAfterHello(mock), [], "full screen is the page's own business");
+  });
+});
+
+for (const [name, options, expected] of [
+  ["a lock the browser refuses", { lock: "reject" }, ["request", "lock Escape"]],
+  ["a lock that throws at once", { lock: "throw" }, ["request", "lock Escape"]],
+  ["a browser without navigator.keyboard", { keyboard: false }, ["request"]],
+  ["a browser that refuses full screen", { enter: "reject" }, ["request"]],
+]) {
+  test(`f with ${name} breaks nothing, and x still dismisses the composed slide`, async () => {
+    await withStage(browser, {}, async (page, mock) => {
+      await spyFullScreen(page, options);
+      await page.keyboard.press("f");
+      assert.deepEqual(await fullScreenCalls(page), expected);
+      assert.deepEqual(await page.evaluate(() => window.__rejections), [], "no promise is left rejected");
+      mock.send(f.status_qa);
+      mock.send(f.composed_offer);
+      await settle(page, mock);
+      await page.keyboard.press("x");
+      assert.deepEqual(await mock.waitFor((m) => m.type === "dismiss_composed"), { type: "dismiss_composed" });
+      assert.equal(await stateOf(page, "offer"), null);
+      // Leaving again is as harmless.
+      await page.keyboard.press("f");
+      await page.evaluate(() => window.__fsChange(null));
+      assert.deepEqual(await page.evaluate(() => window.__rejections), []);
+    });
+  });
+}
+
+test("x dismisses a waiting composed slide and does nothing else; in the typing box it is a letter", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    // Nothing waits: x does nothing and sends nothing.
+    assert.equal(await page.evaluate(() => window.__stage.press("x")), false);
+    await page.keyboard.press("x");
+    await settle(page, mock);
+    assert.deepEqual(sentAfterHello(mock), []);
+    assert.equal(await stateOf(page, "slide"), "cover");
+
+    mock.send(f.status_qa);
+    mock.send(f.composed_offer);
+    await settle(page, mock);
+    assert.ok(await stateOf(page, "offer"));
+
+    // In the typing box x is typed, and the offer stays.
+    await page.keyboard.press("/");
+    await page.keyboard.type("x marks the spot");
+    assert.equal(await inUi(page, (root) => root.querySelector(".typebox input").value), "x marks the spot");
+    assert.ok(await stateOf(page, "offer"), "x in the typing box must not dismiss the offer");
+    await page.keyboard.press("Escape");
+    assert.ok(await stateOf(page, "offer"), "Escape closed only the box");
+
+    await page.keyboard.press("X");
+    assert.deepEqual(await mock.waitFor((m) => m.type === "dismiss_composed"), { type: "dismiss_composed" });
+    assert.equal(await stateOf(page, "offer"), null);
+    assert.equal(await stateOf(page, "slide"), "cover", "dismissing never changes the slide");
+    await page.keyboard.press("x");
+    await settle(page, mock);
+    assert.deepEqual(
+      sentAfterHello(mock).map((m) => m.type),
+      ["dismiss_composed"],
+      "x sends one dismiss and nothing else",
+    );
+  });
+});
+
 test("the typing box sends each line as a final typed transcript, and other keys do nothing while it has focus", async () => {
   await withStage(browser, {}, async (page, mock) => {
     const boxHidden = () => inUi(page, (root) => getComputedStyle(root.querySelector(".typebox")).display === "none");
@@ -230,11 +365,11 @@ test("the typing box sends each line as a final typed transcript, and other keys
     assert.equal(await value(), "", "the slash that opened the box must not be typed into it");
 
     // Every one of these is a key of the page. In the box they are only letters.
-    await page.keyboard.type("q o t m f c ? / so next");
+    await page.keyboard.type("q o t m f c x ? / so next");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("End");
     await page.keyboard.press("Space");
-    assert.equal(await value(), "q o t m f c ? / so next ");
+    assert.equal(await value(), "q o t m f c x ? / so next ");
     assert.equal(await stateOf(page, "slide"), "cover");
     assert.equal(await stateOf(page, "mode"), "talk");
     assert.equal(await stateOf(page, "paused"), false);
@@ -246,7 +381,7 @@ test("the typing box sends each line as a final typed transcript, and other keys
     await page.keyboard.press("Enter");
     assert.deepEqual(await mock.waitFor((m) => m.type === "transcript"), {
       type: "transcript",
-      text: "q o t m f c ? / so next",
+      text: "q o t m f c x ? / so next",
       final: true,
       utterance: 1,
       source: "typed",
