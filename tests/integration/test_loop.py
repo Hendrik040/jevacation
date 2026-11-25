@@ -1398,6 +1398,57 @@ async def test_an_offer_expires_under_run_and_a_new_page_sees_it_meanwhile(make:
     assert kit.director.rules.on_screen == "price"
 
 
+async def test_a_slide_that_ran_out_is_not_put_back_while_the_presenter_keeps_talking_about_it(
+    make: Callable[..., Kit],
+) -> None:
+    """The same blocks still match on every tick. Without a quiet time the tray would empty and fill
+    again with the same slide and a fresh countdown, for as long as the presenter talks."""
+    ttl_s, quiet_s = 10.0, 20.0
+    kit = make(settings=fast_settings(compose={"offer_ttl_s": ttl_s, "dismiss_quiet_s": quiet_s}))
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await offer_numbers(kit)
+    made_at = kit.clock.now()
+    kit.jev.default = about("b-price", "b-speed", layout="numbers", headline="h-numbers")
+    kit.outbox.clear()
+    kit.start()
+    said = 0
+
+    async def talk(seconds: float) -> None:
+        """A new sentence about the same figures every half second."""
+        nonlocal said
+        for _ in range(round(seconds / 0.5)):
+            said += 1
+            await kit.say_words(8, start=(said * 8) % 16)
+            await kit.advance(0.5)
+
+    await talk(ttl_s - 0.5)
+    assert kit.outbox.of("composed") == [], "the waiting slide was taken back or offered again before its time"
+
+    await talk(1.5)
+    assert kit.outbox.of("composed") == [{"type": "composed", "offer": None}]
+    ran_out = kit.lines("composed")[-1]
+    assert ran_out["event"] == "expired" and ran_out["t"] > made_at + ttl_s
+    assert kit.director.rules.dismissed() == frozenset({"b-price", "b-speed"})
+    assert kit.director.rules.quiet_since() == ran_out["t"]
+
+    await talk(quiet_s - 2.0)
+    assert kit.outbox.of("composed") == [{"type": "composed", "offer": None}], "the slide came back during its quiet time"
+    held = kit.outbox.last("tick")["decision"]
+    assert held["action"] == "stay" and "ran out in the tray" in held["reason"]
+
+    await talk(3.0)
+    again = kit.outbox.last("composed")["offer"]
+    assert again is not None and again["blocks"] == ["b-price", "b-speed"], "after the quiet time the slide may be offered again"
+    events = kit.lines("composed")
+    assert [line["event"] for line in events] == ["offered", "expired", "offered"]
+    assert events[2]["t"] > ran_out["t"] + quiet_s
+
+    # The recording carries the moment the slide ran out, so a replay with the same settings decides the same.
+    same = replay_rules(kit.lines(), kit.deck, kit.settings)
+    assert (same.decisions_changed, same.diverged_at) == (0, None)
+
+
 async def test_accepting_an_offer_that_has_expired_brings_the_page_back_to_the_slide_on_screen(
     make: Callable[..., Kit],
 ) -> None:

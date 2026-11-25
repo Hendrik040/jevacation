@@ -135,7 +135,7 @@ Three things only the presenter does:
 
 - **Going back.** In talk mode no rule moves the deck to an earlier slide. A recap repeats the words of earlier slides, and that must not turn the deck back.
 - **Skipping far ahead.** In talk mode a rule jumps at most `other_reach` slides ahead. An opening that says what the talk will cover names many later slides.
-- **Saying no.** A composed slide the presenter dismissed stays out of the tray for a minute, and so does one that takes half or more of its blocks from it.
+- **Saying no.** A composed slide the presenter dismissed stays out of the tray for a minute, and so does one that takes half or more of its blocks from it. A slide that waited in the tray for 45 seconds without being accepted counts as dismissed too: the same blocks would still match, and it would be back at once with a fresh countdown.
 
 ## Commands
 

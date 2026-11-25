@@ -25,9 +25,12 @@ How a recording is walked
 The lines are taken in the order they were written, never sorted by time. A tick that was
 recorded with an error is a tick without an answer (`Rules.no_answer`). A tick whose answer
 arrived after the presenter had changed something was dropped when it was recorded (rule
-`stale`), so its answers are not read here either. `transcript` lines and the `offered` and
-`expired` notes about composed slides change nothing in the rules and are skipped: the rules
-make offers and let them expire by themselves.
+`stale`), so its answers are not read here either. `transcript` lines and the `offered` notes
+about composed slides change nothing in the rules and are skipped: the rules make offers by
+themselves. An `expired` note is replayed at its recorded time, because a slide that ran out
+counts as dismissed from that moment and the director may have found it too old between two
+ticks. The rules still check the age themselves, so with a longer `offer_ttl_s` the slide
+stays, and with a shorter one it left on an earlier tick.
 """
 
 from __future__ import annotations
@@ -382,6 +385,9 @@ class _Walk:
         if event == "dismissed":
             # The quiet time after a dismissal runs from the moment the presenter said no.
             rules.dismiss_offer(_time(line, number))
+        elif event == "expired":
+            # A slide that ran out counts as dismissed from the moment the director dropped it.
+            rules.expire_offer(_time(line, number))
         elif event == "accepted":
             self._accepted(rules, line, number)
 
@@ -391,7 +397,13 @@ class _Walk:
         waiting = rules.offer
         offer = rules.accept_offer(t)
         if offer is None:
-            if waiting is None and _held_back(rules, line.get("offer")):
+            if waiting is None and _held_back(rules, line.get("offer")) and rules.ran_out():
+                why = (
+                    "in the replay that slide or one much like it had run out in the tray (compose.offer_ttl_s had "
+                    "passed), and a slide that ran out stays out of the tray like a dismissed one "
+                    "(compose.dismiss_quiet_s had not passed)"
+                )
+            elif waiting is None and _held_back(rules, line.get("offer")):
                 why = (
                     "in the replay that slide was held out of the tray, because the presenter had dismissed "
                     "it or one much like it (compose.dismiss_quiet_s had not passed)"
@@ -427,7 +439,7 @@ class _Walk:
 
 
 def _held_back(rules: Rules, data: Any) -> bool:
-    """True when half or more of the recorded slide's blocks come from the slide the replay last saw dismissed."""
+    """True when half or more of the recorded slide's blocks come from the slide the replay last saw dismissed or run out."""
     recorded = _recorded_offer(data)
     if recorded is None or not recorded[0]:
         return False

@@ -535,14 +535,77 @@ def test_composed_lines_are_applied_in_order() -> None:
     assert result.replayed_rules == {"manual_hold": 1, "compose": 2, "stay": 5}
 
 
-def test_without_the_dismissal_the_slide_comes_back_as_soon_as_it_has_left_the_tray() -> None:
+def test_without_the_dismissal_the_slide_runs_out_and_then_stays_out_of_the_tray() -> None:
     lines = [line for line in composed_recording() if line.get("event") != "dismissed"]
     result = replay(lines)
-    # Nobody said no, so the slide waits out its 45 seconds, and the tick at 71 s offers it again at once.
-    # The tick at 72 s then finds the same slide waiting and offers nothing.
-    assert result.decisions_changed == 2
-    assert result.replayed_rules == {"manual_hold": 1, "compose": 2, "stay": 5}
-    assert result.diverged_at is None, "the slide the presenter accepts at 73 s is the same slide either way"
+    # Nobody said no, so the slide waits out its 45 seconds. The tick at 71 s finds it too old, and a slide
+    # that ran out counts as dismissed from that moment, so the tick at 72 s does not offer it either.
+    assert result.decisions_changed == 1
+    assert result.diverged_at == 73.0
+    assert result.divergence == (
+        "At 73.0 s (1:13) the recording showed a composed slide that the presenter accepted, but in the replay that "
+        "slide or one much like it had run out in the tray (compose.offer_ttl_s had passed), and a slide that ran "
+        'out stays out of the tray like a dismissed one (compose.dismiss_quiet_s had not passed), so the replay stayed on "intro".'
+    )
+    assert result.replayed == ()
+
+
+def ran_out_recording(expired_at: float | None) -> list[Line]:
+    """A slide nobody accepted. The director dropped it between two ticks, half a second after its 45 seconds."""
+    asked = ASKED_ABOUT_BLOCKS
+    first_offer, second_offer = {**OFFER, "made_at": 9.0}, {**OFFER, "made_at": 114.75}
+    lines = [
+        meta(),
+        mode(1.0, "qa"),
+        tick(1, 7.0, "intro", asked, "stay", "stay", mode="qa"),
+        tick(2, 8.0, "intro", asked, "stay", "stay", mode="qa"),
+        tick(3, 9.0, "intro", asked, "offer_composed", "compose", mode="qa", offer=first_offer),
+        composed(9.0, "offered", first_offer),
+        composed(54.5, "expired", first_offer),
+        # Exactly 60 seconds after the slide ran out it still stays away. A quarter of a second later it is offered again.
+        tick(4, 114.5, "intro", asked, "stay", "stay", mode="qa"),
+        tick(5, 114.75, "intro", asked, "offer_composed", "compose", mode="qa", offer=second_offer),
+        composed(114.75, "offered", second_offer),
+        composed(115.5, "accepted", second_offer),
+        show(115.5, "composed", "composed"),
+    ]
+    if expired_at is None:
+        return [line for line in lines if line.get("event") != "expired"]
+    next(line for line in lines if line.get("event") == "expired")["t"] = expired_at
+    return lines
+
+
+def test_a_slide_that_ran_out_between_two_ticks_is_quiet_from_the_recorded_moment() -> None:
+    """The director drops a slide that is too old without waiting for a tick, and the quiet time runs from then."""
+    result = replay(ran_out_recording(54.5))
+    assert (result.ticks, result.decisions_changed, result.diverged_at) == (5, 0, None)
+    assert result.replayed == result.recorded == (Shown(115.5, "composed", "composed", ""),)
+
+
+def test_without_its_expired_note_the_same_recording_is_quiet_from_the_next_tick_instead() -> None:
+    """The control for the test above: the note is what carries the moment the slide ran out."""
+    result = replay(ran_out_recording(None))
+    # The tick at 114.5 s is the first to find the slide too old, so the quiet time starts there
+    # and the tick at 114.75 s offers nothing.
+    assert result.decisions_changed == 1
+    assert result.diverged_at == 115.5 and "had run out in the tray" in result.divergence
+
+
+def test_an_expired_note_drops_nothing_while_the_replayed_setting_keeps_the_slide() -> None:
+    """With a longer `offer_ttl_s` the slide is still waiting at the recorded moment, so it stays and can be accepted."""
+    lines = ran_out_recording(54.5)[:7] + [composed(60.0, "accepted", {**OFFER, "made_at": 9.0}), show(60.0, "composed", "composed")]
+    as_recorded = replay(lines)
+    assert as_recorded.diverged_at == 60.0 and "had run out in the tray" in as_recorded.divergence
+    longer = replay(lines, compose={"offer_ttl_s": 90.0})
+    assert longer.diverged_at is None
+    assert longer.replayed == (Shown(60.0, "composed", "composed", ""),)
+
+
+def test_an_expired_note_without_a_time_cannot_be_replayed() -> None:
+    lines = ran_out_recording(54.5)
+    del next(line for line in lines if line.get("event") == "expired")["t"]
+    with pytest.raises(ReplayError, match="Line 7"):
+        replay(lines)
 
 
 def test_the_quiet_time_after_a_dismissal_is_a_setting_the_replay_can_try() -> None:
@@ -557,8 +620,9 @@ def test_the_quiet_time_after_a_dismissal_is_a_setting_the_replay_can_try() -> N
 
     none = replay(composed_recording(), compose={"dismiss_quiet_s": 0.0})
     # With no quiet time the slide is back on the first tick after the dismissal, as it was before
-    # the setting existed. It is then 59 seconds old at 71 s, leaves the tray, and comes back at once.
-    assert none.decisions_changed == 3
+    # the setting existed. It is then 59 seconds old at 71 s and runs out there. A quiet time of
+    # zero still holds on that same tick, so the slide is offered again at 72 s, as in the recording.
+    assert none.decisions_changed == 1
     assert none.replayed_rules == {"manual_hold": 1, "compose": 3, "stay": 4}
     assert none.diverged_at is None
 

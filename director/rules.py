@@ -40,6 +40,9 @@ Three things only the presenter does
 - Saying no. A composed slide the presenter dismissed is not offered again for
   `dismiss_quiet_s`, and neither is one that takes half or more of its blocks from it:
   otherwise it would be back in the tray on the next tick, because the same blocks still match.
+  A slide that waited in the tray for `offer_ttl_s` without being accepted counts as dismissed
+  at that moment, for the same reason: without that the tray would empty and fill again with
+  the same slide and a fresh countdown for as long as the blocks match.
 """
 
 from __future__ import annotations
@@ -111,7 +114,8 @@ RULES: tuple[Rule, ...] = (
         ("qa",),
         "No slide's started is above no_slide_above and at least blocks_min blocks were at or above "
         "block_about on block_ticks ticks in a row: put a composed slide in the tray, unless the "
-        "presenter dismissed that slide or one much like it within dismiss_quiet_s.",
+        "presenter dismissed that slide or one much like it, or let it run out in the tray, within "
+        "dismiss_quiet_s.",
     ),
     Rule("stay", ("talk", "qa"), "Nothing is clear enough to change the slide: stay."),
 )
@@ -198,6 +202,7 @@ class Rules:
         self._point_ids = {point.id for slide in deck.slides for point in slide.points}
         self._dismissed: frozenset[str] = frozenset()
         self._dismissed_at: float | None = None
+        self._ran_out = False  # the remembered slide was not dismissed by a key: it ran out in the tray
 
     # ------------------------------------------------------------------ reading
 
@@ -219,12 +224,21 @@ class Rules:
         return bool(must) and all(point_id in self.covered for point_id in must)
 
     def dismissed(self) -> frozenset[str]:
-        """The blocks of the composed slide the presenter last dismissed.
+        """The blocks of the composed slide the presenter last dismissed or let run out in the tray.
 
-        Empty when nothing was dismissed, and again once a tick or a failed request has found the
+        Empty when there was none, and again once a tick or a failed request has found the
         quiet time over.
         """
         return self._dismissed
+
+    def ran_out(self) -> bool:
+        """True when the slide in `dismissed()` was not dismissed with a key but ran out in the tray."""
+        return bool(self._dismissed) and self._ran_out
+
+    def quiet_since(self) -> float | None:
+        """When the quiet time of the slide in `dismissed()` began. None when no slide is remembered,
+        and for a dismissal that came without a time until the next tick gives it one."""
+        return self._dismissed_at if self._dismissed else None
 
     def hold_left(self, now: float) -> float:
         """Seconds until automatic changes resume after a key press. Zero when there is no hold."""
@@ -319,14 +333,25 @@ class Rules:
         self.offer = None
         self._dismissed = frozenset(offer.blocks)
         self._dismissed_at = now
+        self._ran_out = False
         return True
 
     def expire_offer(self, now: float) -> bool:
-        """Drop a waiting composed slide that is older than `offer_ttl_s`. Returns True when one was dropped."""
-        if self.offer is not None and now - self.offer.made_at > self.settings.compose.offer_ttl_s:
-            self.offer = None
-            return True
-        return False
+        """Drop a waiting composed slide that is older than `offer_ttl_s`. Returns True when one was dropped.
+
+        A slide that ran out counts as dismissed from `now`: it, and any slide that takes half or
+        more of its blocks from it, stays out of the tray for `dismiss_quiet_s`. The same blocks
+        still match on the next tick, so without this the slide would be back at once with a
+        fresh countdown, and `offer_ttl_s` would only make the tray flicker.
+        """
+        offer = self.offer
+        if offer is None or now - offer.made_at <= self.settings.compose.offer_ttl_s:
+            return False
+        self.offer = None
+        self._dismissed = frozenset(offer.blocks)
+        self._dismissed_at = now
+        self._ran_out = True
+        return True
 
     def set_mode(self, mode: Mode, now: float) -> str | None:
         """Switch between talk and Q&A mode. Returns a slide id when the page has to show another slide.
@@ -391,9 +416,10 @@ class Rules:
         elif now - self._dismissed_at > self.settings.compose.dismiss_quiet_s:
             self._dismissed = frozenset()
             self._dismissed_at = None
+            self._ran_out = False
 
     def _like_dismissed(self, offer: ComposedOffer) -> bool:
-        """True when half or more of the slide's blocks come from the slide the presenter dismissed."""
+        """True when half or more of the slide's blocks come from the slide that was dismissed or ran out."""
         if not self._dismissed or not offer.blocks:
             return False
         shared = sum(1 for block_id in offer.blocks if block_id in self._dismissed)
@@ -591,12 +617,12 @@ class Rules:
             assert self.offer is not None
             offer = replace(offer, blocks=self.offer.blocks, made_at=self.offer.made_at)
         if self._like_dismissed(offer):
+            how = "that composed slide ran out in the tray" if self.ran_out() else "you dismissed that composed slide"
             # The evidence tells this stay apart from a plain one, for a report or a recording.
             return Decision(
                 "stay",
                 "stay",
-                "Prepared blocks fit what was just said, but you dismissed that composed slide a moment ago, "
-                "so it stays out of the tray.",
+                f"Prepared blocks fit what was just said, but {how} a moment ago, so it stays out of the tray.",
                 evidence={"blocks": float(len(offer.blocks)), "top_slide": top_slide, "held_back": 1.0},
             )
         return Decision(

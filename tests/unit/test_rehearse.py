@@ -497,7 +497,29 @@ async def test_a_composed_slide_held_back_after_a_dismissal_is_reported_as_held_
     line = text[text.index(SPEED_COUNT["ask"]) :]
     assert "got no composed slide, because the rules held one back (blocks b-speed, b-count)" in line
     assert "dismiss_quiet_s" in line and "got nothing" not in line
-    assert "1 question got no composed slide because the rehearsal had just dismissed one much like it" in text
+    assert "1 question got no composed slide because the rehearsal had just dismissed one much like it, or let it run out" in text
+    assert "or had let it run out, and such a slide stays out of the tray for 60 s (compose.dismiss_quiet_s)" in line
+
+
+async def test_a_slide_that_ran_out_during_a_question_does_not_decide_the_next_question() -> None:
+    """The rules keep a slide that ran out away like a dismissed one, and the rehearsal waits that quiet time out too."""
+    settings = quick(compose={"offer_ttl_s": 0.5})
+    report = await rehearse(script_of(INTRO, PRICE, qa=[SPEED_LIMIT, SPEED_COUNT]), settings, qa=True)
+    first, second = report.qa
+    assert first.ok and first.offered_blocks == ("b-speed", "b-limit")
+    assert second.ok and second.offered_blocks == ("b-speed", "b-count"), format_report(report)
+    assert second.held_back == ()
+
+
+async def test_a_slide_that_ran_out_is_named_when_a_quick_next_question_is_held_back() -> None:
+    settings = quick(compose={"offer_ttl_s": 0.5})
+    report = await rehearse(script_of(INTRO, PRICE, qa=[SPEED_LIMIT, SPEED_COUNT]), settings, qa=True, qa_gap_s=13.0)
+    first, second = report.qa
+    assert first.ok and not second.ok
+    assert second.held_back == ("b-speed", "b-count")
+    # The quiet time is counted from the tick on which the first slide ran out, during the first question.
+    assert second.held_after_s is not None and 13.0 < second.held_after_s < report.dismiss_quiet_s
+    assert "or had let it run out" in format_report(report)
 
 
 async def test_with_no_quiet_time_the_quick_second_question_gets_its_slide() -> None:

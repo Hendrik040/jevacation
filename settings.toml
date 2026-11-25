@@ -87,8 +87,8 @@ price_per_million_input_tokens_usd = 0.042
 [compose]
 # A composed slide never carries more than this many blocks.
 max_blocks = 4
-# A composed slide that is not accepted leaves the tray after this long.
+# A composed slide that is not accepted leaves the tray after this long, and then counts as dismissed.
 offer_ttl_s = 45.0
-# After you dismiss a composed slide it is not offered again for this long, and neither is a slide
-# that takes half or more of its blocks from it.
+# After you dismiss a composed slide, or let it run out in the tray, it is not offered again for
+# this long, and neither is a slide that takes half or more of its blocks from it.
 dismiss_quiet_s = 60.0

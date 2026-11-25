@@ -92,7 +92,10 @@ says that the slide was held back, with its blocks and how long after the dismis
 question counts as not ok. It never reports such a question as "nothing".
 
 One difference from `Director.run`: a composed slide that nobody accepts leaves the tray on
-the next tick after `compose.offer_ttl_s`, not on the half second in between.
+the next tick after `compose.offer_ttl_s`, not on the half second in between. A slide that ran
+out counts as dismissed from that tick, and the rehearsal treats it as it treats its own
+dismissals: it waits out that quiet time too before the next question, and names it when a
+slide is held back.
 
 Real time
 ---------
@@ -983,6 +986,10 @@ class _Run:
         self._errors_in_row = 0
         self._failing_since = None
         if self._in_qa:
+            # A slide that ran out on this tick started a quiet time that the rehearsal did not start itself.
+            since = self.director.rules.quiet_since()
+            if since is not None and (self.last_dismissed_at is None or since > self.last_dismissed_at):
+                self.last_dismissed_at = since
             held = self._held_back(record)
             if held:
                 self.held.append((record.t, held))
@@ -1268,7 +1275,7 @@ def _qa_line(result: QaResult, quiet_s: float) -> str:
             f"  {mark}  {result.ask}\n          expected {expected}; "
             "got no composed slide, because the rules held one back "
             f"(blocks {', '.join(result.held_back)}). The rehearsal had dismissed a composed slide with half or more "
-            f"of the same blocks {when}, and a dismissed slide stays out of the tray for {quiet_s:g} s "
+            f"of the same blocks {when}, or had let it run out, and such a slide stays out of the tray for {quiet_s:g} s "
             f"(compose.dismiss_quiet_s) ({ticks})."
         )
     got = " and ".join(happened) if happened else "nothing"
@@ -1369,7 +1376,7 @@ def format_report(report: RehearsalReport) -> str:
         if held:
             summary += (
                 f" {_plural(held, 'question', 'questions')} got no composed slide because the rehearsal had just "
-                "dismissed one much like it (see below)."
+                "dismissed one much like it, or let it run out (see below)."
             )
         lines.append(summary)
         for result in report.qa:

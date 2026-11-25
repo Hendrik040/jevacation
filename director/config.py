@@ -120,10 +120,10 @@ class Compose:
     max_blocks: int = 4
     """A composed slide never carries more than this many blocks."""
     offer_ttl_s: float = 45.0
-    """A composed slide that is not accepted leaves the tray after this long."""
+    """A composed slide that is not accepted leaves the tray after this long, and then counts as dismissed."""
     dismiss_quiet_s: float = 60.0
-    """After the presenter dismisses a composed slide, that slide is not offered again for this long,
-    and neither is a slide that takes half or more of its blocks from it."""
+    """After the presenter dismisses a composed slide, or lets it run out in the tray, that slide is not
+    offered again for this long, and neither is a slide that takes half or more of its blocks from it."""
 
 
 @dataclass(frozen=True)

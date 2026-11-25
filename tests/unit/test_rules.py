@@ -1808,8 +1808,10 @@ def test_a_slide_whose_blocks_keep_changing_places_still_leaves_the_tray_after_o
         r.tick(swapped if step % 2 else answers(blocks=TWO_STATS), T0 + step)
         assert r.offer is first
     d = r.tick(answers(blocks=TWO_STATS), T0 + 5.5)
-    assert r.offer is not first, "After offer_ttl_s the first offer is gone."
-    assert d.offer is not None and d.offer.made_at == T0 + 5.5, "What is offered then is a new offer."
+    assert r.offer is None, "After offer_ttl_s the offer is gone."
+    assert outcome(d) == ("stay", "stay", None) and d.offer is None, (
+        "The same blocks still match, but a slide that ran out is not put back with a fresh countdown."
+    )
 
 
 def test_the_same_blocks_shown_in_another_order_are_the_slide_on_screen() -> None:
@@ -1866,6 +1868,87 @@ def test_expire_offer_with_nothing_waiting_does_nothing() -> None:
     r = new("price", "qa")
     assert r.expire_offer(T0) is False and r.expire_offer(1e12) is False
     assert r.offer is None
+    assert r.dismissed() == frozenset() and r.quiet_since() is None
+
+
+@pytest.mark.parametrize("how", ["expire_offer", "tick", "no_answer", "accept_offer"])
+def test_a_composed_slide_that_ran_out_counts_as_dismissed_from_that_moment(how: str) -> None:
+    """Otherwise the same slide is back on the next tick with a fresh countdown, for as long as its blocks match."""
+    r = new("price", "qa", compose={"offer_ttl_s": 10.0, "dismiss_quiet_s": 20.0})
+    offered(r)
+    out = T0 + 10.5
+    assert r.dismissed() == frozenset() and r.quiet_since() is None, "A waiting slide is not a dismissed one."
+    if how == "expire_offer":
+        assert r.expire_offer(out) is True
+    elif how == "tick":
+        assert outcome(r.tick(answers(blocks=TWO_STATS), out)) == ("stay", "stay", None)
+    elif how == "no_answer":
+        r.no_answer(out)
+    else:
+        assert r.accept_offer(out) is None, "A slide that ran out cannot be accepted any more."
+    assert r.offer is None
+    assert r.dismissed() == frozenset({"b-price", "b-speed"}) and r.quiet_since() == out
+    assert r.ran_out() is True
+
+    # A failed request sets the counts back to zero, so the blocks have to match on three ticks again.
+    quiet = [r.tick(answers(blocks=TWO_STATS), out + after) for after in (0.5, 1.0, 1.5, 10.0, 20.0)]
+    assert [outcome(d) for d in quiet] == [("stay", "stay", None)] * 5, "The slide came back during its quiet time."
+    assert r.offer is None
+    again = r.tick(answers(blocks=TWO_STATS), above(out + 20.0))
+    assert outcome(again) == ("offer_composed", "compose", None), "After dismiss_quiet_s the slide may be offered again."
+    assert again.offer is not None and again.offer.made_at == above(out + 20.0)
+    assert r.dismissed() == frozenset() and r.quiet_since() is None and r.ran_out() is False
+
+
+def test_a_slide_at_exactly_offer_ttl_s_has_not_run_out_and_starts_no_quiet_time() -> None:
+    r = new("price", "qa", compose={"offer_ttl_s": 10.0})
+    offer = offered(r).offer
+    assert r.expire_offer(T0 + 10.0) is False
+    assert r.offer is offer and r.dismissed() == frozenset() and r.quiet_since() is None
+
+
+def test_the_reason_says_that_the_slide_ran_out_and_not_that_it_was_dismissed() -> None:
+    r = new("price", "qa", compose={"offer_ttl_s": 10.0})
+    offered(r)
+    assert r.expire_offer(T0 + 11) is True
+    d = r.tick(answers(blocks=TWO_STATS), T0 + 12)
+    assert outcome(d) == ("stay", "stay", None)
+    assert "ran out in the tray" in d.reason and "dismissed" not in d.reason
+    assert not any(dash in d.reason for dash in DASHES)
+    assert d.evidence == {"blocks": 2.0, "top_slide": 0.0, "held_back": 1.0}
+
+
+def test_a_dismissal_after_a_slide_ran_out_is_named_as_a_dismissal_again() -> None:
+    """The reason always names what happened to the slide that is remembered now."""
+    r = new("price", "qa", compose={"offer_ttl_s": 10.0, "dismiss_quiet_s": 30.0})
+    offered(r)
+    assert r.expire_offer(T0 + 11) is True
+    other = {"b-maths": 0.9, "b-count": 0.8}
+    assert repeat(r, answers(blocks=other), 3, end=T0 + 15)[-1].rule == "compose"
+    assert r.ran_out() is True
+    assert r.dismiss_offer(T0 + 16) is True
+    assert r.dismissed() == frozenset({"b-maths", "b-count"}) and r.quiet_since() == T0 + 16
+    assert r.ran_out() is False
+    d = repeat(r, answers(blocks=other), 3, end=T0 + 20)[-1]
+    assert "you dismissed" in d.reason and "ran out" not in d.reason
+
+
+def test_a_slide_much_like_the_one_that_ran_out_stays_out_and_another_slide_does_not() -> None:
+    r = new("price", "qa", compose={"offer_ttl_s": 10.0})
+    offered(r)
+    assert r.expire_offer(T0 + 11) is True
+    half_old = {"b-price": 0.9, "b-limit": 0.8}
+    assert [outcome(d) for d in repeat(r, answers(blocks=half_old), 3, end=T0 + 15)] == [("stay", "stay", None)] * 3
+    another = {"b-maths": 0.9, "b-count": 0.8}
+    assert repeat(r, answers(blocks=another), 3, end=T0 + 19)[-1].rule == "compose"
+
+
+def test_leaving_qa_mode_empties_the_tray_without_starting_a_quiet_time() -> None:
+    """Only a slide that ran out or was dismissed is remembered. A mode change is neither."""
+    r = new("price", "qa")
+    offered(r)
+    r.set_mode("talk", T0 + 1)
+    assert r.offer is None and r.dismissed() == frozenset() and r.quiet_since() is None
 
 
 def test_accepting_shows_the_composed_slide_and_starts_the_hold() -> None:

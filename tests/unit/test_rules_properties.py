@@ -39,6 +39,9 @@ model only allows slides in reach, and one test watches whole sessions in which 
 A composed slide the presenter dismissed stays
 out of the tray for `dismiss_quiet_s`, and so does one that takes half or more of its blocks from
 it: the observer checks every offer, and a boundary test hits the end of the quiet time exactly.
+A slide that ran out in the tray after `offer_ttl_s` counts as dismissed at the moment the rules
+find it too old, on a tick, a failed request, an accept or an expiry check, and the observer notes
+it down at each of them.
 
 The numbers. Probabilities are drawn from a short list that holds every threshold a test can set,
 the nearest float below it and the nearest float above it. Times and timers are multiples of a
@@ -555,9 +558,9 @@ class Session:
         self.accepted_at: float | None = None
         """When a composed slide was last accepted."""
         self.dismissed: frozenset[str] = frozenset()
-        """The blocks of the composed slide the presenter last dismissed."""
+        """The blocks of the composed slide the presenter last dismissed or let run out in the tray."""
         self.dismissed_at: float | None = None
-        """When that slide was dismissed."""
+        """When that slide was dismissed or ran out."""
         self.last_deck_slide = self.start
         self.covered: set[str] = set()
         self.row: list[TickAnswers | None] = []
@@ -634,6 +637,14 @@ class Session:
             return None
         return waiting
 
+    def note_ran_out(self, waiting: ComposedOffer | None) -> None:
+        """Note down that the rules are about to find `waiting` too old: from now it counts as dismissed.
+
+        Called before every step in which the rules check the age of the waiting slide.
+        """
+        if waiting is not None and self.kept_offer(waiting) is None:
+            self.dismissed, self.dismissed_at = frozenset(waiting.blocks), self.now
+
     def quiet(self) -> frozenset[str]:
         """The blocks of a dismissed slide whose quiet time is still running. At exactly `dismiss_quiet_s` it still runs."""
         if self.dismissed_at is not None and self.now - self.dismissed_at <= self.cfg.compose.dismiss_quiet_s:
@@ -648,6 +659,7 @@ class Session:
         rules, deck, now, expect = self.rules, self.deck, self.now, self.expect
         t, timers = self.cfg.thresholds, self.cfg.timers
         before, mode, paused, waiting = rules.on_screen, rules.mode, rules.paused, rules.offer
+        self.note_ran_out(waiting)
         covered_before = set(rules.covered)
         nxt = deck.next_of(before) if mode == "talk" and before != COMPOSED else None
         p_next = a.started.get(nxt.id) if nxt is not None else None
@@ -952,6 +964,7 @@ class Session:
         """The request to Jev failed: nothing changes and every count goes back to zero."""
         rules, expect = self.rules, self.expect
         before, covered, waiting = rules.on_screen, set(rules.covered), rules.offer
+        self.note_ran_out(waiting)
         d = rules.no_answer(self.now)
         self.note(f"no answer gave {_decided(d)}")
         self.decisions.append(d)
@@ -1048,12 +1061,17 @@ class Session:
     def do_accept(self, _: Any = None) -> None:
         """The presenter accepts the composed slide in the tray, if one is waiting and not too old."""
         rules, expect = self.rules, self.expect
+        self.note_ran_out(rules.offer)
         before, waiting = rules.on_screen, self.kept_offer(self.rules.offer)
         got = rules.accept_offer(self.now)
         self.note(f"accept returned {'a composed slide' if got is not None else None}")
         expect(rules.offer is None, "After accept_offer the tray slot must be empty: the slide was shown or it was too old.")
         if waiting is None:
             expect(got is None and rules.on_screen == before, "accept_offer with nothing waiting must change nothing.")
+            expect(
+                rules.dismissed() in (frozenset(), self.dismissed),
+                "accept_offer on a slide that ran out must remember that slide and no other.",
+            )
             return
         expect(got == waiting, "accept_offer must return the composed slide that was waiting.")
         expect(rules.on_screen == COMPOSED and rules.showing == waiting, "An accepted composed slide must be on screen.")
@@ -1078,12 +1096,21 @@ class Session:
     def do_expire(self, _: Any = None) -> None:
         """A composed slide that is older than `offer_ttl_s` leaves the tray. At exactly that age it stays."""
         rules = self.rules
-        waiting = rules.offer
+        waiting, quiet_before = rules.offer, rules.dismissed()
         kept = self.kept_offer(waiting)
+        self.note_ran_out(waiting)
         dropped = rules.expire_offer(self.now)
         self.note(f"expire returned {dropped}")
         self.expect(dropped is (waiting is not None and kept is None), "expire_offer must return True exactly when it dropped a slide.")
         self.expect(rules.offer == kept, "expire_offer must drop a waiting slide only when it is older than offer_ttl_s.")
+        if dropped:
+            assert waiting is not None
+            self.expect(
+                rules.dismissed() == frozenset(waiting.blocks) and rules.quiet_since() == self.now,
+                "A slide that ran out must count as dismissed from the moment it was dropped.",
+            )
+        else:
+            self.expect(rules.dismissed() == quiet_before, "An expiry check that drops nothing must leave an earlier dismissal as it was.")
 
     def check_state(self) -> None:
         """What must hold at every moment of a session, whatever happened last."""
@@ -1096,7 +1123,7 @@ class Session:
         expect(rules.offer is None or rules.mode == "qa", "A composed slide is waiting in the tray outside Q&A mode.")
         expect(
             rules.dismissed() in (frozenset(), self.dismissed),
-            "dismissed() must be empty or the blocks of the slide the presenter last dismissed.",
+            "dismissed() must be empty or the blocks of the slide the presenter last dismissed or let run out.",
         )
         for offer in (rules.offer, rules.showing):
             if offer is not None:
@@ -1237,12 +1264,14 @@ QA_WALK = _walk(
         Step("tick", 1.0, 0),  # t=29
         Step("tick", 1.0, 0),  # t=30  offered again, on the new slide
         Step("expire", 45.0),  # t=75  exactly 45 seconds old: it stays
-        Step("expire", 0.25),  # t=75.25  older than 45 seconds: it leaves
-        Step("tick", 0.0, 0),  # the row was not broken, so it is offered again
-        Step("dismiss", 0.0),  # the presenter says no
-        Step("tick", 1.0, 0),  # t=76.25  the same blocks still match, and the slide stays out of the tray
-        Step("tick", 59.0, 0),  # t=135.25  exactly 60 seconds after the dismissal: still quiet
+        Step("expire", 0.25),  # t=75.25  older than 45 seconds: it leaves, and counts as dismissed from now
+        Step("tick", 0.0, 0),  # t=75.25  the same blocks still match, and the slide stays out of the tray
+        Step("tick", 60.0, 0),  # t=135.25  exactly 60 seconds after it ran out: still quiet
         Step("tick", 0.25, 0),  # t=135.5  the quiet time is over, the row was not broken: offered again
+        Step("dismiss", 0.0),  # the presenter says no
+        Step("tick", 1.0, 0),  # t=136.5  the same blocks still match, and the slide stays out of the tray
+        Step("tick", 59.0, 0),  # t=195.5  exactly 60 seconds after the dismissal: still quiet
+        Step("tick", 0.25, 0),  # t=195.75  the quiet time is over, the row was not broken: offered again
         Step("accept", 1.0),
         Step("mode", 1.0, "talk"),  # leaving Q&A on a composed slide goes back to price
         Step("mode", 1.0, "qa"),
@@ -1261,6 +1290,8 @@ QA_WALK_RULES = (
     "stay",
     "stay",
     "compose",
+    "stay",
+    "stay",
     "compose",
     "stay",
     "stay",
@@ -1301,7 +1332,7 @@ def test_every_step_of_a_random_session_keeps_the_promises_of_the_specification(
     the rule that fired. Covered points only grow.
     A composed slide waits only in Q&A mode, is built from blocks of the deck within both caps and its
     layout, and is never offered while half or more of its blocks belong to a slide the presenter
-    dismissed less than dismiss_quiet_s ago.
+    dismissed, or let run out in the tray, less than dismiss_quiet_s ago.
     """
     Session(scenario).play(scenario.steps)
 
@@ -1767,9 +1798,14 @@ def test_a_composed_slide_leaves_the_tray_only_when_it_is_older_than_its_lifetim
 
     rules, offer = offered()
     assert rules.expire_offer(t0 + lifetime + 0.25) is True and rules.offer is None
+    assert rules.dismissed() == frozenset(offer.blocks) and rules.quiet_since() == t0 + lifetime + 0.25
+    # The same blocks still match, but the slide that ran out is not put back with a fresh countdown.
+    back = [rules.tick(blocks, t0 + lifetime + 0.25 + 0.25 * step) for step in range(1, ticks + 3)]
+    assert [d.action for d in back] == ["stay"] * (ticks + 2) and rules.offer is None
 
     rules, offer = offered()
     assert rules.accept_offer(t0 + lifetime + 0.25) is None and rules.on_screen == "limits"
+    assert rules.dismissed() == frozenset(offer.blocks) and rules.quiet_since() == t0 + lifetime + 0.25
 
 
 @_profile(60)
