@@ -453,7 +453,7 @@ BLOCKS_RULES = [
     pytest.param(_item("blocks", 1, source=["Docs"]), ('"b-speed"', '"source" must be text'), id="source-list"),
     pytest.param(_item("blocks", 1, flag=True), ('"b-speed"', '"flag" must be text', "true"), id="flag-true"),
     pytest.param(_item("blocks", 1, colour="red"), ('"b-speed"', 'unknown key "colour"'), id="unknown-block-key"),
-    pytest.param(lambda data: data["headlines"].__setitem__(1, 4), ("headline 2", "must be an object"), id="headline-n"),
+    pytest.param(lambda data: data["headlines"].__setitem__(1, 4), ("headline 2", "must be an object"), id="headline"),
     pytest.param(lambda data: data["layouts"].__setitem__(1, []), ("layout 2", "must be an object"), id="layout-list"),
     pytest.param(_item("headlines", 1, id="h-numbers"), ("headline 2", "headline 1 already uses"), id="headline-twice"),
     pytest.param(_item("headlines", 1, id=""), ("headline 2", 'empty "id"'), id="headline-id-empty"),
