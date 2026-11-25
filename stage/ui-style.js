@@ -43,8 +43,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   column-gap: 28px; row-gap: 4px;
   padding: 6px 20px 4px;
 }
+/* The totals stand to the right of the badges and give way to them (ui-overlay.js, fitTotals). */
 .totals {
-  grid-column: 2 / 4; grid-row: 1; justify-self: end; align-self: center;
+  grid-column: 1 / 4; grid-row: 1; justify-self: end; align-self: center;
   font-family: var(--mono); font-size: 20px; color: var(--mute); white-space: nowrap;
 }
 .heard { grid-column: 1; grid-row: 2; overflow: hidden; }
@@ -77,7 +78,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .top.stale .heard .words, .top.stale .bars { opacity: 0.35; }
 
 /* ---------------------------------------------------------------- badges: top left, above the band */
-.pills { position: absolute; left: 20px; top: 6px; height: 30px; max-width: 1180px; display: flex; gap: 8px; align-items: center; }
+/* The row may take the whole width: the session totals to its right give way (ui-overlay.js, fitTotals). */
+.pills { position: absolute; left: 20px; top: 6px; height: 30px; max-width: 1880px; display: flex; gap: 8px; align-items: center; }
 .pill {
   height: 30px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap;
   font-size: 19px; font-weight: 600; letter-spacing: 0.02em;
@@ -88,12 +90,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   color: #111; font-size: 21px; font-weight: 800; text-transform: uppercase; border: 2px solid #111; flex: none;
 }
 .pill.offline { background: #D7263D; flex: none; }
+/* Short badges are never cut: "Tal" or "Pau" would say nothing. */
+.pill.mode, .pill.paused { flex: none; }
 .pill.mode.qa { background: var(--pink); color: #111; }
 .pill.paused { background: var(--warn); color: #111; }
-.pill.manual { background: #D7263D; display: block; line-height: 30px; max-width: 520px; flex: 0 1 auto; }
+/* Its text is fixed and short. The reason is in its title, and the decision in the band says what failed. */
+.pill.manual { background: #D7263D; flex: none; }
 /* The countdown must stay readable when the row is full: the microphone badge is the one that shrinks. */
 .pill.hold { background: #2F5D8C; font-family: var(--mono); flex: none; }
-.pill.mic { display: block; line-height: 30px; flex: 0 1 auto; max-width: 640px; }
+/* Its full text is at the bottom of the screen when the microphone fails (micNotice), so it may be cut, but not to nothing. */
+.pill.mic { display: block; line-height: 30px; flex: 0 1 auto; max-width: 640px; min-width: 190px; }
 .pill.mic.listening { background: #1B7F4D; }
 .pill.mic.warn { background: #7A5C00; }
 .pill.mic.error { background: #8C2F39; }

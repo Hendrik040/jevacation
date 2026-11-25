@@ -222,7 +222,13 @@ test("two pages on one director do not fight: the one that comes back without ke
     await a.keyboard.press("ArrowRight");
     await a.keyboard.press("ArrowRight");
     const from = mock.received.length;
-    mock.greet = [f.hello, f.show_hook, f.composed_none, f.status_ok];
+    // The director is on "hook" until a key moves it, and it greets a page with the slide it is on at
+    // that moment, as the real one does. So it does not matter which of the two pages is back first.
+    mock.keySlide = "";
+    mock.greet = () => {
+      const slide = mock.keySlide || "hook";
+      return [{ ...f.hello, on_screen: slide, deck_slide: slide }, { ...f.show_cover, slide }, f.composed_none, f.status_ok];
+    };
     mock.refuse(false);
     for (const page of pages) await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 9000 });
 

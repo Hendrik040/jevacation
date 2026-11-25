@@ -66,6 +66,7 @@ const LOAD_ID = makeLoadId();
  * a slide key could not be reported since then, and `keptSlide` counts the hellos after which the
  * page kept its own slide. `shownBy` says what put the slide on screen
  * ("rule", "key", "sync", ... as in a show's cause), and `answered` is the last tick that carried answers.
+ * `pendingShow` is the last show that arrived before the deck was drawn, kept until it can be applied.
  */
 const state = {
   ready: false,
@@ -101,6 +102,7 @@ const state = {
   instance: "",
   movedOffline: false,
   keptSlide: 0,
+  pendingShow: null,
   tick: null,
   answered: null,
   shownBy: "",
@@ -271,10 +273,18 @@ async function loadDeck() {
   // The slides themselves, and their copies in the tray.
   live = createLiveWindows([slidesBox, host]);
   state.ready = true;
-  // The director may have said which slide is up before the deck was here.
-  const wanted = state.hello && ids.includes(str(state.hello.on_screen)) ? str(state.hello.on_screen) : ids[0];
-  state.shownBy = "load";
-  showSlide(wanted);
+  // The director may have said which slide is up before the deck was here: in its hello, and in a
+  // show after it (a rule can fire while the deck loads). The last of these is the one that counts.
+  const pending = state.pendingShow;
+  state.pendingShow = null;
+  const said = [pending?.slide, state.hello?.on_screen, state.hello?.deck_slide].map(str).find((id) => ids.includes(id));
+  state.shownBy = pending && pending.slide === said ? pending.cause : "load";
+  showSlide(said || ids[0]);
+  // A composed slide that was up when this page was opened is drawn over its deck slide.
+  if (pending && pending.slide === COMPOSED) {
+    const html = pending.html || str(state.offer?.html) || state.composedHtml;
+    if (html && showComposed(html)) state.shownBy = pending.cause;
+  }
   render();
 }
 
@@ -301,6 +311,8 @@ function onClose() {
   // Keys pressed now are not sent, so there is nothing to wait for. Whether the next hello's slide
   // is obeyed depends on that director and on the keys pressed in between (see onHello).
   state.keysPending = 0;
+  // A show that was waiting for the deck came over the connection that is gone. The next hello says where the director is.
+  state.pendingShow = null;
   render();
 }
 
@@ -329,6 +341,7 @@ function onHello(message) {
   state.welcomed = true;
   state.instance = instance;
   state.movedOffline = false;
+  state.pendingShow = null;
   state.versionError = null;
   state.synced = true;
   state.offline = false;
@@ -356,7 +369,16 @@ function onHello(message) {
     navigate("goto", state.deckSlide);
     return;
   }
-  if (state.ready && state.slides.includes(str(message.on_screen)) && showSlide(message.on_screen)) state.shownBy = "sync";
+  // While a composed slide is up, the hello names the deck slide under it, and the show that follows
+  // this hello draws the composed one.
+  const under = [message.on_screen, message.deck_slide].map(str).find((id) => state.slides.includes(id));
+  if (state.ready && under) {
+    if (str(message.on_screen) === COMPOSED && state.slide === COMPOSED) {
+      // A composed slide is up here too. It stays until that show, so nothing flickers, and only
+      // the deck slide under it is set right: the slide keys move from there.
+      state.deckSlide = under;
+    } else if (showSlide(under)) state.shownBy = "sync";
+  }
   render();
 }
 
@@ -383,7 +405,11 @@ function keyWins(message) {
 
 function onShow(message) {
   const id = str(message.slide);
-  if (!state.ready) return;
+  if (!state.ready) {
+    // The deck is still loading. The show is kept and applied when the slides are drawn (loadDeck).
+    state.pendingShow = { slide: id, html: str(message.html), cause: str(message.cause) };
+    return;
+  }
   if (keyWins(message)) {
     state.ignoredShows += 1;
     return;
@@ -638,6 +664,10 @@ function press(key) {
       closeTyping();
       return true;
     }
+    // A clicker sends PageDown and PageUp. A box of one line has no use for them, so they change
+    // the slide as always, and the box stays open. The arrow keys stay with the text in the box.
+    if (key === "PageDown") return navigate("next");
+    if (key === "PageUp") return navigate("prev");
     return false;
   }
   const letter = typeof key === "string" && key.length === 1 ? key.toLowerCase() : key;

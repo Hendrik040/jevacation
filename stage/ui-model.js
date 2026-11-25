@@ -118,11 +118,27 @@ export function verdictLine(tick, changed = "show") {
   return `rule: ${name} → stay`;
 }
 
-/** The line "+ N more slides under X. Ready to show:" from answers.started_rest. */
-export function restLine(tick) {
-  const rest = obj(obj(obj(tick).answers).started_rest);
-  const n = count(rest.count);
-  const bound = boundAbove(rest.max);
+/**
+ * The line "+ N more slides under X. Ready to show:" for a window that lists `rows`.
+ *
+ * The director names its leading slides in answers.started and sums up all the others in
+ * answers.started_rest. A window shows fewer rows than the director names. So the named slides
+ * that the window leaves out are counted here as well, and X is above the highest probability of
+ * every slide that is not shown. A row whose slide the director did not name (the next slide can
+ * rank below the leaders) is one of the summed-up slides, and it is taken out of their number.
+ * Without `rows`, every named slide counts as shown.
+ */
+export function restLine(tick, rows) {
+  const answers = obj(obj(tick).answers);
+  const rest = obj(answers.started_rest);
+  const named = list(answers.started).map(obj);
+  const shown = rows === undefined ? null : new Set(list(rows).map((row) => str(obj(row).slide)));
+  const hidden = shown ? named.filter((entry) => !shown.has(str(entry.slide))) : [];
+  const names = new Set(named.map((entry) => str(entry.slide)));
+  const asked = shown ? list(rows).map(obj).filter((row) => row.role !== "current" && !names.has(str(row.slide))) : [];
+  const n = Math.max(0, count(rest.count) - asked.length) + hidden.length;
+  const highest = [rest.max, ...hidden.map((entry) => entry.p)].map(num).filter((p) => p !== null);
+  const bound = boundAbove(highest.length ? Math.max(...highest) : null);
   if (n === 0) return "Every slide asked about is listed. Ready to show:";
   const slides = n === 1 ? "slide" : "slides";
   if (bound === null) return `+ ${n} more ${slides}. Ready to show:`;

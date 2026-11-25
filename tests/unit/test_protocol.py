@@ -632,12 +632,22 @@ def _hello(**overrides: Any) -> dict[str, Any]:
 def test_hello_has_exactly_the_documented_fields() -> None:
     message = _hello()
     assert set(message) == {
-        "type", "version", "instance", "jev", "model", "mode", "paused", "on_screen", "slides", "vocabulary", "settings",
-        "rules",
+        "type", "version", "instance", "jev", "model", "mode", "paused", "on_screen", "deck_slide", "slides",
+        "vocabulary", "settings", "rules",
     }
     assert message["type"] == "hello"
     assert message["version"] == protocol.VERSION == 1
     assert _strict(message) == message, "hello must hold only plain JSON values"
+
+
+def test_hello_names_the_deck_slide_also_while_a_composed_slide_is_up() -> None:
+    """A page that connects while a composed slide is up needs the deck slide under it for its slide keys."""
+    assert _hello(on_screen="limits")["deck_slide"] == "limits"
+    assert _hello(on_screen="composed", deck_slide="types")["deck_slide"] == "types"
+    assert _hello(on_screen="limits", deck_slide="limits")["deck_slide"] == "limits"
+    # Left out while a composed slide is up, it is the first slide of the deck: always a slide the page has.
+    message = _hello(on_screen="composed")
+    assert (message["on_screen"], message["deck_slide"]) == ("composed", "intro")
 
 
 def test_hello_names_the_run_of_the_director_as_given() -> None:

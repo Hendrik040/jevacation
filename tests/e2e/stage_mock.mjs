@@ -100,17 +100,21 @@ function sendFile(response, root, relative) {
  * Options: `stt` is "fake" (the stand-in adapter, the default), "missing" (404) or "real" (the
  * colleague's adapters from stage/stt/, for tests that replace the browser's recognition instead);
  * `greet` is the list of messages sent in answer to the page's hello (default: hello, a show of
- * the cover, an empty composed slot and an ok status), or null to answer nothing;
+ * the cover, an empty composed slot and an ok status), a function that returns that list at the
+ * moment of the hello (it can use `keySlide`, the slide of the last key the mock received, to say
+ * where a real director would be by then), or null to answer nothing;
  * `ackKeys` (default true) answers every key message at once with a show of cause "key", sent to
- * every page that is connected, as the real director does (director/loop.py, on_key).
+ * every page that is connected, as the real director does (director/loop.py, on_key);
+ * `holdDeck` (default false) keeps every request for the deck waiting until `releaseDeck()`, for
+ * tests of what arrives while the deck loads (open such a page with `openStage`'s `ready: false`).
  *
  * The result has `url`, `received` (every message from the page, parsed, in order), `hellos`
  * (how many times a page said hello), `greet` (replaceable), `send(message)`,
  * `waitFor(test, ms)` (the first received message, from `after` on, for which `test` is true),
  * `sendRaw(text)`, `drop()` (close every socket), `refuse(on)` (refuse new sockets; the time of
  * every refused attempt is kept in `attempts`), `pages()`, `holdAcks()` (keep the answers to
- * keys back, to send other messages before them), `releaseAcks()` (send the answers kept back)
- * and `close()`.
+ * keys back, to send other messages before them), `releaseAcks()` (send the answers kept back),
+ * `releaseDeck()` (answer the requests for the deck that `holdDeck` kept waiting) and `close()`.
  */
 export async function startMock(options = {}) {
   const f = fixtures();
@@ -128,6 +132,9 @@ export async function startMock(options = {}) {
     ackKeys: options.ackKeys !== false,
     holding: false,
     held: [],
+    deckHeld: options.holdDeck === true,
+    deckWaiting: [],
+    keySlide: "",
   };
   const sockets = new Set();
   const waiters = new Set();
@@ -137,8 +144,12 @@ export async function startMock(options = {}) {
     const route = decodeURIComponent(url.pathname);
     if (route === "/") return sendFile(response, stageDir, "index.html");
     if (route === "/api/deck") {
-      response.writeHead(200, { "Content-Type": TYPES[".json"], "Cache-Control": "no-cache" });
-      return response.end(JSON.stringify(payload));
+      const answer = () => {
+        response.writeHead(200, { "Content-Type": TYPES[".json"], "Cache-Control": "no-cache" });
+        response.end(JSON.stringify(payload));
+      };
+      if (mock.deckHeld) return void mock.deckWaiting.push(answer);
+      return answer();
     }
     if (route === "/stage/stt/index.js" && options.stt !== "real") {
       if ((options.stt || "fake") === "missing") {
@@ -176,11 +187,13 @@ export async function startMock(options = {}) {
           mock.hellos += 1;
           // Counted from the page's hello on, like the page counts what it received on this connection.
           mock.sent = 0;
-          for (const reply of mock.greet || []) {
+          for (const reply of (typeof mock.greet === "function" ? mock.greet() : mock.greet) || []) {
             ws.send(JSON.stringify(reply));
             mock.sent += 1;
           }
         }
+        // The slide of the last key, for a greeting that says where the director is by now.
+        if (message.type === "key" && typeof message.slide === "string") mock.keySlide = message.slide;
         if (message.type === "key" && mock.ackKeys) {
           const ack = { type: "show", slide: message.slide, cause: "key", rule: "", reason: "", t: 0 };
           if (mock.holding) mock.held.push(ack);
@@ -210,6 +223,10 @@ export async function startMock(options = {}) {
   mock.releaseAcks = () => {
     mock.holding = false;
     for (const ack of mock.held.splice(0)) mock.send(ack);
+  };
+  mock.releaseDeck = () => {
+    mock.deckHeld = false;
+    for (const answer of mock.deckWaiting.splice(0)) answer();
   };
   mock.drop = () => {
     for (const ws of sockets) ws.terminate();
@@ -263,14 +280,19 @@ export async function loadChromium() {
 }
 
 /**
- * Open the stage page of `mock` in a new browser page and wait until the deck is loaded.
+ * Open the stage page of `mock` in a new browser page and wait until the deck is loaded
+ * (unless `ready` is false) and the director's hello was taken (unless `synced` is false).
  * `query` is added to the address (for example "?stt=whisper"). Requests to other hosts (the web
  * fonts) are answered at once with an empty stylesheet, so no test waits for the network. `init` is a function run in the
  * page before any of its own scripts (for example to replace the browser's speech recognition).
  * Returns the Playwright page, with `page.errors` holding every uncaught error of the page and
  * `page.problems` every console error, failed request and error answer from the mock.
  */
-export async function openStage(browser, mock, { query = "", width = 1920, height = 1080, synced = true, init = null } = {}) {
+export async function openStage(
+  browser,
+  mock,
+  { query = "", width = 1920, height = 1080, synced = true, init = null, ready = true } = {},
+) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   // Answered with nothing rather than refused: a refused request is logged as an error, and no
   // scenario here may log one.
@@ -293,8 +315,9 @@ export async function openStage(browser, mock, { query = "", width = 1920, heigh
     if (response.status() >= 400) page.problems.push(`answer ${response.status()}: ${response.url()}`);
   });
   await page.goto(`${mock.url}/${query}`);
-  await page.waitForFunction(() => window.__stage?.state.ready === true, null, { timeout: 10000 });
-  if (synced) await page.waitForFunction(() => window.__stage.state.synced === true, null, { timeout: 5000 });
+  // With `ready: false` the page is returned while its deck may still be loading (see `holdDeck`).
+  if (ready) await page.waitForFunction(() => window.__stage?.state.ready === true, null, { timeout: 10000 });
+  if (synced) await page.waitForFunction(() => window.__stage?.state.synced === true, null, { timeout: 5000 });
   return page;
 }
 

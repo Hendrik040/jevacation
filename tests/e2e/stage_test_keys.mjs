@@ -414,6 +414,41 @@ test("the typing box sends each line as a final typed transcript, and other keys
   });
 });
 
+test("a clicker changes the slide while the typing box is open, and the box keeps its text and its focus", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    const value = () => inUi(page, (root) => root.querySelector(".typebox input").value);
+    const focused = () => inUi(page, (root) => root.activeElement === root.querySelector(".typebox input"));
+    await page.keyboard.press("/");
+    await page.keyboard.type("what does it cost");
+    assert.equal(await focused(), true);
+
+    // A clicker sends PageDown and PageUp.
+    await page.keyboard.press("PageDown");
+    const next = await mock.waitFor((m) => m.type === "key");
+    assert.deepEqual({ action: next.action, slide: next.slide }, { action: "next", slide: "hook" });
+    assert.equal(await stateOf(page, "slide"), "hook");
+    await page.keyboard.press("PageDown");
+    await mock.waitFor((m) => m.type === "key" && m.slide === "why");
+    await page.keyboard.press("PageUp");
+    const back = await mock.waitFor((m) => m.type === "key" && m.action === "prev");
+    assert.equal(back.slide, "hook");
+    assert.equal(await stateOf(page, "slide"), "hook");
+
+    assert.equal(await value(), "what does it cost", "the text in the box is untouched");
+    assert.equal(await focused(), true, "the box keeps the focus, so the line can be finished");
+    assert.equal(await stateOf(page, "typing"), true);
+
+    // The arrow keys, Home and End stay with the text in the box.
+    for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) await page.keyboard.press(key);
+    assert.equal(await stateOf(page, "slide"), "hook");
+    assert.equal(sentAfterHello(mock).filter((m) => m.type === "key").length, 3);
+
+    await page.keyboard.press("Enter");
+    const typed = await mock.waitFor((m) => m.type === "transcript");
+    assert.equal(typed.text, "what does it cost");
+  });
+});
+
 test("say() splits a very long text into messages the director accepts and loses nothing", async () => {
   await withStage(browser, {}, async (page, mock) => {
     const words = Array.from({ length: 1800 }, (_, i) => `word${i}`).join(" ");

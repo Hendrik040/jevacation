@@ -64,7 +64,7 @@ export function tickBody(tick, thresholds, outline) {
   return [
     node("p", "state", justSaidLine(tick, 80)),
     ...rows.map(answerRow),
-    node("p", "q", restLine(tick)),
+    node("p", "q", restLine(tick, rows)),
     tray,
     node("p", "verdict", verdictLine(tick, "swap to")),
   ];

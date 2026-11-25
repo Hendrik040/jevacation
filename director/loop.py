@@ -138,6 +138,7 @@ class Director:
                 simulated=self.jev.simulated,
                 model=self.model,
                 instance=self.instance,
+                deck_slide=self.rules.return_to,
             ),
             protocol.show(slide=self.rules.on_screen, cause="sync", t=now, html=self._showing_html()),
             self._waiting_message(now),

@@ -304,12 +304,20 @@ def hello(
     simulated: bool,
     model: str,
     instance: str,
+    deck_slide: str | None = None,
 ) -> dict[str, Any]:
     """The first message on every connection.
 
     `instance` is the name of this run of the director (`Director.instance`). It is the same in
     every hello of one director and different after a restart, which is how a page tells the two apart.
+
+    `deck_slide` is the last deck slide that was shown (`Rules.return_to`). It is `on_screen`, except
+    while a composed slide is up: then it is the deck slide under it, which a page that connects at
+    that moment needs for its slide keys. Left out, it is `on_screen` when that is a deck slide, and
+    the first slide of the deck otherwise (empty for a deck without slides).
     """
+    if deck_slide is None:
+        deck_slide = on_screen if deck.has_slide(on_screen) else deck.slides[0].id if deck.slides else ""
     return {
         "type": "hello",
         "version": VERSION,
@@ -319,6 +327,7 @@ def hello(
         "mode": mode,
         "paused": paused,
         "on_screen": on_screen,
+        "deck_slide": deck_slide,
         "slides": [
             {
                 "id": slide.id,

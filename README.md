@@ -166,17 +166,19 @@ Every command takes `--deck` and `--settings`, and `--help` lists the rest.
 | Escape | Close a box, or dismiss the composed slide that is waiting |
 | x | Dismiss the composed slide that is waiting |
 | m | Microphone on or off |
-| / | Type a line instead of saying it |
+| / | Type a line instead of saying it. PageDown and PageUp still change the slide while the box is open, so a clicker keeps working |
 | f | Full screen on or off. Holding Escape also leaves it |
 | ? | Show or hide the list of keys |
 
-The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. A page that loses its connection in the middle of a sentence goes on with that sentence when it is back, so nothing is heard twice. Speaker notes are cut out before anything is served, because the room sees this page.
+The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. That holds while a composed slide is up too: the page draws it again over the deck slide it was shown on, and the slide keys move from there. A slide change that arrives while the page is still loading the deck is kept and applied as soon as the slides are drawn. A page that loses its connection in the middle of a sentence goes on with that sentence when it is back, so nothing is heard twice. Speaker notes are cut out before anything is served, because the room sees this page.
+
+The badges at the top left say what the presenter has to know: the mode, a pause, the countdown after a slide key, the microphone, and "Manual mode: use the arrow keys" when Jev has stopped answering. The short ones are never cut. When many are up, the microphone badge is the one that is shortened (its whole message is at the bottom of the screen), and the session totals at the right shrink to the cost alone rather than be covered.
 
 If the director has to be started again in the middle of a talk, the page keeps the slide that is on screen and reports it, and the new director follows. The page does the same when a slide key was pressed while the director was away. The mode and the pause state are the new director's to say. It starts in talk mode and running, so press `q` again if the talk was in Q&A.
 
 In full screen that a page asked for, Chrome keeps Escape for itself: a press leaves full screen and the page never hears it. So when `f` turns full screen on, the page asks Chrome to let it have that key, which Chrome allows on localhost. A short Escape then closes a box or dismisses the composed slide, and holding Escape leaves full screen. Where the browser refuses, `x` still dismisses the composed slide.
 
-The windows on the slides `hook` and `fanout-live` show the last answers about the slide on screen. Until the first answers arrive, and right after a slide change, they say that they are waiting, and the band at the top does the same. They never show numbers that nobody measured. With `--simulate` their title reads "simulated, not jev".
+The windows on the slides `hook` and `fanout-live` show the last answers about the slide on screen. Until the first answers arrive, and right after a slide change, they say that they are waiting, and the band at the top does the same. They never show numbers that nobody measured. With `--simulate` their title reads "simulated, not jev". The window on `fanout-live` lists the slide on screen, the next one and the leading other one. Its line "+ N more slides under X" counts every other slide that was asked about, and X is above the highest probability among them.
 
 Speech-to-text has two engines behind one adapter (`stage/stt/`):
 

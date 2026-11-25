@@ -180,6 +180,103 @@ function honesty(page) {
   });
 }
 
+/** The badges that are on screen, each with its text, its box and whether its text is cut, and the same for the totals. */
+function badgeRow(page) {
+  return page.evaluate(() => {
+    const root = document.getElementById("jv-ui").shadowRoot;
+    const shown = (el) => Boolean(el) && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0;
+    const read = (el) => {
+      const r = el.getBoundingClientRect();
+      const name = el.tagName === "BUTTON" ? "listen" : el.className.replace("pill ", "").split(" ")[0];
+      return { name, text: el.textContent, left: r.left, right: r.right, cut: el.scrollWidth > el.clientWidth };
+    };
+    const totals = root.querySelector(".totals");
+    return {
+      pills: [...root.querySelectorAll(".pills > *")].filter(shown).map(read),
+      totals: shown(totals) && totals.textContent ? read(totals) : null,
+      band: root.querySelector(".top").getBoundingClientRect().right,
+    };
+  });
+}
+
+test("with many badges up, the short ones are never cut and the session totals give way instead of being covered", async () => {
+  await withStage(browser, {}, async (page, mock) => {
+    // A calm moment first: one badge for the mode, one for the microphone, and the whole totals line.
+    mock.send(f.show_hook);
+    mock.send(f.tick_stay);
+    await settle(page, mock);
+    let row = await badgeRow(page);
+    assert.deepEqual(row.pills.map((pill) => pill.name), ["mode", "mic", "listen"]);
+    assert.equal(row.totals.text, "session: 8 ticks (1 failed) · 9,630 tokens · about $0.0004");
+
+    // An outage: Jev stopped answering, the talk is paused, a slide key was just pressed, and the microphone failed.
+    const failed = "Chrome could not reach its speech service. Check the internet connection, then start listening again.";
+    await page.evaluate((detail) => {
+      window.__fakeStt = Object.assign(window.__fakeStt || { starts: 0, stops: 0, created: [] }, { failStart: true, failDetail: detail, failMessage: detail });
+    }, failed);
+    await page.keyboard.press("m");
+    await page.waitForFunction(() => window.__stage.state.mic.state === "error", null, { timeout: 4000 });
+    mock.send({ ...f.status_manual, paused: true });
+    mock.send(f.tick_hold);
+    await settle(page, mock);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForFunction(() => window.__stage.state.slide === "hook");
+    mock.send(f.tick_hold);
+    await settle(page, mock);
+
+    row = await badgeRow(page);
+    const texts = Object.fromEntries(row.pills.map((pill) => [pill.name, pill.text]));
+    assert.deepEqual(Object.keys(texts), ["mode", "paused", "manual", "hold", "mic", "listen"]);
+    assert.equal(texts.mode, "Talk");
+    assert.equal(texts.paused, "Paused");
+    assert.equal(texts.manual, "Manual mode: use the arrow keys");
+    assert.match(texts.hold, /^Keys hold changes: \d+ s$/);
+    for (const pill of row.pills) {
+      if (pill.name !== "mic") assert.equal(pill.cut, false, `the badge "${pill.text}" is shown whole`);
+    }
+    const mic = row.pills.find((pill) => pill.name === "mic");
+    assert.ok(mic.right - mic.left >= 190, "the microphone badge is cut, but not to nothing");
+    // The whole message of the microphone is at the bottom, where there is room for it.
+    assert.match(await page.evaluate(() => document.getElementById("jv-ui").shadowRoot.querySelector(".notice").textContent), /Chrome could not reach its speech service\./);
+
+    const end = Math.max(...row.pills.map((pill) => pill.right));
+    assert.ok(row.totals, "the totals are still there, in a shorter form");
+    assert.ok(row.totals.left > end, `the totals (from ${row.totals.left}) start after the last badge (to ${end})`);
+    assert.ok(row.totals.right <= row.band, "the totals end inside the band");
+    assert.equal(row.totals.cut, false);
+    assert.match(row.totals.text, /about \$0\.0005$/);
+    assert.notEqual(row.totals.text, "session: 9 ticks (1 failed) · 10,800 tokens · about $0.0005", "the long form would not fit here");
+
+    // When the badges go, the whole line comes back.
+    mock.send(f.status_ok);
+    await settle(page, mock);
+    await page.keyboard.press("m");
+    await page.evaluate(() => { window.__fakeStt.failStart = false; });
+    await page.waitForFunction(() => window.__stage.state.holdUntil < performance.now(), null, { timeout: 15000 });
+    mock.send(f.tick_stay);
+    await settle(page, mock);
+    row = await badgeRow(page);
+    assert.equal(row.totals.text, "session: 8 ticks (1 failed) · 9,630 tokens · about $0.0004");
+  });
+});
+
+test("the session totals come in three forms, the longest first", async () => {
+  const { totalsLines } = await import("../../stage/ui-overlay.js");
+  assert.deepEqual(totalsLines({ ticks: 6480, failed: 12, input_tokens: 7931204, cost_usd: 0.3331 }), [
+    "session: 6,480 ticks (12 failed) · 7,931,204 tokens · about $0.3331",
+    "6,480 ticks (12 failed) · about $0.3331",
+    "about $0.3331",
+  ]);
+  // One tick is one tick, and a cost that is only known as a bound is not "about" that bound.
+  assert.deepEqual(totalsLines({ ticks: 1, failed: 0, input_tokens: 1204, cost_usd: 0.00005 }), [
+    "session: 1 tick · 1,204 tokens · under $0.0001",
+    "1 tick · under $0.0001",
+    "under $0.0001",
+  ]);
+  for (const odd of [null, undefined, 3, "x", []]) assert.equal(totalsLines(odd).length, 3);
+});
+
 test("whenever numbers are on screen while the answers are simulated, something visible says so", async () => {
   // Chrome itself logs the refused reconnects at the end. They are the scenario, not a fault of the page.
   const options = {

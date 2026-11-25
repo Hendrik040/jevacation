@@ -1752,6 +1752,7 @@ async def test_hello_messages_for_a_fresh_director(make: Callable[..., Kit]) -> 
     hello, show, composed, status = messages
     assert (hello["version"], hello["jev"], hello["model"]) == (protocol.VERSION, "live", kit.settings.jev.model)
     assert (hello["on_screen"], hello["mode"], hello["paused"]) == ("intro", "talk", False)
+    assert hello["deck_slide"] == "intro"
     assert [slide["id"] for slide in hello["slides"]] == list(SLIDE_IDS)
     assert show == {"type": "show", "slide": "intro", "cause": "sync", "rule": "", "reason": "", "t": kit.clock.now()}
     assert composed == {"type": "composed", "offer": None}
@@ -1792,6 +1793,7 @@ async def test_hello_messages_reflect_keys_mode_and_pause(make: Callable[..., Ki
     await kit.director.set_paused(True)
     hello, show, composed, status = kit.director.hello_messages()
     assert (hello["on_screen"], hello["mode"], hello["paused"]) == ("types", "qa", True)
+    assert hello["deck_slide"] == "types"
     assert (show["slide"], show["cause"]) == ("types", "sync") and "html" not in show
     assert composed == {"type": "composed", "offer": None}
     assert status == status_message(mode="qa", paused=True)
@@ -1811,6 +1813,7 @@ async def test_hello_messages_on_a_composed_slide_carry_its_markup(make: Callabl
     await kit.director.accept_composed()
     hello, show, composed, status, tick = kit.director.hello_messages()
     assert hello["on_screen"] == "composed" and hello["mode"] == "qa"
+    assert hello["deck_slide"] == "price", "the deck slide under the composed one, for the keys of a page that connects now"
     assert (show["slide"], show["cause"], show["html"]) == ("composed", "sync", html)
     assert composed == {"type": "composed", "offer": None}
     assert status == status_message(mode="qa")

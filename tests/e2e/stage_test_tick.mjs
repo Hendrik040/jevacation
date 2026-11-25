@@ -241,8 +241,9 @@ test("a tick fills both live windows on the slides, in the deck's own markup", a
     assert.equal(tick.chip, "deck.tick");
     assert.match(tick.state[0], /^just_said: ".*nothing here is written by a model"$/);
     assert.deepEqual(tick.rows, answers.rows);
-    // 21 slides are not listed by name and the highest of them is at 0.02.
-    assert.deepEqual(tick.q, ["+ 21 more slides under 0.03. Ready to show:"]);
+    // 27 slides are asked about and the window shows two of them. Of the 25 others the director names
+    // four and sums up 21, and the highest of the 25 is "map" at 0.12.
+    assert.deepEqual(tick.q, ["+ 25 more slides under 0.13. Ready to show:"]);
     assert.deepEqual(tick.thumbs, [
       { k: "on screen now", t: "Hook", p: "0.31", picked: false },
       { k: "next in script", t: "Why", p: "0.91", picked: true },
@@ -414,7 +415,12 @@ test("the overlay counts down while a key press holds automatic changes, and sho
     assert.equal((await manual()).hidden, true);
     mock.send(f.status_manual);
     await settle(page, mock);
-    assert.deepEqual(await manual(), { hidden: false, text: "Manual mode: Jev did not answer 5 times in a row. Use the keys." });
+    // The badge says what to do in words that always fit. The director's own sentence is its title.
+    assert.deepEqual(await manual(), { hidden: false, text: "Manual mode: use the arrow keys" });
+    assert.equal(
+      await inUi(page, (root) => root.querySelector(".pill.manual").title),
+      "Manual mode: Jev did not answer 5 times in a row. Use the keys.",
+    );
     assert.equal(await stateOf(page, "manual"), true);
     mock.send(f.status_paused);
     await settle(page, mock);

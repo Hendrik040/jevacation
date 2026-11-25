@@ -16,6 +16,9 @@ export const SIMULATED_TEXT = "Simulated answers, not Jev";
 /** The badge shown while the director cannot be reached. */
 export const OFFLINE_TEXT = "Director offline";
 
+/** What the manual badge says. It is short on purpose, so the row of badges never has to cut it. */
+export const MANUAL_TEXT = "Manual mode: use the arrow keys";
+
 /** What stands in the place of the decision while the director is away. */
 export const OFFLINE_REASON = "No answers arrive while the director is offline. The slide keys still work.";
 
@@ -48,6 +51,24 @@ export const HELP_KEYS = [
 export const HELP_NOTE =
   "In full screen a short Escape reaches this page only where the browser allows it, as Chrome does on localhost. " +
   "Elsewhere Escape leaves full screen, and x still dismisses the composed slide.";
+
+/** The padding of the band at the top on each side, and the least distance between the badges and the totals, in pixels. */
+const TOP_PADDING = 20;
+const TOTALS_GAP = 20;
+
+/**
+ * The session totals in three forms, the longest first: everything, then without the word
+ * "session" and the tokens, then the cost alone. When the row of badges is long, a shorter one is shown.
+ */
+export function totalsLines(sum) {
+  const totals = sum !== null && typeof sum === "object" ? sum : {};
+  const failed = num(totals.failed) ? ` (${fmtInt(totals.failed)} failed)` : "";
+  const ticks = `${fmtInt(totals.ticks)} ${num(totals.ticks) === 1 ? "tick" : "ticks"}${failed}`;
+  const money = fmtCost(totals.cost_usd);
+  // "under $0.0001" is an estimate in itself, and "about under" would be one word too many.
+  const cost = money.startsWith("under") ? money : `about ${money}`;
+  return [`session: ${ticks} · ${fmtInt(totals.input_tokens)} tokens · ${cost}`, `${ticks} · ${cost}`, cost];
+}
 
 /** A new element with a class and, when given, text. */
 export function el(tag, className = "", text = null) {
@@ -232,15 +253,38 @@ export function createInterface(host, actions) {
     if (note) notice.append(el("b", "", note.title), el("p", "", note.text));
   }
 
+  /** The forms of the session totals, the longest first (totalsLines). The longest that fits is shown. */
+  let totalsForms = [""];
+
+  /**
+   * Show the longest form of the session totals that fits to the right of the badges.
+   * The badges come first: they say what the presenter has to do, and the totals only count.
+   */
+  function fitTotals() {
+    if (top.hidden) return;
+    const row = pills.offsetWidth > 0 ? pills.offsetLeft + pills.offsetWidth + TOTALS_GAP : 0;
+    const room = top.clientWidth - TOP_PADDING - Math.max(row, TOP_PADDING);
+    for (const form of totalsForms) {
+      if (totals.textContent !== form) totals.textContent = form;
+      if (form === "" || totals.scrollWidth <= room) return;
+    }
+    totals.textContent = "";
+  }
+
   /** Hide the band at the bottom when nothing is in it, so it never covers the slide for nothing. */
   function layout() {
     bottom.hidden = notice.hidden && points.hidden && trayBox.hidden;
+    fitTotals();
   }
 
   function renderClock(view) {
     const left = num(view.holdLeft) ?? 0;
-    hold.hidden = !view.overlay || left <= 0;
+    const hidden = !view.overlay || left <= 0;
+    const changed = hold.hidden !== hidden;
+    hold.hidden = hidden;
     hold.textContent = `Keys hold changes: ${fmtSeconds(left)}`;
+    // The countdown badge comes and goes between two messages from the director.
+    if (changed) fitTotals();
   }
 
   function render(view) {
@@ -257,8 +301,9 @@ export function createInterface(host, actions) {
     mode.className = `pill mode ${view.mode === "qa" ? "qa" : "talk"}`;
     paused.hidden = !view.overlay || !view.paused;
     manual.hidden = !view.overlay || !view.manual;
-    manual.textContent = view.detail ? `Manual mode: ${view.detail}` : "Manual mode: use the keys";
-    manual.title = manual.textContent;
+    manual.textContent = MANUAL_TEXT;
+    // The director's own sentence, with the number of failures, for whoever points at the badge.
+    manual.title = view.detail ? `Manual mode: ${view.detail}` : MANUAL_TEXT;
     const badge = micBadge(view.mic);
     mic.hidden = !view.overlay;
     mic.textContent = badge.text;
@@ -278,13 +323,7 @@ export function createInterface(host, actions) {
       heardWords.textContent = tick && str(tick.just_said).trim() ? tail(tick.just_said, 88) : "Nothing heard yet.";
       renderBars(view);
       decisionText.replaceChildren();
-      if (tick) {
-        const sum = tick.totals || {};
-        const failed = num(sum.failed) ? ` (${fmtInt(sum.failed)} failed)` : "";
-        totals.textContent = `session: ${fmtInt(sum.ticks)} ticks${failed} · ${fmtInt(sum.input_tokens)} tokens · about ${fmtCost(sum.cost_usd)}`;
-      } else {
-        totals.textContent = "";
-      }
+      totalsForms = tick ? totalsLines(tick.totals) : [""];
       if (view.offline) {
         decisionText.append(el("b", "", "offline"), document.createTextNode(`: ${OFFLINE_REASON}`));
         cost.textContent = "";
