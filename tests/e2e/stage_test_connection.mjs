@@ -62,6 +62,14 @@ test("when the director goes away an offline badge appears, the keys keep workin
     await waitUi(page, (root) => getComputedStyle(root.querySelector(".pill.offline")).display !== "none");
     assert.equal(await inUi(page, (root) => root.querySelector(".pill.offline").textContent), "Director offline");
     assert.equal(await stateOf(page, "synced"), false);
+    // The last answers are old news now: they are dimmed, and the place of the decision says why.
+    assert.equal(
+      await inUi(page, (root) => root.querySelector(".decision .text").textContent),
+      "offline: No answers arrive while the director is offline. The slide keys still work.",
+    );
+    assert.equal(await inUi(page, (root) => root.querySelector(".decision .cost").textContent), "");
+    assert.equal(await inUi(page, (root) => getComputedStyle(root.querySelector(".bars")).opacity), "0.35");
+    assert.equal(await inUi(page, (root) => getComputedStyle(root.querySelector(".heard .words")).opacity), "0.35");
     await shot(page, "stage-offline");
 
     // Every key still works. Nothing can be sent, and nothing throws.
@@ -124,6 +132,7 @@ test("when the director goes away an offline badge appears, the keys keep workin
     assert.equal(await stateOf(page, "offer"), null);
     assert.equal(await shownIn(page, ".pill.offline"), false);
     assert.equal(await inUi(page, (root) => root.querySelector(".decision .text").textContent), "No decision yet.");
+    assert.equal(await inUi(page, (root) => getComputedStyle(root.querySelector(".bars")).opacity), "1");
 
     // And the page talks to the director again.
     await page.keyboard.press("ArrowRight");

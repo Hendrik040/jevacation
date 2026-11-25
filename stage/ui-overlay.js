@@ -16,6 +16,9 @@ export const SIMULATED_TEXT = "Simulated answers, not Jev";
 /** The badge shown while the director cannot be reached. */
 export const OFFLINE_TEXT = "Director offline";
 
+/** What stands in the place of the decision while the director is away. */
+export const OFFLINE_REASON = "No answers arrive while the director is offline. The slide keys still work.";
+
 /** The keys, as the help card lists them. */
 export const HELP_KEYS = [
   ["→ or PageDown", "Next slide"],
@@ -252,20 +255,30 @@ export function createInterface(host, actions) {
     renderClock(view);
 
     if (view.overlay) {
+      // While the director is away, the last answers are about a moment that has passed and may be
+      // about another slide than the one the keys have put on screen. They stay, dimmed, and the
+      // place of the decision says why nothing new arrives.
+      top.classList.toggle("stale", Boolean(view.offline));
       heardWords.textContent = tick && str(tick.just_said).trim() ? tail(tick.just_said, 88) : "Nothing heard yet.";
       renderBars(view);
       decisionText.replaceChildren();
       if (tick) {
-        const { rule, reason } = decisionParts(tick);
-        decisionText.append(el("b", "", rule || "no rule"), document.createTextNode(`: ${reason || "no reason given"}`));
-        cost.textContent = `${fmtMs(tick.latency_ms)} · ${fmtInt(tick.questions)} questions · ${fmtInt(tick.input_tokens)} tokens`;
         const sum = tick.totals || {};
         const failed = num(sum.failed) ? ` (${fmtInt(sum.failed)} failed)` : "";
         totals.textContent = `session: ${fmtInt(sum.ticks)} ticks${failed} · ${fmtInt(sum.input_tokens)} tokens · about ${fmtCost(sum.cost_usd)}`;
       } else {
+        totals.textContent = "";
+      }
+      if (view.offline) {
+        decisionText.append(el("b", "", "offline"), document.createTextNode(`: ${OFFLINE_REASON}`));
+        cost.textContent = "";
+      } else if (tick) {
+        const { rule, reason } = decisionParts(tick);
+        decisionText.append(el("b", "", rule || "no rule"), document.createTextNode(`: ${reason || "no reason given"}`));
+        cost.textContent = `${fmtMs(tick.latency_ms)} · ${fmtInt(tick.questions)} questions · ${fmtInt(tick.input_tokens)} tokens`;
+      } else {
         decisionText.textContent = "No decision yet.";
         cost.textContent = "";
-        totals.textContent = "";
       }
     }
     renderNotice(view);

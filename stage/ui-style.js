@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .decision .text b { font-family: var(--mono); font-weight: 700; color: var(--pink); }
 .decision .head { display: flex; gap: 14px; align-items: baseline; white-space: nowrap; overflow: hidden; }
 .decision .cost { font-family: var(--mono); font-size: 19px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; }
+/* Director offline: what was heard and answered last is old news, so it steps back. */
+.top.stale .heard .words, .top.stale .bars { opacity: 0.35; }
 
 /* ---------------------------------------------------------------- badges: top left, above the band */
 .pills { position: absolute; left: 20px; top: 6px; height: 30px; max-width: 1180px; display: flex; gap: 8px; align-items: center; }
@@ -89,7 +91,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pill.mode.qa { background: var(--pink); color: #111; }
 .pill.paused { background: var(--warn); color: #111; }
 .pill.manual { background: #D7263D; display: block; line-height: 30px; max-width: 520px; flex: 0 1 auto; }
-.pill.hold { background: #2F5D8C; font-family: var(--mono); }
+/* The countdown must stay readable when the row is full: the microphone badge is the one that shrinks. */
+.pill.hold { background: #2F5D8C; font-family: var(--mono); flex: none; }
 .pill.mic { display: block; line-height: 30px; flex: 0 1 auto; max-width: 640px; }
 .pill.mic.listening { background: #1B7F4D; }
 .pill.mic.warn { background: #7A5C00; }
