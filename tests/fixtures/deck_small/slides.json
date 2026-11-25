@@ -1,0 +1,48 @@
+{
+ "assets": {
+  "/_blob/0123456789abcdef0123456789abcdef": "assets/dot.svg",
+  "/_blob/fedcba9876543210fedcba9876543210": "assets/ramp.svg"
+ },
+ "slides": [
+  {
+   "id": "intro",
+   "title": "Welcome",
+   "section": "Opening",
+   "text": "small.talk Welcome A five slide deck for the tests.",
+   "notes": "Say hello and name the talk.",
+   "index": 0
+  },
+  {
+   "id": "price",
+   "title": "What It Costs",
+   "section": "Basics",
+   "text": "What It Costs The price is quoted per million input tokens. Output tokens are free.",
+   "notes": "Give the price, then say that output tokens are free.",
+   "index": 1
+  },
+  {
+   "id": "types",
+   "title": "Three Answer Types",
+   "section": "Basics",
+   "text": "Three Answer Types Yes or no, a choice, and a score.",
+   "notes": "Name the three answer types.",
+   "index": 2
+  },
+  {
+   "id": "limits",
+   "title": "Where It Fails",
+   "section": "Warnings",
+   "text": "Where It Fails Arithmetic and counting stay in code.",
+   "notes": "Be plain about the weak spots.",
+   "index": 3
+  },
+  {
+   "id": "end",
+   "title": "Thank You",
+   "section": "Closer",
+   "text": "Thank You Questions?",
+   "notes": "Close and ask the room for questions.",
+   "index": 4
+  }
+ ]
+}

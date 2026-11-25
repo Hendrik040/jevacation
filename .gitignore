@@ -4,3 +4,10 @@ shots/
 node_modules/
 __pycache__/
 .env
+.venv/
+.pytest_cache/
+recordings/
+models/
+*.egg-info/
+bench-results/
+tests/e2e/shots/

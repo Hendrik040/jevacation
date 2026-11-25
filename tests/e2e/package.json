@@ -1,0 +1,13 @@
+{
+  "name": "jevacation-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the stage page, the speech-to-text adapters and the benchmark page. `npm install` brings Playwright, and `npx playwright install chromium` the browser it drives. `npm test` runs every test file of this folder by name: stage_test_*.mjs and stt_*.mjs (except the helper stt_support.mjs) run against stand-ins for the server; real_test_*.mjs start the real director with the simulated client; bench_test_*.mjs test the benchmark page, one of them against the real benchmark server. The helpers stage_fixtures.mjs, stage_mock.mjs, real_kit.mjs and bench_kit.mjs do not match.",
+  "scripts": {
+    "test": "node --test 'stage_test_*.mjs' 'stt_!(support).mjs' 'real_test_*.mjs' 'bench_test_*.mjs'"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "ws": "^8.18.0"
+  }
+}

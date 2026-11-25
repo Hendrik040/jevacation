@@ -1,0 +1,337 @@
+"""The local web server: serves the stage page and the deck, and carries the WebSocket.
+
+    GET /            the stage page (stage/index.html)
+    GET /stage/...   the page's own files
+    GET /deck/...    the deck's stylesheet, slides and images
+    GET /api/deck    everything the page needs to draw the slides, as JSON
+    GET /api/health  a small status report, as JSON
+    GET /ws          the WebSocket (messages are described in director/protocol.py)
+
+The server listens on this computer only unless it is told otherwise. A page from another
+site is not allowed to open the WebSocket, and when the server listens on this computer only
+it answers only requests that were addressed to this computer by name.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+import logging
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from aiohttp import WSMsgType, web
+
+from . import protocol
+from .loop import Director
+
+log = logging.getLogger("director.server")
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+SEND_TIMEOUT_S = 2.0
+"""A page that does not take a message within this time is dropped, so one stuck page cannot stall the loop."""
+CLOSE_TIMEOUT_S = 1.0
+"""How long a page has to answer the closing handshake before its connection is cut."""
+LOOP_STOP_TIMEOUT_S = 2.0
+"""How long shutdown waits for the tick in progress before it cancels the loop."""
+MAX_MESSAGE_BYTES = protocol.MAX_MESSAGE_BYTES
+GOING_AWAY = 1001
+"""The WebSocket close code a page sees when the director shuts down."""
+REMEMBERED_PAGES = 64
+"""How many page loads the server remembers by the id they gave themselves, so that one of them
+that connects again is heard as the same speaker. A talk has one or two."""
+
+
+class Hub:
+    """The pages that are connected right now.
+
+    A page that cannot take a message (the send failed, or took longer than `SEND_TIMEOUT_S`) is
+    dropped: it is forgotten here and its connection is cut, so that the page notices the loss
+    and connects again instead of staying half connected, able to press keys but never told anything.
+    """
+
+    def __init__(self) -> None:
+        self._pages: dict[web.WebSocketResponse, asyncio.BaseTransport | None] = {}
+
+    def __len__(self) -> int:
+        return len(self._pages)
+
+    def add(self, page: web.WebSocketResponse, transport: asyncio.BaseTransport | None = None) -> None:
+        """Remember a page. `transport` is its connection, which is cut when the page has to be dropped."""
+        self._pages[page] = transport
+
+    def discard(self, page: web.WebSocketResponse) -> None:
+        """Forget a page that went away by itself."""
+        self._pages.pop(page, None)
+
+    def __contains__(self, page: object) -> bool:
+        return page in self._pages
+
+    def drop(self, page: web.WebSocketResponse) -> None:
+        """Forget a page and cut its connection at once, without waiting for it to read anything."""
+        if page not in self._pages:
+            return
+        transport = self._pages.pop(page)
+        log.warning("a page did not take a message in time and was disconnected; it can connect again")
+        if transport is not None:
+            # abort, not close: close would wait for the backed-up data to be read, which never happens.
+            transport.abort()
+
+    @staticmethod
+    def _encode(message: dict[str, Any]) -> str | None:
+        """The message as strict JSON, or None (logged) when it holds something that is not JSON."""
+        try:
+            return protocol.encode(message)
+        except (TypeError, ValueError) as error:
+            # A last guard: the builders never return NaN or infinity, and one bad message must not end anything.
+            log.error("a %r message could not be written as JSON and was not sent (%s)", message.get("type"), error)
+            return None
+
+    async def _send(self, page: web.WebSocketResponse, data: str) -> bool:
+        try:
+            await asyncio.wait_for(page.send_str(data), SEND_TIMEOUT_S)
+            return True
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - a closed or stuck page is not an error for the director
+            self.drop(page)
+            return False
+
+    async def send_to(self, page: web.WebSocketResponse, message: dict[str, Any]) -> bool:
+        """Send one message to one page. Returns False when it was not sent; a page that failed is dropped."""
+        data = self._encode(message)
+        if data is None:
+            return False
+        return await self._send(page, data)
+
+    async def broadcast(self, message: dict[str, Any]) -> None:
+        """Send one message to every connected page. Never raises for a page that fails."""
+        if not self._pages:
+            return
+        data = self._encode(message)
+        if data is None:
+            return
+        await asyncio.gather(*(self._send(page, data) for page in list(self._pages)))
+
+    async def close(self) -> None:
+        """Say goodbye to every page (close code 1001) and cut the connection of any page that does not answer."""
+        pages = list(self._pages.items())
+        self._pages.clear()
+
+        async def one(page: web.WebSocketResponse, transport: asyncio.BaseTransport | None) -> None:
+            try:
+                await asyncio.wait_for(page.close(code=GOING_AWAY, message=b"The director is shutting down."),
+                                       CLOSE_TIMEOUT_S)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - a page that does not answer is cut below
+                pass
+            if transport is not None and not page.closed:
+                transport.abort()
+
+        await asyncio.gather(*(one(page, transport) for page, transport in pages))
+
+
+DIRECTOR = web.AppKey("director", Director)
+HUB = web.AppKey("hub", Hub)
+LOOP_TASK = web.AppKey("loop_task", asyncio.Task)
+
+
+def _hostname(netloc: str) -> str:
+    """The host part of `host:port`, lower case, without brackets around an IPv6 address.
+
+    "" when `netloc` cannot be read (an unclosed bracket, for example), which matches no name.
+    """
+    try:
+        return (urlsplit("//" + netloc).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def same_origin(request: web.Request) -> bool:
+    """True when the request comes from one of our own pages, or from a program that is not a browser.
+
+    Browsers always send an Origin header when a page opens a WebSocket. A page from another
+    site carries that site's origin and is refused, so it cannot drive the slides or read the
+    transcript of a talk in progress.
+    """
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return True
+    try:
+        netloc = urlsplit(origin).netloc
+    except ValueError:
+        return False  # an Origin that cannot be read is not ours
+    return bool(netloc) and netloc.lower() == request.host.lower()
+
+
+def local_guard(host: str) -> Any:
+    """The middleware every local server here uses. `host` is the address the server listens on.
+
+    When the server listens on this computer only, a request that arrives under another name was
+    aimed there by a hostile page (DNS rebinding), and is refused. Every answer is marked
+    `no-cache`: the files change while the talk is being prepared, and a stale copy is worse than
+    a reload.
+    """
+    local_only = host in LOOPBACK
+
+    @web.middleware
+    async def guard(request: web.Request, handler: Any) -> web.StreamResponse:
+        try:
+            if local_only and _hostname(request.host) not in LOOPBACK:
+                raise web.HTTPForbidden(text="This server only answers requests addressed to this computer.")
+            response = await handler(request)
+        except web.HTTPException as error:
+            error.headers.setdefault("Cache-Control", "no-cache")
+            raise
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
+    return guard
+
+
+def build_app(
+    director: Director, *, stage_dir: Path, deck_dir: Path, deck_payload: dict[str, Any], host: str
+) -> web.Application:
+    """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned."""
+    hub = Hub()
+    director.send = hub.broadcast
+    connections = itertools.count(1)
+    # For the pages that gave themselves an id in hello: the number their words are heard under.
+    speakers: OrderedDict[str, int] = OrderedDict()
+
+    def speaker_of(load: str, number: int) -> int:
+        """The number a page's words are heard under, for the page that just said hello.
+
+        A page without an id is heard under the number of its connection, so it is a new speaker
+        every time it connects. A page with an id keeps the number of the connection it first
+        said hello on. When it connects again, in the middle of a sentence, the director goes on
+        with that sentence instead of hearing it a second time from someone new.
+        """
+        if not load:
+            return number
+        heard_as = speakers.setdefault(load, number)
+        speakers.move_to_end(load)
+        while len(speakers) > REMEMBERED_PAGES:
+            speakers.popitem(last=False)
+        return heard_as
+
+    async def index(request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(stage_dir / "index.html")
+
+    async def api_deck(request: web.Request) -> web.Response:
+        return web.json_response(deck_payload)
+
+    async def api_health(request: web.Request) -> web.Response:
+        return web.json_response(
+            {
+                "ok": True,
+                "instance": director.instance,
+                "jev": "simulated" if director.jev.simulated else "live",
+                "model": director.model,
+                "answered_by": list(director.answered_by),
+                "on_screen": director.rules.on_screen,
+                "mode": director.rules.mode,
+                "paused": director.rules.paused,
+                "manual": director.manual,
+                "ticks": director.ticks,
+                "failed": director.failed,
+                "input_tokens": director.input_tokens,
+                "pages": len(hub),
+            }
+        )
+
+    async def websocket(request: web.Request) -> web.StreamResponse:
+        if not same_origin(request):
+            raise web.HTTPForbidden(text="This WebSocket only accepts the director's own pages.")
+        page = web.WebSocketResponse(heartbeat=20.0, max_msg_size=MAX_MESSAGE_BYTES)
+        await page.prepare(request)
+        hub.add(page, request.transport)
+        # Utterance numbers are only unique within one load of a page: a page that is loaded again
+        # counts from 1 again. The number tells the director who is speaking. It is the number of
+        # this connection until the page says hello with an id it has said hello with before.
+        number = next(connections)
+        try:
+            async for frame in page:
+                if frame.type != WSMsgType.TEXT:
+                    continue
+                if page not in hub:
+                    # The hub dropped this page; it is being disconnected and nothing it sends counts any more.
+                    break
+                number = await handle_frame(page, frame.data, number)
+                # A burst of buffered frames is read without waiting, so give the tick loop and the
+                # other pages their turn after every message.
+                await asyncio.sleep(0)
+        finally:
+            hub.discard(page)
+        return page
+
+    async def handle_frame(page: web.WebSocketResponse, data: str, number: int) -> int:
+        """Act on one text frame from a page. Nothing a page sends can end its connection or the director.
+
+        `number` is the number the page's words are heard under. The result is that number for the
+        frames that follow: the same one, or after a hello the one `speaker_of` gives.
+        """
+        try:
+            message = protocol.parse(data)
+        except protocol.ProtocolError as error:
+            log.warning("ignored a message from a page: %s", error)
+            return number
+        try:
+            if isinstance(message, protocol.Hello):
+                number = speaker_of(message.load, number)
+                for reply in director.hello_messages():
+                    if not await hub.send_to(page, reply):
+                        break
+            else:
+                await director.handle(message, number)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # noqa: BLE001 - one bad message must not end the page's connection
+            # The message itself is not logged: it may hold a whole paragraph of the talk.
+            log.error(
+                "a %s message from a page could not be handled (%s); the director carries on",
+                type(message).__name__,
+                type(error).__name__,
+                exc_info=True,
+            )
+        return number
+
+    async def start_loop(app: web.Application) -> None:
+        app[LOOP_TASK] = asyncio.create_task(director.run(), name="director-loop")
+
+    async def close_pages(app: web.Application) -> None:
+        # on_shutdown runs before aiohttp waits for open requests to finish. A WebSocket never
+        # finishes by itself, so without this Ctrl+C would wait the whole shutdown timeout.
+        director.stop()
+        await hub.close()
+
+    async def stop_loop(app: web.Application) -> None:
+        director.stop()
+        await hub.close()
+        task = app.get(LOOP_TASK)
+        try:
+            if task is not None and not task.done():
+                done, _ = await asyncio.wait({task}, timeout=LOOP_STOP_TIMEOUT_S)
+                if not done:
+                    log.warning("the tick in progress did not end in time and was cancelled")
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+        finally:
+            await director.aclose()
+
+    app = web.Application(middlewares=[local_guard(host)], client_max_size=MAX_MESSAGE_BYTES)
+    app[DIRECTOR] = director
+    app[HUB] = hub
+    app.router.add_get("/", index)
+    app.router.add_get("/api/deck", api_deck)
+    app.router.add_get("/api/health", api_health)
+    app.router.add_get("/ws", websocket)
+    app.router.add_static("/stage/", stage_dir, show_index=False, follow_symlinks=False)
+    app.router.add_static("/deck/", deck_dir, show_index=False, follow_symlinks=False)
+    app.on_startup.append(start_loop)
+    app.on_shutdown.append(close_pages)
+    app.on_cleanup.append(stop_loop)
+    return app

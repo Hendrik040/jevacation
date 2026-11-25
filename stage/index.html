@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage</title>
+<!--
+  The stage page: the one window the audience sees.
+
+  It shows one slide, the tray of ready options and an overlay with what Jev heard and answered.
+  It decides nothing: the director tells it what to show, and the slide keys act here first so they
+  keep working when the director is down.
+
+  stage.css comes before the deck's own stylesheet (added by stage.js), as in tools/preview.py, so
+  the deck's rules win over the small reset. The page's own interface lives in a shadow root on
+  #jv-ui, out of reach of the deck's global selectors (section, h1, p, .chip, .tray ...).
+-->
+<link rel="stylesheet" href="/stage/stage.css" id="jv-base-css">
+</head>
+<body>
+<div id="jv-window">
+  <div id="jv-frame" class="jv-frame" aria-live="off">
+    <div id="jv-slides" class="jv-slides"></div>
+    <div id="jv-ui"></div>
+  </div>
+</div>
+<noscript>This page needs JavaScript to show the slides.</noscript>
+<script type="module" src="/stage/stage.js"></script>
+</body>
+</html>

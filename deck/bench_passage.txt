@@ -1,0 +1,13 @@
+My name is Hendrik, and these slides are picked live by Jev, the decision model from TypeSafe. An LLM writes text. Jev decides. It is a System One model: you send state as JSON and typed questions, and you get typed answers back.
+
+There are four answer types. A Noul is a calibrated yes or no. A Choice picks one option from a list. A Score places a thing on levels, and a Box points at part of an image. In this deck, a Score or a Box is rare.
+
+Every tick, the deck sends 12 seconds of speech to the API, with one question per slide. That is speculative fan-out: ask before you need the answer. One tick of the fan-out is about 3,500 tokens, and TypeSafe quotes about 100 milliseconds of latency, so speculative fan-out is cheap.
+
+A guardrail is a gate with a threshold. Because the number is calibrated, a threshold of 0.7 means something, and the guardrail lives in your config. It sits next to sandboxing, never instead of sandboxing.
+
+A companion Noul checks a Choice, and composite scoring adds up small answers. Routing by probability sets a higher bar for risky moves. Every System One model has jaggedness, and TypeSafe lists that jaggedness openly. Composite scoring, a companion Noul and routing by probability come from the docs.
+
+My pet Henni picks her next move this way, and krackedtools sorts its homepage with one SDK call. The Intelliprompter cookbook showed me the loop. At CodeRabbit, customers got stuck on the config page, so one text box now builds the config page for them. Henni, Hendrik, krackedtools, CodeRabbit and the Intelliprompter are my examples.
+
+So, in 2 lines of the SDK: ask the API, read the JSON, and decide in code. Keep the LLM for writing, and ask the decision model for typed answers. Count the tokens, watch the latency, and change one tick at a time.

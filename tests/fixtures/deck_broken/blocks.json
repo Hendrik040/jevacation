@@ -1,0 +1,15 @@
+{
+  "notes": "a block library with one mistake of every sort",
+  "blocks": [
+    {"id": "price", "kind": "number", "topic": "what a call costs", "label": "Price", "text": "$0.042"},
+    {"id": "speed", "kind": "stat", "topic": "how fast a call is", "label": "Speed", "text": "100 ms"},
+    {"id": "speed", "kind": "fact", "topic": "how fast a call is", "label": "Speed", "text": "Most calls are fast."}
+  ],
+  "headlines": [
+    {"id": "numbers", "text": "", "when": "the question asks for figures"}
+  ],
+  "layouts": [
+    {"id": "numbers", "when": "the answer is two or three figures", "kinds": ["stat"], "min_blocks": 3, "max_blocks": 2},
+    {"id": "rows", "when": "the answer is a short list", "kinds": [], "min_blocks": true, "max_blocks": 4}
+  ]
+}

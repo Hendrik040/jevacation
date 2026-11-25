@@ -1,0 +1,24 @@
+{
+  "vocabulary": ["Jev", "Noul", "jev"],
+  "fixes": {"Jeff": "Jev"},
+  "slides": {
+    "start": {
+      "topic": "",
+      "points": [
+        {"id": "middle.hello", "text": "Say hello to the room."}
+      ]
+    },
+    "midle": {
+      "topic": "the main point of the talk"
+    },
+    "finish": {
+      "topic": "the closing line",
+      "listen": "no",
+      "notes": "remember to smile",
+      "points": [
+        {"id": "finish.thanks", "text": "Thank the room."},
+        {"id": "finish.thanks", "text": "Ask for questions.", "must": false}
+      ]
+    }
+  }
+}
