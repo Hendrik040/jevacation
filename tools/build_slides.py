@@ -1,4 +1,13 @@
-import json, os, sys
+"""Generates every slide of the deck. Edit this file, not the HTML.
+
+    python3 tools/build_slides.py deck > order.json
+
+Writes deck/project/slides/<id>.html, keeps the slide order in deck/project/deck.json in step,
+and writes deck/slides.json: the outline the director loads (id, title, section, slide text and
+speaker notes per slide, plus where the three images live on disk).
+"""
+import html as html_lib
+import json, os, re, sys
 
 ROOT = sys.argv[1]
 SL = os.path.join(ROOT, "project", "slides")
@@ -6,19 +15,44 @@ SKY = "/_blob/24acbfb62050a8124d27e4433d57a2e9"
 BLOB = "/_blob/9f2471d23ebdb825eac726824566f1b9"
 RAMP = "/_blob/238ce26d548ec39bafcd420feff6aa76"
 
+# Where the published deck's image ids live in this repository, relative to the deck folder.
+ASSETS = {SKY: "assets/sky-wash.jpg", BLOB: "assets/dither-blob.png", RAMP: "assets/dither-ramp.png"}
+
 slides = []  # (id, html)
+outline = []  # one entry per slide, for deck/slides.json
+SECTION = ""
+
+
+def section(name):
+    """Every slide added after this call belongs to the section `name`."""
+    global SECTION
+    SECTION = name
+
+
+def plain(markup):
+    """The text a person reads: tags removed, entities decoded, white space collapsed."""
+    text = re.sub(r"<br\s*/?>", " ", markup)
+    text = re.sub(r"</(p|h1|h2|h3|div|span)>", " ", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", html_lib.unescape(text)).strip()
 
 
 def add(sid, cls, body, notes, foot_l="Find Your One Decision", foot_r=""):
     c = f' class="{cls}"' if cls else ""
     foot = f'<p class="foot"><span>{foot_l}</span><span>{foot_r}</span></p>\n' if foot_l or foot_r else ""
     slides.append((sid, f'<section id="{sid}"{c}>\n{body.strip()}\n{foot}<aside>{notes.strip()}</aside>\n</section>\n'))
+    heading = re.search(r"<h[12][^>]*>(.*?)</h[12]>", body, re.S)
+    outline.append({"id": sid, "title": plain(heading.group(1)) if heading else sid, "section": SECTION,
+                    "text": plain(body), "notes": plain(notes)})
 
 
-def win(title, body, cls="", i=None, tight=False):
+def win(title, body, cls="", i=None, tight=False, live=None):
+    """A retro window. `live` marks a window the stage page fills with real data while the director
+    runs; what is written here stays as the illustration everywhere else."""
     a = f' in" style="--i:{i}' if i is not None else ""
     t = " tight" if tight else ""
-    return (f'<div class="win {cls}{a}"><div class="win-bar"><span class="chip">{title}</span></div>'
+    d = f' data-live="{live}"' if live else ""
+    return (f'<div class="win {cls}{a}"{d}><div class="win-bar"><span class="chip">{title}</span></div>'
             f'<div class="win-body{t}">{body}</div></div>')
 
 
@@ -51,6 +85,7 @@ def example(sid, n, name, title, lede, pattern, window, notes):
 
 
 # ---------------------------------------------------------------- opening
+section("Opening")
 add("cover", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
 <div class="stage spread">
@@ -72,7 +107,7 @@ add("hook", "pink", f'''
 </div>
 {win("jev.answers", '<p class="q">just_said: "...these slides are being picked live..."</p>'
      + ans("stay: cover", 0.08) + ans("next: hook", 0.93, True, mark=70) + ans("skip: why", 0.06)
-     + '<p class="verdict">rule fired: next &ge; 0.7 on 2 ticks &rarr; show "hook"</p>', i=1)}
+     + '<p class="verdict">rule fired: next &ge; 0.7 on 2 ticks &rarr; show "hook"</p>', i=1, live="answers")}
 </div>''', "Say this up front so the room watches for it during the whole talk. No button, no clicker: the deck listens all the time. The window on the right is an illustration of the live overlay; the numbers are made up for the slide. How it works comes back later, on the slide after speculative fan-out. [Only keep this slide once the voice demo is running. Until then, say the deck WILL be driven this way, or cut it.]", foot_r="Opening")
 
 add("why", "", '''
@@ -119,6 +154,7 @@ add("map", "", f'''
     "The talk is a funnel. Wide idea first, then the concept, then quick examples to build intuition, then one chain live, then what to watch out for, then one real story, then a single action for you.", foot_r="Opening")
 
 # ---------------------------------------------------------------- paradigm
+section("The paradigm")
 add("paradigm", "", f'''
 <div class="head">
 <p class="label">The paradigm</p>
@@ -233,6 +269,7 @@ add("split", "", f'''
     foot_l="Thresholds: TypeSafe's suggested starting points", foot_r="The paradigm")
 
 # ---------------------------------------------------------------- examples
+section("Thought examples")
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
         "Pattern: Score per item, sort in code. Mine: krackedtools.dev",
@@ -283,6 +320,7 @@ example("ex-breakdown", 7, "Breaking it down", "One Fuzzy Question Becomes Four 
         "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.")
 
 # ---------------------------------------------------------------- together
+section("Putting it together")
 add("chain", "", f'''
 <div class="head">
 <p class="label">Putting it together</p>
@@ -324,10 +362,30 @@ add("fanout-live", "", f'''
      + ans("stay: guardrails", 0.18) + ans("next: security", 0.91, True, mark=70) + ans("skip: breaking it down", 0.07)
      + '<p class="q">+ 25 more slides under 0.05. Ready to show:</p>'
      + '<div class="tray">' + thumb("next in script", "Security", 0.91, True) + thumb("on screen now", "Guardrails", 0.18) + thumb("skip ahead", "Breakdown", 0.07) + '</div>'
-     + '<p class="verdict">rule: next &ge; 0.7 on 2 ticks &rarr; swap</p>', i=1, tight=True)}
+     + '<p class="verdict">rule: next &ge; 0.7 on 2 ticks &rarr; swap</p>', i=1, tight=True, live="tick")}
 </div>''',
     "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two agreeing ticks before it moves, and staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [Numbers are illustrative until the demo is built. Then replace this window with the live overlay or a recording, and add the measured latency and cost per tick.]",
     foot_l="Sources: TypeSafe docs, speculative fan-out and the Intelliprompter cookbook", foot_r="Putting it together")
+
+patterns = [
+    ("Speculative fan-out", "One yes/no question per slide in every request. Most answers are never used."),
+    ("Screen with a Noul first", "Still on this topic? A yes ends the tick before any switch is considered."),
+    ("Companion Noul", "A Choice always picks something. A yes/no beside it asks if any option fits."),
+    ("Confidence-gated routing", "At 0.7 or above act, at 0.3 or below don't. In between, the slide stays."),
+    ("Routing by probability", "One confident answer is not enough. The next tick has to agree."),
+    ("Composite scoring", "Each talking point gets a score. Code weighs must-say against nice-to-have."),
+]
+add("patterns", "", '''
+<div class="head">
+<p class="label">How this deck works right now / the patterns</p>
+<h2>Six Patterns From The Docs, One Loop</h2>
+</div>
+<div class="rules">''' + "".join(
+    f'<div class="rule-label in" style="--i:{i}"><p class="label">{name}</p><p class="claim">{use}</p></div>'
+    for i, (name, use) in enumerate(patterns)) + '''</div>
+<p class="note">Nothing here is new. Each part of the loop is a pattern from TypeSafe's docs, used once.</p>''',
+    "For the engineers who read the docs: every part of the loop that drives this deck is one of TypeSafe's six documented patterns. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic. The companion Noul guards the two Choices used for composed slides in the Q and A. Confidence gating is the 0.7 and 0.3 band: unsettled means stay. Probability routing is why one confident answer never moves a slide on its own. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook. Point at one pattern, not all six, and move on.",
+    foot_l="Source: TypeSafe docs, patterns", foot_r="Putting it together")
 
 add("demo", "dark", f'''
 <img class="ramp" src="{RAMP}" alt="">
@@ -342,6 +400,7 @@ add("demo", "dark", f'''
     "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]", foot_r="Putting it together")
 
 # ---------------------------------------------------------------- warnings
+section("Warnings")
 def rows(items):
     return '<div class="rows">' + "".join(
         f'<div class="row in" style="--i:{i}"><p class="n">{i+1}</p><h3>{h}</h3><div><p>{p}</p><p class="fix">{f}</p></div></div>'
@@ -383,6 +442,7 @@ add("measure", "", '''
     "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]", foot_r="Warnings")
 
 # ---------------------------------------------------------------- closer
+section("Closer")
 add("coderabbit", "", f'''
 <div class="split">
 <div class="col">
@@ -430,5 +490,12 @@ for name in sorted(os.listdir(SL)):
     if name.endswith(".html") and name[:-5] not in order:
         os.remove(os.path.join(SL, name))
         print(f"removed orphan slide {name}", file=sys.stderr)
+
+# The outline the director loads. Kept next to the deck, not inside the published artifact source.
+for position, entry in enumerate(outline):
+    entry["index"] = position
+with open(os.path.join(ROOT, "slides.json"), "w", encoding="utf-8") as f:
+    json.dump({"assets": ASSETS, "slides": outline}, f, indent=1, ensure_ascii=False)
+    f.write("\n")
 
 print(json.dumps(order))

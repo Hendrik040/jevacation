@@ -1,0 +1,400 @@
+"""The messages between the director and the stage page: one JSON object per WebSocket text frame.
+
+The page decides nothing. It sends what it hears and what the presenter pressed, and it
+shows what the director tells it to show. Slide keys act in the page first and are then
+reported, so they keep working when the director or the network is down.
+
+Page to director (`parse` turns each into one of the classes below)
+    {"type": "hello", "page": "stage"}
+    {"type": "transcript", "text": "...", "final": true, "utterance": 3, "source": "chrome"}
+    {"type": "key", "action": "next", "slide": "why"}      slide = the deck slide the page shows NOW
+    {"type": "mode", "mode": "qa"}
+    {"type": "pause", "paused": true}
+    {"type": "accept_composed"}
+    {"type": "dismiss_composed"}
+
+Director to page (built by the functions below)
+    hello      once per connection: the deck outline, the settings, whether Jev is live or simulated
+    show       put this slide on screen, with the cause and, for a rule, the reason
+    tick       everything about one tick, for the overlay, the tray and the live windows
+    composed   a composed slide is waiting in the tray, or the tray slot is empty again
+    status     mode, paused, manual mode and errors, sent whenever one of them changes
+
+An interim transcript message carries the whole text of the current utterance so far and
+replaces the previous interim text with the same `utterance` number. A final one freezes it.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any, Collection, Literal, Mapping, Union
+
+from .config import Settings, settings_to_dict
+from .rules import COMPOSED, NO_ANSWER, RULES
+from .types import ChoiceRead, ComposedOffer, Deck, Mode, ShowCause, TickAnswers, TickRecord
+
+VERSION = 1
+"""Sent in `hello`. The page refuses to run against a director with another version."""
+
+MAX_TEXT_CHARS = 4000
+"""The longest transcript text accepted in one message."""
+
+PAGES = ("stage", "bench", "monitor")
+SOURCES = ("chrome", "whisper", "typed", "replay")
+KEY_ACTIONS = ("next", "prev", "first", "last", "goto")
+STATES = ("ok", "manual")
+
+Verdict = Literal["yes", "no", "unsettled"]
+
+
+class ProtocolError(ValueError):
+    """A message from the page is not valid JSON, has an unknown type, or has a missing or wrong field."""
+
+
+# ------------------------------------------------------------ page to director
+
+
+@dataclass(frozen=True)
+class Hello:
+    page: str
+
+
+@dataclass(frozen=True)
+class Transcript:
+    text: str
+    final: bool
+    utterance: int
+    source: str
+
+
+@dataclass(frozen=True)
+class Key:
+    action: str
+    slide: str
+    """The deck slide the page shows after the key press."""
+
+
+@dataclass(frozen=True)
+class SetMode:
+    mode: Mode
+
+
+@dataclass(frozen=True)
+class SetPaused:
+    paused: bool
+
+
+@dataclass(frozen=True)
+class AcceptComposed:
+    pass
+
+
+@dataclass(frozen=True)
+class DismissComposed:
+    pass
+
+
+ClientMessage = Union[Hello, Transcript, Key, SetMode, SetPaused, AcceptComposed, DismissComposed]
+
+
+def _field(data: Mapping[str, Any], name: str, kind: type, where: str) -> Any:
+    if name not in data:
+        raise ProtocolError(f"{where}: missing field {name!r}")
+    value = data[name]
+    # bool is a subclass of int in Python, and a JSON true must never pass as a number.
+    if isinstance(value, bool) and kind is not bool:
+        raise ProtocolError(f"{where}: field {name!r} must be {kind.__name__}, got a boolean")
+    if not isinstance(value, kind):
+        raise ProtocolError(f"{where}: field {name!r} must be {kind.__name__}, got {type(value).__name__}")
+    return value
+
+
+def _one_of(value: str, allowed: tuple[str, ...], name: str, where: str) -> str:
+    if value not in allowed:
+        raise ProtocolError(f"{where}: {name} must be one of {', '.join(allowed)}; got {value!r}")
+    return value
+
+
+def parse(raw: str | bytes | Mapping[str, Any]) -> ClientMessage:
+    """Turn one message from the page into its class. Raises `ProtocolError` on anything unexpected."""
+    if isinstance(raw, (str, bytes)):
+        try:
+            data = json.loads(raw)
+        except (ValueError, UnicodeDecodeError) as error:
+            raise ProtocolError(f"not valid JSON: {error}") from error
+    else:
+        data = raw
+    if not isinstance(data, Mapping):
+        raise ProtocolError("a message must be a JSON object")
+    kind = data.get("type")
+    if not isinstance(kind, str):
+        raise ProtocolError('a message needs a "type" string')
+
+    if kind == "hello":
+        page = data.get("page", "stage")
+        if not isinstance(page, str):
+            raise ProtocolError("hello: page must be a string")
+        return Hello(page=_one_of(page, PAGES, "page", "hello"))
+    if kind == "transcript":
+        text = _field(data, "text", str, kind)
+        if len(text) > MAX_TEXT_CHARS:
+            raise ProtocolError(f"transcript: text is longer than {MAX_TEXT_CHARS} characters")
+        final = _field(data, "final", bool, kind)
+        utterance = _field(data, "utterance", int, kind) if "utterance" in data else 0
+        if utterance < 0:
+            raise ProtocolError("transcript: utterance must be zero or more")
+        source = _field(data, "source", str, kind) if "source" in data else "chrome"
+        return Transcript(text=text, final=final, utterance=utterance, source=_one_of(source, SOURCES, "source", kind))
+    if kind == "key":
+        action = _one_of(_field(data, "action", str, kind), KEY_ACTIONS, "action", kind)
+        slide = _field(data, "slide", str, kind)
+        if not slide:
+            raise ProtocolError("key: slide must not be empty")
+        return Key(action=action, slide=slide)
+    if kind == "mode":
+        mode = _one_of(_field(data, "mode", str, kind), ("talk", "qa"), "mode", kind)
+        return SetMode(mode=mode)  # type: ignore[arg-type]
+    if kind == "pause":
+        return SetPaused(paused=_field(data, "paused", bool, kind))
+    if kind == "accept_composed":
+        return AcceptComposed()
+    if kind == "dismiss_composed":
+        return DismissComposed()
+    raise ProtocolError(f"unknown message type {kind!r}")
+
+
+# ------------------------------------------------------------ director to page
+
+
+def verdict(p: float | None, settings: Settings) -> Verdict | None:
+    """Sort a yes/no probability into yes, no or unsettled, with the general 0.7 and 0.3 thresholds.
+
+    This is for display only. Each rule reads the number against its own threshold.
+    """
+    if p is None:
+        return None
+    if p >= settings.thresholds.yes_above:
+        return "yes"
+    if p <= settings.thresholds.no_below:
+        return "no"
+    return "unsettled"
+
+
+def _round(p: float | None) -> float | None:
+    return None if p is None else round(float(p), 4)
+
+
+def hello(
+    *,
+    deck: Deck,
+    settings: Settings,
+    on_screen: str,
+    mode: Mode,
+    paused: bool,
+    simulated: bool,
+    model: str,
+) -> dict[str, Any]:
+    """The first message on every connection."""
+    return {
+        "type": "hello",
+        "version": VERSION,
+        "jev": "simulated" if simulated else "live",
+        "model": model,
+        "mode": mode,
+        "paused": paused,
+        "on_screen": on_screen,
+        "slides": [
+            {
+                "id": slide.id,
+                "index": slide.index,
+                "title": slide.title,
+                "section": slide.section,
+                "listen": slide.listen,
+                "points": [{"id": point.id, "text": point.text, "must": point.must} for point in slide.points],
+            }
+            for slide in deck.slides
+        ],
+        "vocabulary": list(deck.vocabulary),
+        "settings": settings_to_dict(settings),
+        "rules": [{"id": rule.id, "modes": list(rule.modes), "summary": rule.summary} for rule in (*RULES, NO_ANSWER)],
+    }
+
+
+def show(*, slide: str, cause: ShowCause, t: float, rule: str = "", reason: str = "") -> dict[str, Any]:
+    """Put `slide` on screen. `slide` is a deck slide id or "composed"."""
+    return {"type": "show", "slide": slide, "cause": cause, "rule": rule, "reason": reason, "t": round(t, 3)}
+
+
+def _choice(read: ChoiceRead | None) -> dict[str, Any] | None:
+    if read is None:
+        return None
+    return {"choice": read.choice, "p": _round(read.probability), "fits": _round(read.fits)}
+
+
+def tick(
+    record: TickRecord,
+    *,
+    deck: Deck,
+    settings: Settings,
+    answers: TickAnswers | None,
+    streaks: Mapping[str, int],
+    covered: Collection[str],
+    hold_s: float = 0.0,
+    ticks: int = 0,
+    failed: int = 0,
+    input_tokens: int = 0,
+    top: int = 6,
+) -> dict[str, Any]:
+    """Everything the page shows about one tick.
+
+    `answers` is None when the request failed. `streaks` and `covered` come from the rules
+    AFTER the tick was decided. `ticks`, `failed` and `input_tokens` are session totals.
+    `top` is how many slides and blocks are listed by name; the rest are summarised.
+    """
+    next_id = ""
+    on_deck = deck.has_slide(record.on_screen)
+    if on_deck and record.mode == "talk":
+        nxt = deck.next_of(record.on_screen)
+        next_id = nxt.id if nxt is not None else ""
+
+    started: list[dict[str, Any]] = []
+    rest = {"count": 0, "max": None}
+    points: list[dict[str, Any]] = []
+    blocks: list[dict[str, Any]] = []
+    summary: dict[str, Any] | None = None
+    if answers is not None:
+        ranked = sorted(
+            ((p, slide) for slide in deck.slides if (p := answers.started.get(slide.id)) is not None),
+            key=lambda pair: (-pair[0], pair[1].index),
+        )
+        for p, slide in ranked[:top]:
+            started.append(
+                {
+                    "slide": slide.id,
+                    "title": slide.title,
+                    "p": _round(p),
+                    "ticks": int(streaks.get(slide.id, 0)),
+                    "role": "next" if slide.id == next_id else "other",
+                }
+            )
+        tail = ranked[top:]
+        rest = {"count": len(tail), "max": _round(tail[0][0]) if tail else None}
+        ranked_blocks = sorted(
+            ((p, index, block) for index, block in enumerate(deck.blocks) if (p := answers.blocks.get(block.id)) is not None),
+            key=lambda item: (-item[0], item[1]),
+        )
+        for p, _, block in ranked_blocks[:top]:
+            blocks.append({"block": block.id, "label": block.label, "p": _round(p)})
+        summary = {
+            "still_on_topic": _round(answers.still_on_topic),
+            "still_on_topic_verdict": verdict(answers.still_on_topic, settings),
+            "handing_off": _round(answers.handing_off),
+            "handing_off_verdict": verdict(answers.handing_off, settings),
+            "only_previewing": _round(answers.only_previewing),
+            "only_previewing_verdict": verdict(answers.only_previewing, settings),
+            "started": started,
+            "started_rest": rest,
+            "blocks": blocks,
+            "layout": _choice(answers.layout),
+            "headline": _choice(answers.headline),
+        }
+
+    if on_deck:
+        for point in deck.slide(record.on_screen).points:
+            points.append(
+                {
+                    "id": point.id,
+                    "text": point.text,
+                    "must": point.must,
+                    "coverage": _round(answers.covered.get(point.id)) if answers is not None else None,
+                    "done": point.id in covered,
+                }
+            )
+
+    decision = record.decision
+    price = settings.jev.price_per_million_input_tokens_usd
+    return {
+        "type": "tick",
+        "n": record.n,
+        "t": round(record.t, 3),
+        "mode": record.mode,
+        "on_screen": record.on_screen,
+        "next": next_id,
+        "just_said": str(record.state.get("just_said", "")),
+        "questions": len(record.question_keys),
+        "latency_ms": None if record.latency_ms is None else round(record.latency_ms, 1),
+        "input_tokens": record.input_tokens,
+        "simulated": record.simulated,
+        "error": record.error,
+        "answers": summary,
+        "points": points,
+        "decision": {
+            "action": decision.action,
+            "rule": decision.rule,
+            "reason": decision.reason,
+            "target": decision.target,
+            "evidence": {name: round(float(value), 4) for name, value in decision.evidence.items()},
+        },
+        "tray": [
+            {"slot": item.slot, "slide": item.slide, "title": item.title, "score": _round(item.score)}
+            for item in record.tray
+        ],
+        "hold_s": round(max(0.0, hold_s), 2),
+        "totals": {
+            "ticks": ticks,
+            "failed": failed,
+            "input_tokens": input_tokens,
+            "cost_usd": round(input_tokens * price / 1_000_000, 6),
+        },
+    }
+
+
+def composed(
+    offer: ComposedOffer | None,
+    *,
+    title: str = "",
+    html: str = "",
+    expires_in_s: float = 0.0,
+) -> dict[str, Any]:
+    """A composed slide is waiting in the tray (`offer` set) or the slot is empty again (`offer` None).
+
+    `html` is one `<section id="composed">` element, built from prepared blocks only.
+    """
+    if offer is None:
+        return {"type": "composed", "offer": None}
+    return {
+        "type": "composed",
+        "offer": {
+            "slide": COMPOSED,
+            "title": title,
+            "layout": offer.layout,
+            "headline": offer.headline,
+            "blocks": list(offer.blocks),
+            "html": html,
+            "expires_in_s": round(max(0.0, expires_in_s), 1),
+        },
+    }
+
+
+def status(
+    *,
+    state: Literal["ok", "manual"],
+    mode: Mode,
+    paused: bool,
+    detail: str = "",
+    errors: int = 0,
+) -> dict[str, Any]:
+    """Sent whenever mode, paused or the health of the Jev connection changes.
+
+    `manual` means several requests in a row failed. The page says so, the presenter uses the
+    keys, and the director keeps trying in the background.
+    """
+    if state not in STATES:
+        raise ValueError(f"unknown state {state!r}")
+    return {"type": "status", "state": state, "mode": mode, "paused": paused, "detail": detail, "errors": errors}
+
+
+def encode(message: Mapping[str, Any]) -> str:
+    """One message as compact JSON."""
+    return json.dumps(message, separators=(",", ":"), ensure_ascii=False, allow_nan=False)

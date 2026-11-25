@@ -1,0 +1,84 @@
+# Settings for the director. Every value here is the default, so deleting a line changes nothing.
+# A key the loader does not know is an error: a typo cannot silently fall back to a default.
+# Tune these on a rehearsal recording with `python -m director replay`, not by feel.
+
+[thresholds]
+# A yes/no answer at or above yes_above counts as yes, at or below no_below as no.
+# Between the two the answer is unsettled. 0.7 and 0.3 are TypeSafe's suggested starting points.
+yes_above = 0.7
+no_below = 0.3
+
+# "Is the presenter still on this slide's topic?" At or above this: stay, and forget pending switches.
+still_on_topic = 0.7
+
+# Explicit hand-off ("next, let us look at ..."): handing_off and the next slide's started
+# both at or above this advance on the same tick.
+handoff = 0.7
+
+# The next slide in the script: started at or above next_started, on next_ticks ticks in a row.
+next_started = 0.7
+next_ticks = 2
+
+# When every must-say point of the slide is covered, the next slide needs only this much.
+finished_next_started = 0.5
+
+# Any other slide: started at or above other_started, on other_ticks ticks in a row,
+# and other_lead ahead of every other slide.
+other_started = 0.85
+other_ticks = 3
+other_lead = 0.2
+
+# A talking point counts as covered at this coverage, from 0 to 1.
+# 0.375 is 2.5 on the 1 to 5 scale used by TypeSafe's Intelliprompter cookbook.
+covered_at = 0.375
+
+# Q&A mode. A composed slide is considered only when no slide's started is above no_slide_above,
+# and at least blocks_min blocks were at or above block_about on block_ticks ticks in a row.
+no_slide_above = 0.5
+block_about = 0.7
+block_ticks = 3
+blocks_min = 2
+
+# A Choice (layout, headline) is read only when its companion yes/no answer
+# "does any option fit?" and its own top probability are both at or above this.
+fits = 0.7
+
+[timers]
+# A slide stays up at least this long before a rule may change it.
+# An explicit hand-off is the one exception: it waits only for the cooldown.
+min_on_screen_s = 6.0
+# Nothing changes automatically for this long after any slide change.
+cooldown_s = 4.0
+# After a slide key is pressed, automatic changes are held this long.
+manual_hold_s = 10.0
+
+[tick]
+# The least time between two requests to Jev.
+floor_s = 0.4
+# A request that takes longer is dropped: a late answer is about speech that is no longer current.
+timeout_s = 2.0
+# After this many failed requests in a row the stage page shows manual mode. The director keeps trying.
+errors_before_manual = 5
+
+[window]
+# just_said holds the words spoken in the last just_said_s seconds,
+# at least just_said_min_words (below that no request is sent) and at most just_said_max_words.
+just_said_s = 12.0
+just_said_min_words = 6
+just_said_max_words = 60
+# on_this_slide keeps at most this many of the most recent words said on the current slide.
+on_this_slide_max_words = 220
+# After an automatic slide change both windows restart but keep the last carry_s seconds:
+# those words caused the change. After a key press nothing is carried over.
+carry_s = 3.0
+
+[jev]
+model = "jev-latest"
+# TypeSafe's published price, used only to show a cost estimate. Output tokens are free.
+price_per_million_input_tokens_usd = 0.042
+
+[compose]
+# A composed slide never carries more than this many blocks.
+max_blocks = 4
+# A composed slide that is not accepted leaves the tray after this long.
+offer_ttl_s = 45.0
