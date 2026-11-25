@@ -57,11 +57,11 @@
   },
   "slides": {
     "cover": {
-      "topic": "the opening title of the talk and what the speaker learned wiring TypeSafe's System One model into real software",
+      "topic": "the opening title of the talk, Find Your One Decision, and who is speaking",
       "listen": false
     },
     "hook": {
-      "topic": "these slides being picked live by Jev while the speaker just talks, with no button and no clicker",
+      "topic": "these slides being picked live by Jev while the speaker just talks, with no button or clicker",
       "points": [
         {
           "id": "hook.picked-live",
@@ -79,7 +79,7 @@
       ]
     },
     "why": {
-      "topic": "why to care: answers in about 100 milliseconds at four cents per million tokens, cheap enough for every event",
+      "topic": "why to care: the speed and price that make a decision cheap enough to run on every event",
       "points": [
         {
           "id": "why.fast",
@@ -101,7 +101,7 @@
       ]
     },
     "you": {
-      "topic": "the two groups in the audience, engineers who read the docs and newcomers who heard the hype",
+      "topic": "the two groups in the audience: engineers who read the docs and newcomers who heard the hype",
       "points": [
         {
           "id": "you.docs-readers",
@@ -119,7 +119,7 @@
       ]
     },
     "map": {
-      "topic": "the route of the talk as a funnel that starts wide and narrows to one real story",
+      "topic": "the route of the talk as a funnel that starts wide and ends on one thing",
       "points": [
         {
           "id": "map.funnel",
@@ -133,7 +133,7 @@
       ]
     },
     "paradigm": {
-      "topic": "the difference between an LLM that writes a string you must parse and Jev that returns a value to branch on",
+      "topic": "the paradigm: an LLM writes a string you have to parse, Jev gives a value code can branch on",
       "points": [
         {
           "id": "paradigm.writes-vs-decides",
@@ -151,7 +151,7 @@
       ]
     },
     "primitives": {
-      "topic": "the three answer types: Noul for a yes/no probability, Choice for one option and Score for an ordered scale",
+      "topic": "the three answer types, Noul, Choice and Score, and what each one returns",
       "points": [
         {
           "id": "primitives.noul",
@@ -173,7 +173,7 @@
       ]
     },
     "question": {
-      "topic": "the mental model question to carry around: where a human or a hardcoded rule already decides something today",
+      "topic": "the one question to carry around: where a person or a hardcoded rule makes a decision today",
       "points": [
         {
           "id": "question.where",
@@ -205,7 +205,7 @@
       ]
     },
     "flow": {
-      "topic": "what happens in one call, left to right: state and named questions go in and typed answers come out",
+      "topic": "one call from left to right: state and questions go in, typed answers come out, your code acts",
       "points": [
         {
           "id": "flow.one-request",
@@ -227,7 +227,7 @@
       ]
     },
     "code": {
-      "topic": "the few lines of Python SDK code: a client, a JSON message, one Noul and an if statement",
+      "topic": "the few lines of Python SDK code that ask one Noul and end in an if statement",
       "points": [
         {
           "id": "code.state-and-question",
@@ -245,11 +245,11 @@
       ]
     },
     "split": {
-      "topic": "the split between judgment and policy: one judgment per question, policy kept in code, and thresholds at 0.7 and 0.3",
+      "topic": "the split between judgment and policy: Jev says how likely, code says what happens",
       "points": [
         {
           "id": "split.one-judgment",
-          "text": "Each question should hold one judgment, so a question with an and in it is really two questions."
+          "text": "If a question has an and in it, it is two questions, so ask for one judgment per question."
         },
         {
           "id": "split.policy-in-code",
@@ -267,7 +267,7 @@
       ]
     },
     "ex-sorting": {
-      "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor, as on krackedtools.dev",
+      "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [
         {
           "id": "ex-sorting.score-and-sort",
@@ -286,7 +286,7 @@
       ]
     },
     "ex-simulation": {
-      "topic": "the simulation example: the Henni pet picking its next move from a fixed set of actions in a loop",
+      "topic": "the simulation example: a pet, Henni, that picks its next move from a fixed set of actions",
       "points": [
         {
           "id": "ex-simulation.fixed-set",
@@ -304,7 +304,7 @@
       ]
     },
     "ex-ui": {
-      "topic": "the UI generation example: an interface that selects which known component fits the user instead of drawing markup",
+      "topic": "the UI generation example: an interface that picks which known component fits the user's request",
       "points": [
         {
           "id": "ex-ui.select",
@@ -323,7 +323,7 @@
       ]
     },
     "ex-factory": {
-      "topic": "the build factory example: routing in a software factory, where something has to decide which pipeline step runs next",
+      "topic": "the build factory example: routing in a software factory by choosing which step runs next",
       "points": [
         {
           "id": "ex-factory.next-step",
@@ -341,7 +341,7 @@
       ]
     },
     "ex-guardrails": {
-      "topic": "the guardrails example: a yes/no gate on a reply, with a threshold dial you control and can move tomorrow",
+      "topic": "the guardrails example: a yes/no gate on a reply with a threshold dial you can move",
       "points": [
         {
           "id": "ex-guardrails.gate",
@@ -359,7 +359,7 @@
       ]
     },
     "ex-security": {
-      "topic": "the security example: checking risky input or risky commands before they run, as one check among several defences",
+      "topic": "the security example: the same gate checking risky input or risky commands before they run",
       "points": [
         {
           "id": "ex-security.check-before-run",
@@ -377,7 +377,7 @@
       ]
     },
     "ex-breakdown": {
-      "topic": "the breaking it down example: one fuzzy question about a support ticket decomposed into four small ones",
+      "topic": "the breaking it down example: one fuzzy question about a ticket broken into four small ones",
       "points": [
         {
           "id": "ex-breakdown.four-questions",
@@ -395,7 +395,7 @@
       ]
     },
     "chain": {
-      "topic": "the chain of route, then gate, then pick: three earlier patterns linked together for one failed build",
+      "topic": "the chain of route, then gate, then pick: three patterns linked together for one failed build",
       "points": [
         {
           "id": "chain.three-links",
@@ -414,7 +414,7 @@
       ]
     },
     "speculative": {
-      "topic": "speculative fan-out: putting follow-up questions in the same request before you know you need them, saving a round trip",
+      "topic": "speculative fan-out: asking follow-up questions in the same request before you know you need the answers",
       "points": [
         {
           "id": "speculative.same-request",
@@ -436,7 +436,7 @@
       ]
     },
     "fanout-live": {
-      "topic": "how this deck works on every tick: the last seconds of speech sent with one yes/no per slide",
+      "topic": "how this deck works on every tick: asking about slides it may never show and throwing most answers away",
       "points": [
         {
           "id": "fanout-live.every-tick",
@@ -459,7 +459,7 @@
       ]
     },
     "patterns": {
-      "topic": "the six documented TypeSafe patterns inside the loop, such as the companion Noul, confidence gating and composite scoring",
+      "topic": "the six patterns from the TypeSafe docs that make up the loop, such as companion Noul and composite scoring",
       "points": [
         {
           "id": "patterns.all-documented",
@@ -478,7 +478,7 @@
       ]
     },
     "demo": {
-      "topic": "the live lightning demo: one failed-build message pasted in and three answers back at once, with measured latency",
+      "topic": "the live demo of a single call on a failed-build message, watching the answers and the measured latency",
       "points": [
         {
           "id": "demo.single-call",
@@ -500,7 +500,7 @@
       ]
     },
     "not-for": {
-      "topic": "where Jev is the wrong tool: writing prose, facts it would have to know, maths, counting and dates",
+      "topic": "where Jev is the wrong tool, such as writing prose, recalling facts, maths, counting and dates",
       "points": [
         {
           "id": "not-for.writing",
@@ -522,7 +522,7 @@
       ]
     },
     "avoid": {
-      "topic": "three mistakes to avoid: one giant decision hiding four, no plan for the unsettled middle, and reaching for a model needlessly",
+      "topic": "the three patterns to avoid, such as one giant decision or treating an unsettled 0.55 like a yes",
       "points": [
         {
           "id": "avoid.giant-decision",
@@ -540,7 +540,7 @@
       ]
     },
     "measure": {
-      "topic": "measuring the decision instead of the demo: how often it was right, how fast and how much it costs",
+      "topic": "what to measure about a decision: how often it was right on a labelled set, plus latency and cost",
       "points": [
         {
           "id": "measure.right",
@@ -558,7 +558,7 @@
       ]
     },
     "coderabbit": {
-      "topic": "the CodeRabbit story: customers getting stuck on the config page, and one text box that builds it on demand",
+      "topic": "the CodeRabbit story: customers stuck on the config page and one text box that builds it for them",
       "points": [
         {
           "id": "coderabbit.stuck",
@@ -575,7 +575,7 @@
       ]
     },
     "wrap": {
-      "topic": "the wrap-up: the final ask before people leave, the link to the repo and the invitation to ask questions",
+      "topic": "the wrap: the ask to name one decision before you leave, the repo, and then taking questions",
       "points": [
         {
           "id": "wrap.one-decision",

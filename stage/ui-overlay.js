@@ -1,0 +1,233 @@
+/**
+ * The page's own interface, built inside a shadow root so the deck's stylesheet cannot reach it:
+ * the overlay band with what Jev heard and answered, the badges, the talking points, the typing box,
+ * the help card and the one big message for a director this page cannot work with.
+ *
+ * Everything is drawn from a plain `view` object. Text from the director is always set as text,
+ * never as markup.
+ */
+import { UI_CSS } from "./ui-style.js";
+import { fmtCost, fmtInt, fmtMs, fmtP, fmtSeconds, num, pct, shortName, str, tail } from "./ui-format.js";
+import { answerRows, decisionParts, pointGroups } from "./ui-model.js";
+
+/** The badge that must stay on screen whenever simulated numbers are visible. */
+export const SIMULATED_TEXT = "Simulated answers, not Jev";
+
+/** The badge shown while the director cannot be reached. */
+export const OFFLINE_TEXT = "Director offline";
+
+/** The keys, as the help card lists them. */
+export const HELP_KEYS = [
+  ["→ or PageDown", "Next slide"],
+  ["← or PageUp", "Previous slide"],
+  ["Home / End", "First slide / last slide"],
+  ["Space", "Pause or resume the director"],
+  ["q", "Q&A mode on or off"],
+  ["o", "Show or hide the overlay"],
+  ["t", "Show or hide the tray"],
+  ["Enter or c", "Show the composed slide that is waiting"],
+  ["Escape", "Dismiss the composed slide, or close a box"],
+  ["m", "Microphone on or off"],
+  ["/", "Type a line instead of saying it"],
+  ["f", "Full screen on or off"],
+  ["?", "Show or hide this card"],
+];
+
+/** A new element with a class and, when given, text. */
+export function el(tag, className = "", text = null) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+/** What the microphone badge says for one adapter state. Returns {text, cls, button}. */
+export function micBadge(mic) {
+  const state = str(mic?.state) || "idle";
+  const detail = str(mic?.detail);
+  const engine = str(mic?.engine);
+  if (state === "unavailable") return { text: "speech-to-text not available", cls: "error", button: "" };
+  if (state === "starting") return { text: "Microphone is starting", cls: "", button: "" };
+  if (state === "listening") return { text: engine ? `Listening (${engine})` : "Listening", cls: "listening", button: "" };
+  if (state === "error") return { text: detail ? `Microphone error: ${detail}` : "Microphone error", cls: "error", button: "Start listening" };
+  return { text: "Microphone off", cls: "", button: "Start listening" };
+}
+
+/**
+ * Build the interface inside `host` and return it.
+ *
+ * `actions.listen()` is called by the "Start listening" button, `actions.typed(text)` when a line is
+ * sent from the typing box and `actions.closeTyping()` when the box is closed with Escape.
+ * The result has `root` (the shadow root), `trayBox` (where ui-tray.js draws), `input` (the typing
+ * box), `render(view)` and `renderClock(view)` (only the parts that count down).
+ */
+export function createInterface(host, actions) {
+  const root = host.attachShadow({ mode: "open" });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(UI_CSS);
+  root.adoptedStyleSheets = [sheet];
+
+  const top = el("div", "top");
+  const totals = el("div", "totals");
+  const heard = el("div", "heard");
+  const heardWords = el("div", "words");
+  heard.append(el("div", "k", "Heard"), heardWords);
+  const bars = el("div", "bars");
+  const decision = el("div", "decision");
+  const decisionText = el("div", "text");
+  const cost = el("div", "cost");
+  decision.append(el("div", "k", "Decision"), decisionText, cost);
+  top.append(totals, heard, bars, decision);
+
+  const pills = el("div", "pills");
+  const sim = el("div", "pill sim", SIMULATED_TEXT);
+  const offline = el("div", "pill offline", OFFLINE_TEXT);
+  const mode = el("div", "pill mode");
+  const paused = el("div", "pill paused", "Paused");
+  const manual = el("div", "pill manual");
+  const hold = el("div", "pill hold");
+  const mic = el("div", "pill mic");
+  const listen = el("button", "listen", "Start listening");
+  listen.type = "button";
+  listen.addEventListener("click", () => actions.listen?.());
+  pills.append(sim, offline, mode, paused, manual, hold, mic, listen);
+
+  const bottom = el("div", "bottom");
+  const points = el("div", "points");
+  const trayBox = el("div", "tray");
+  bottom.append(points, trayBox);
+
+  const typebox = el("div", "typebox");
+  const label = el("label", "", "Type what would be said. Enter sends the line, Escape closes this box.");
+  const input = el("input");
+  input.type = "text";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.setAttribute("aria-label", "Typed line");
+  const typeNote = el("div", "note");
+  typebox.append(label, input, typeNote);
+
+  const help = el("div", "help");
+  help.append(el("h3", "", "Keys"));
+  const keys = el("dl");
+  for (const [key, what] of HELP_KEYS) keys.append(el("dt", "", key), el("dd", "", what));
+  help.append(keys);
+
+  const fatal = el("div", "fatal");
+  fatal.setAttribute("role", "alert");
+
+  root.append(top, pills, bottom, typebox, help, fatal);
+
+  function renderBars(view) {
+    bars.replaceChildren();
+    if (!view.tick) {
+      bars.append(el("div", "bar", "Waiting for the first answers."));
+      return;
+    }
+    const rows = answerRows(view.tick, view.thresholds, view.outline, view.tick.next ? 2 : 3);
+    for (const row of rows) {
+      const bar = el("div", `bar ${row.role}${row.picked ? " picked" : ""}`);
+      bar.dataset.slide = row.slide;
+      bar.dataset.role = row.role;
+      const who = el("div", "who");
+      who.append(el("b", "", `${row.word}: `), document.createTextNode(row.title || shortName(row.slide)));
+      const dots = el("div", "dots");
+      for (let i = 0; i < row.needed; i += 1) dots.append(el("i", i < row.ticks ? "on" : ""));
+      dots.dataset.ticks = String(row.ticks);
+      const number = el("div", "num", fmtP(row.p));
+      const track = el("div", "track");
+      const fill = el("i", "fill");
+      fill.style.width = pct(row.p);
+      track.append(fill);
+      if (row.threshold !== null) {
+        const mark = el("i", "mark");
+        mark.style.left = pct(row.threshold);
+        mark.dataset.at = String(row.threshold);
+        track.append(mark);
+      }
+      bar.append(who, dots, number, track);
+      bars.append(bar);
+    }
+  }
+
+  function renderPoints(view) {
+    const groups = pointGroups({ tick: view.tick, slide: view.slide, outline: view.outline, done: view.done });
+    points.replaceChildren();
+    for (const [name, title, rows] of [["must", "Must say", groups.must], ["nice", "Nice to have", groups.nice]]) {
+      if (rows.length === 0) continue;
+      const group = el("div", `group ${name}`);
+      group.append(el("h4", "", title));
+      const ul = el("ul");
+      for (const row of rows) {
+        const li = el("li", row.done ? "done" : "");
+        li.dataset.point = row.id;
+        li.append(el("span", "box", row.done ? "✓" : "○"), document.createTextNode(row.text));
+        li.title = row.text;
+        ul.append(li);
+      }
+      group.append(ul);
+      points.append(group);
+    }
+    points.hidden = !view.overlay || points.childElementCount === 0;
+  }
+
+  function renderClock(view) {
+    const left = num(view.holdLeft) ?? 0;
+    hold.hidden = !view.overlay || left <= 0;
+    hold.textContent = `Keys hold changes: ${fmtSeconds(left)}`;
+  }
+
+  function render(view) {
+    top.hidden = !view.overlay;
+    const tick = view.tick;
+
+    // Badges. The two that matter with the overlay off stay on their own.
+    sim.hidden = !(view.simulated && (view.overlay || view.tray));
+    offline.hidden = !view.offline;
+    mode.hidden = !view.overlay;
+    mode.textContent = view.mode === "qa" ? "Q&A" : "Talk";
+    mode.className = `pill mode ${view.mode === "qa" ? "qa" : "talk"}`;
+    paused.hidden = !view.overlay || !view.paused;
+    manual.hidden = !view.overlay || !view.manual;
+    manual.textContent = view.detail ? `Manual mode: ${view.detail}` : "Manual mode: use the keys";
+    manual.title = manual.textContent;
+    const badge = micBadge(view.mic);
+    mic.hidden = !view.overlay;
+    mic.textContent = badge.text;
+    mic.title = badge.text;
+    mic.className = `pill mic ${badge.cls}`;
+    listen.hidden = !view.overlay || !badge.button;
+    pills.classList.toggle("bare", !view.overlay);
+    renderClock(view);
+
+    if (view.overlay) {
+      heardWords.textContent = tick && str(tick.just_said).trim() ? tail(tick.just_said, 88) : "Nothing heard yet.";
+      renderBars(view);
+      decisionText.replaceChildren();
+      if (tick) {
+        const { rule, reason } = decisionParts(tick);
+        decisionText.append(el("b", "", rule || "no rule"), document.createTextNode(`: ${reason || "no reason given"}`));
+        cost.textContent = `${fmtMs(tick.latency_ms)} · ${fmtInt(tick.questions)} questions · ${fmtInt(tick.input_tokens)} tokens`;
+        const sum = tick.totals || {};
+        const failed = num(sum.failed) ? ` (${fmtInt(sum.failed)} failed)` : "";
+        totals.textContent = `session: ${fmtInt(sum.ticks)} ticks${failed} · ${fmtInt(sum.input_tokens)} tokens · about ${fmtCost(sum.cost_usd)}`;
+      } else {
+        decisionText.textContent = "No decision yet.";
+        cost.textContent = "";
+        totals.textContent = "";
+      }
+    }
+    renderPoints(view);
+
+    typebox.hidden = !view.typing;
+    typeNote.textContent = view.typeNote || "";
+    help.hidden = !view.help;
+    fatal.hidden = !view.fatal;
+    fatal.replaceChildren();
+    if (view.fatal) {
+      fatal.append(document.createTextNode(view.fatal.title), el("small", "", view.fatal.detail));
+    }
+  }
+
+  return { root, trayBox, input, render, renderClock };
+}

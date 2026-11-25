@@ -1,0 +1,72 @@
+/*
+ * The stage page's styles for the document itself: the black window, the scaled 1920 by 1080 frame
+ * and the slides in it.
+ *
+ * Every rule that touches slide content keeps the lowest possible specificity and is loaded BEFORE
+ * the deck's stylesheet, exactly as tools/preview.py does it, so the deck's own rules always win and
+ * a slide looks the same here as in the published deck.
+ *
+ * The page's own interface (overlay, tray, badges, help) is not styled here. It lives in a shadow
+ * root and its styles are in ui-style.js, because the deck's stylesheet has global selectors.
+ */
+
+/* The same small reset the deck was designed with. */
+* { margin: 0; box-sizing: border-box; }
+
+section { width: 1920px; height: 1080px; position: relative; overflow: hidden; }
+
+/* Speaker notes are for the presenter's script, never for the room. */
+aside { display: none; }
+
+html, body { height: 100%; background: #000; overflow: hidden; }
+
+#jv-window {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+/* The frame is always 1920 by 1080 and is scaled as a whole. stage.js sets the three variables. */
+.jv-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  transform: translate(var(--jv-x, 0px), var(--jv-y, 0px)) scale(var(--jv-scale, 1));
+  background: #000;
+  overflow: hidden;
+}
+
+.jv-slides { position: absolute; inset: 0; }
+
+/* All slides are in the page. Only the current one is drawn. */
+.jv-slides > section { position: absolute; left: 0; top: 0; }
+.jv-slides > section:not(.jv-on) { display: none; }
+
+#jv-ui { position: absolute; inset: 0; pointer-events: none; }
+
+/*
+ * A small live copy of a slide for the tray. The copy sits in the document, where the deck's
+ * stylesheet reaches it, and is placed into the tray through a slot of the shadow root.
+ */
+.jv-mini {
+  display: block;
+  position: relative;
+  width: calc(1920px * var(--jv-mini, 0.09));
+  height: calc(1080px * var(--jv-mini, 0.09));
+  overflow: hidden;
+  background: #000;
+}
+.jv-mini > section {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--jv-mini, 0.09));
+  pointer-events: none;
+}
+/* A copy shows the finished slide: an entrance animation at this size would only flicker. */
+.jv-mini .in { animation: none !important; }

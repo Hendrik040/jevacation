@@ -84,6 +84,9 @@ _HINT_LENGTH = 64
 # "Did you mean" compares the word with every known word. These limits keep a huge, broken file
 # from turning that into minutes of work.
 
+_PATH_LIMIT = 4096
+"""How much of a folder path a message shows. No real path is longer, so a path is never cut short."""
+
 _NOTHING: Any = object()
 """Returned in place of a parsed file when there is nothing to use: the file is absent or broken."""
 
@@ -1224,13 +1227,14 @@ def _place_images(
 
 def _need_folder(folder: Path, problems: _Problems) -> None:
     """Stop at once when the deck folder itself is not there: nothing else can be checked without it."""
+    # The path is shown whole. A path that is cut short cannot be checked against what was typed.
+    shown = _quote(str(folder), limit=_PATH_LIMIT)
     if not folder.exists():
         problems.add(
-            f"The deck folder {_quote(str(folder))} does not exist, so there is no slides.json or talk.json to read. "
-            "Check the path."
+            f"The deck folder {shown} does not exist, so there is no slides.json or talk.json to read. Check the path."
         )
     elif not folder.is_dir():
-        problems.add(f"{_quote(str(folder))} is not a folder. Give the folder that holds slides.json and talk.json.")
+        problems.add(f"{shown} is not a folder. Give the folder that holds slides.json and talk.json.")
     problems.raise_if_any()
 
 
@@ -1252,7 +1256,9 @@ def load_deck(root: str | Path = "deck") -> Deck:
     library = _read_library(folder, problems)
     if problems.lines or outline is None or talk is None:
         # The second half of the test cannot be true on its own: a file that gives nothing notes why.
-        raise DeckError(problems.lines or [f"The deck folder {_quote(str(folder))} could not be loaded."])
+        raise DeckError(
+            problems.lines or [f"The deck folder {_quote(str(folder), limit=_PATH_LIMIT)} could not be loaded."]
+        )
 
     slides = []
     for index, entry in enumerate(outline.slides):

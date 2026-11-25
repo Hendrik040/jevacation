@@ -453,6 +453,8 @@ BLOCKS_RULES = [
     pytest.param(_item("blocks", 1, source=["Docs"]), ('"b-speed"', '"source" must be text'), id="source-list"),
     pytest.param(_item("blocks", 1, flag=True), ('"b-speed"', '"flag" must be text', "true"), id="flag-true"),
     pytest.param(_item("blocks", 1, colour="red"), ('"b-speed"', 'unknown key "colour"'), id="unknown-block-key"),
+    pytest.param(lambda data: data["headlines"].__setitem__(1, 4), ("headline 2", "must be an object"), id="headline-n"),
+    pytest.param(lambda data: data["layouts"].__setitem__(1, []), ("layout 2", "must be an object"), id="layout-list"),
     pytest.param(_item("headlines", 1, id="h-numbers"), ("headline 2", "headline 1 already uses"), id="headline-twice"),
     pytest.param(_item("headlines", 1, id=""), ("headline 2", 'empty "id"'), id="headline-id-empty"),
     pytest.param(_drop_item_key("headlines", 1, "id"), ("headline 2", 'no "id"'), id="headline-id-missing"),
@@ -531,3 +533,614 @@ def test_one_more_headline_than_a_choice_can_offer_is_refused(deck_dir: Path) ->
     assert len(load_deck(deck_dir).headlines) == MAX_OPTIONS
     edit(deck_dir, "blocks.json", headlines(MAX_OPTIONS + 1))
     the_problem(load_deck, deck_dir, "blocks.json", f"{MAX_OPTIONS + 1} headlines", "Remove 1")
+
+
+# ---------------------------------------------------------- files: missing, empty, broken
+
+BROKEN_JSON = '{\n  "slides": [\n    {"id": "a" "title": "x"}\n  ]\n}'
+"""A comma is missing on line 3, where column 16 is the quote that opens "title"."""
+
+
+@pytest.mark.parametrize("name", ["slides.json", "talk.json", "blocks.json"])
+def test_broken_json_names_the_file_and_the_position(deck_dir: Path, name: str) -> None:
+    (deck_dir / name).write_text(BROKEN_JSON, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / name), "not valid JSON", "Line 3, column 16", "comma")
+
+
+def test_broken_json_in_the_deck_index_names_the_file_and_the_position(deck_dir: Path) -> None:
+    (deck_dir / "project" / "deck.json").write_text('{"title": "T",\n "faces": {,}}', encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(deck_dir / "project" / "deck.json"), "not valid JSON", "Line 2, column 12")
+
+
+@pytest.mark.parametrize(
+    ("text", "position", "words"),
+    [
+        pytest.param('{"slides": {},}', "Line 1, column 14", "comma", id="trailing-comma"),
+        pytest.param("{'slides': {}}", "Line 1, column 2", "double quotes", id="single-quotes"),
+        pytest.param('{\n// the slides\n"slides": {}}', "Line 2, column 1", "comment", id="comment"),
+        pytest.param('{"slides": {}, "fixes": None}', "Line 1, column 25", "lower case", id="python-none"),
+        pytest.param('{"slides": {}} extra', "Line 1, column 16", "after the end", id="text-after-the-end"),
+        pytest.param('{"slides": {"a": {"topic": "x', "Line 1, column 28", "never closed", id="open-text"),
+        pytest.param('{"slides": {}', "Line 1, column 14", "", id="cut-off"),
+    ],
+)
+def test_common_json_mistakes_are_explained(deck_dir: Path, text: str, position: str, words: str) -> None:
+    (deck_dir / "talk.json").write_text(text, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / "talk.json"), "not valid JSON", position, words)
+
+
+def test_nan_is_not_a_number(deck_dir: Path) -> None:
+    (deck_dir / "blocks.json").write_text('{"layouts": [{"id": "a", "min_blocks": NaN}]}', encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / "blocks.json"), "not valid JSON", "NaN")
+
+
+@pytest.mark.parametrize("name", ["slides.json", "talk.json", "blocks.json"])
+@pytest.mark.parametrize("text", ["", "  \n\t\n"])
+def test_empty_file_is_reported_as_empty(deck_dir: Path, name: str, text: str) -> None:
+    (deck_dir / name).write_text(text, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / name), "is empty")
+
+
+def test_missing_slides_json_says_how_it_is_made(deck_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (deck_dir / "slides.json").unlink()
+    monkeypatch.chdir(deck_dir.parent)
+    for call in (load_deck, deck_page):
+        line = the_problem(call, Path("deck"), "slides.json is missing")
+        assert "`python3 tools/build_slides.py deck`" in line
+        assert line.startswith(str(Path("deck") / "slides.json"))
+
+
+def test_missing_talk_json_says_how_it_is_made(deck_dir: Path) -> None:
+    (deck_dir / "talk.json").unlink()
+    line = the_problem(load_deck, deck_dir, str(deck_dir / "talk.json"), "is missing", "written by hand")
+    assert '"topic"' in line and '"vocabulary"' in line and '"fixes"' in line
+
+
+def test_both_files_missing_are_both_reported(deck_dir: Path) -> None:
+    (deck_dir / "slides.json").unlink()
+    (deck_dir / "talk.json").unlink()
+    problems = problems_of(load_deck, deck_dir)
+    assert len(problems) == 2
+    assert "slides.json is missing" in problems[0]
+    assert "talk.json is missing" in problems[1]
+
+
+def test_missing_folder_is_reported(tmp_path: Path) -> None:
+    """The path is shown whole, however long it is, so it can be compared with what was typed."""
+    missing = tmp_path / ("a-long-folder-name-" * 6) / "nowhere"
+    for call in (load_deck, deck_page):
+        the_problem(call, missing, f'"{missing}"', "does not exist")
+
+
+def test_empty_folder_reports_both_files(tmp_path: Path) -> None:
+    problems = problems_of(load_deck, tmp_path)
+    assert ["slides.json is missing" in problems[0], "talk.json is missing" in problems[1]] == [True, True]
+    assert len(problems) == 2
+
+
+def test_root_that_is_a_file_is_reported(deck_dir: Path) -> None:
+    for call in (load_deck, deck_page):
+        the_problem(call, deck_dir / "talk.json", f'"{deck_dir / "talk.json"}" is not a folder')
+
+
+def test_file_that_is_a_folder_is_reported(deck_dir: Path) -> None:
+    (deck_dir / "blocks.json").unlink()
+    (deck_dir / "blocks.json").mkdir()
+    the_problem(load_deck, deck_dir, str(deck_dir / "blocks.json"), "could not be read")
+
+
+def test_file_that_is_not_utf8_is_reported(deck_dir: Path) -> None:
+    (deck_dir / "talk.json").write_bytes('{"vocabulary": [],\n"fixes": {"zurich": "Zürich"}}'.encode("latin-1"))
+    the_problem(load_deck, deck_dir, str(deck_dir / "talk.json"), "UTF-8", "line 2")
+
+
+def test_byte_order_mark_is_accepted(deck_dir: Path) -> None:
+    for name in ("slides.json", "talk.json", "blocks.json"):
+        (deck_dir / name).write_bytes(b"\xef\xbb\xbf" + (deck_dir / name).read_bytes())
+    assert load_deck(deck_dir) == make_deck()
+
+
+def test_key_written_twice_is_reported_and_not_dropped(deck_dir: Path) -> None:
+    """Python keeps the last of two equal keys without a word, which would lose a slide's first entry."""
+    file = deck_dir / "talk.json"
+    text = file.read_text(encoding="utf-8")
+    twice = text.replace('"limits": {', '"limits": {"topic": "the first entry"},\n    "limits": {', 1)
+    assert twice != text
+    file.write_text(twice, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(file), '"limits"', "more than once", '"slides"')
+
+
+def test_half_of_a_two_part_character_is_reported(deck_dir: Path) -> None:
+    file = deck_dir / "talk.json"
+    text = file.read_text(encoding="utf-8")
+    file.write_text(text.replace("the tasks the model is bad at", "the tasks \\ud83d it is bad at"), encoding="utf-8")
+    line = the_problem(load_deck, deck_dir, str(file), "\\ud83d", '"limits"', '"topic"')
+    line.encode("utf-8")  # the message itself can be printed and logged
+
+
+# ------------------------------------------------------------------- collected problems
+
+
+def test_broken_fixture_reports_every_problem_in_one_error() -> None:
+    problems = problems_of(load_deck, BROKEN)
+    talk, blocks = str(BROKEN / "talk.json"), str(BROKEN / "blocks.json")
+    expected = [
+        (talk, '"vocabulary" item 3', '"jev"'),
+        (talk, '"fixes" key "Jeff"', '"jeff"'),
+        (talk, 'slide "start"', 'empty "topic"'),
+        (talk, 'slide "start", point 1', '"middle.hello"'),
+        (talk, "no entry", '"middle"'),
+        (talk, 'slide "finish"', 'unknown key "notes"'),
+        (talk, 'slide "finish"', '"listen"'),
+        (talk, 'slide "finish", point 2', '"finish.thanks"'),
+        (talk, '"midle"', 'Did you mean "middle"?'),
+        (blocks, 'unknown key "notes"'),
+        (blocks, 'block 1 ("price")', '"number"'),
+        (blocks, "block 3", '"speed"', "block 2 already uses"),
+        (blocks, 'headline 1 ("numbers")', 'empty "text"'),
+        (blocks, 'layout 1 ("numbers")', '"max_blocks" is 2'),
+        (blocks, 'layout 2 ("rows")', '"min_blocks"', "true"),
+    ]
+    assert len(problems) == len(expected), "\n".join(problems)
+    for line, words in zip(problems, expected, strict=True):
+        for word in words:
+            assert word in line, f"{word!r} is not in: {line}"
+    assert len(set(problems)) == len(problems)
+
+
+def test_broken_fixture_page_reports_every_problem_in_one_error() -> None:
+    problems = problems_of(deck_page, BROKEN)
+    expected = [
+        (str(BROKEN / "project" / "deck.json"), 'no "title"'),
+        (str(BROKEN / "project" / "slides" / "start.html"), '"/_blob/bbbb2222"', "no entry"),
+        (str(BROKEN / "project" / "slides" / "middle.html"), "is missing", '"middle"'),
+        (str(BROKEN / "slides.json"), '"/_blob/aaaa1111"', '"assets/gone.png"', "does not exist", '"finish"'),
+    ]
+    assert len(problems) == len(expected), "\n".join(problems)
+    for line, words in zip(problems, expected, strict=True):
+        for word in words:
+            assert word in line, f"{word!r} is not in: {line}"
+
+
+def test_problems_in_three_files_come_in_one_error(deck_dir: Path) -> None:
+    edit(deck_dir, "slides.json", _slide(0, id="Intro"))
+    edit(deck_dir, "talk.json", _talk_slide("price", topic=""))
+    edit(deck_dir, "blocks.json", _item("blocks", 0, kind="number"))
+    problems = problems_of(load_deck, deck_dir)
+    assert [line.split(":")[0].split(" ")[0] for line in problems] == [
+        str(deck_dir / "slides.json"),
+        str(deck_dir / "talk.json"),
+        str(deck_dir / "blocks.json"),
+    ]
+
+
+def test_file_that_cannot_be_parsed_does_not_hide_problems_in_the_others(deck_dir: Path) -> None:
+    (deck_dir / "talk.json").write_text("{", encoding="utf-8")
+    edit(deck_dir, "blocks.json", _item("layouts", 0, min_blocks=0))
+    problems = problems_of(load_deck, deck_dir)
+    assert len(problems) == 2
+    assert "talk.json is not valid JSON" in problems[0]
+    assert '"min_blocks" must be 1 or more' in problems[1]
+
+
+def test_many_problems_in_one_entry_are_all_listed(deck_dir: Path) -> None:
+    edit(deck_dir, "blocks.json", lambda data: data["layouts"].__setitem__(0, {"id": "numbers", "columns": 2}))
+    problems = problems_of(load_deck, deck_dir)
+    assert len(problems) == 5, problems
+    for word in ('unknown key "columns"', 'no "when"', 'no "kinds"', 'no "min_blocks"', 'no "max_blocks"'):
+        assert sum(word in line for line in problems) == 1
+
+
+def test_same_mistake_many_times_gives_one_line_each(deck_dir: Path) -> None:
+    edit(deck_dir, "talk.json", lambda data: [entry.update(topic="") for entry in data["slides"].values()] and None)
+    problems = problems_of(load_deck, deck_dir)
+    assert len(problems) == 5
+    assert [f'slide "{slide_id}"' in line for slide_id, line in zip(SLIDE_IDS, problems)] == [True] * 5
+
+
+def test_message_with_odd_characters_stays_on_one_line(deck_dir: Path) -> None:
+    edit(deck_dir, "talk.json", lambda data: data["slides"].update({"a\nb c\x00": {"topic": "x"}}))
+    line = the_problem(load_deck, deck_dir, "talk.json", "\\n", "\\u2028", "\\u0000")
+    assert line.isprintable()
+
+
+def test_very_long_value_is_cut_short_in_the_message(deck_dir: Path) -> None:
+    edit(deck_dir, "talk.json", _point("price", 0, id="x" * 100_000))
+    line = the_problem(load_deck, deck_dir, "talk.json", "cut short", "100000 characters")
+    assert len(line) < 1000
+
+
+# ------------------------------------------------------------------------ the stage page
+
+
+def test_page_of_the_small_deck() -> None:
+    page = deck_page(SMALL)
+    assert set(page) == {"title", "css", "fonts", "slides"}
+    assert page["title"] == "A Small Deck For The Tests"
+    assert page["css"] == "/deck/project/deck.css"
+    # Five faces: one has no href and two share one. The order is the order of first appearance.
+    assert page["fonts"] == [
+        "https://fonts.example.test/css2?family=Inter&display=swap",
+        "https://fonts.example.test/css2?family=Inter+Tight&display=swap",
+        "https://fonts.example.test/css2?family=Fragment+Mono&display=swap",
+    ]
+    assert [set(slide) for slide in page["slides"]] == [{"id", "title", "section", "html"}] * 5
+    assert [slide["id"] for slide in page["slides"]] == list(SLIDE_IDS)
+    assert [slide["title"] for slide in page["slides"]] == [slide.title for slide in make_deck().slides]
+    assert [slide["section"] for slide in page["slides"]] == [slide.section for slide in make_deck().slides]
+    assert json.loads(json.dumps(page)) == page
+
+
+def test_page_replaces_every_image_id() -> None:
+    page = deck_page(SMALL)
+    for slide in page["slides"]:
+        raw = (SMALL / "project" / "slides" / f"{slide['id']}.html").read_text(encoding="utf-8")
+        wanted = raw.replace(DOT, "/deck/assets/dot.svg").replace(RAMP, "/deck/assets/ramp.svg")
+        assert slide["html"] == wanted
+        assert "/_blob/" not in slide["html"]
+    end = page["slides"][4]["html"]
+    # end.html uses images in src, in srcset and in a style, and one of them twice.
+    assert end.count("/deck/assets/dot.svg") == 2
+    assert end.count("/deck/assets/ramp.svg") == 2
+    assert page["slides"][0]["html"].count("/deck/assets/dot.svg") == 1
+    # A slide without images is passed on exactly as it is on disk.
+    assert page["slides"][1]["html"] == (SMALL / "project" / "slides" / "price.html").read_text(encoding="utf-8")
+
+
+def test_page_needs_neither_talk_json_nor_blocks_json(deck_dir: Path) -> None:
+    before = deck_page(deck_dir)
+    (deck_dir / "talk.json").unlink()
+    (deck_dir / "blocks.json").unlink()
+    assert deck_page(deck_dir) == before
+
+
+def test_page_follows_the_order_of_slides_json(deck_dir: Path) -> None:
+    def change(data: dict[str, Any]) -> None:
+        data["slides"].reverse()
+        for position, entry in enumerate(data["slides"]):
+            entry["index"] = position
+
+    edit(deck_dir, "slides.json", change)
+    assert [slide["id"] for slide in deck_page(deck_dir)["slides"]] == list(reversed(SLIDE_IDS))
+
+
+def test_page_keeps_unicode_in_the_html(deck_dir: Path) -> None:
+    html = f'<section id="types"><h2>Zürich \N{GRINNING FACE}</h2><img src="{DOT}"></section>'
+    (deck_dir / "project" / "slides" / "types.html").write_text(html, encoding="utf-8")
+    assert deck_page(deck_dir)["slides"][2]["html"] == html.replace(DOT, "/deck/assets/dot.svg")
+
+
+def test_image_id_without_an_asset_entry_is_refused(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "slides" / "types.html"
+    file.write_text('<section><img src="/_blob/00ff00ff"></section>', encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(file), '"/_blob/00ff00ff"', "slides.json", "no entry")
+
+
+def test_image_id_that_only_begins_like_a_known_one_is_refused(deck_dir: Path) -> None:
+    """A longer id is another image. Replacing its first half would leave a path that leads nowhere."""
+    file = deck_dir / "project" / "slides" / "types.html"
+    file.write_text(f'<section><img src="{DOT}ff"></section>', encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(file), f'"{DOT}ff"', "no entry")
+
+
+def test_blob_without_an_id_is_refused(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "slides" / "types.html"
+    file.write_text('<section><img src="/_blob/"></section>', encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(file), '"/_blob/"', "no image id")
+
+
+def test_same_unknown_image_twice_in_a_slide_is_reported_once(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "slides" / "types.html"
+    file.write_text('<img src="/_blob/aa"><img src="/_blob/aa"><img src="/_blob/bb">', encoding="utf-8")
+    problems = problems_of(deck_page, deck_dir)
+    assert len(problems) == 2
+    assert '"/_blob/aa"' in problems[0] and '"/_blob/bb"' in problems[1]
+
+
+def test_missing_slide_file_is_refused(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "slides" / "limits.html"
+    file.unlink()
+    the_problem(deck_page, deck_dir, str(file), "is missing", '"limits"', "tools/build_slides.py")
+    # The director itself does not read the slide files.
+    assert load_deck(deck_dir) == make_deck()
+
+
+def test_every_missing_slide_file_is_listed(deck_dir: Path) -> None:
+    for slide_id in ("intro", "end"):
+        (deck_dir / "project" / "slides" / f"{slide_id}.html").unlink()
+    problems = problems_of(deck_page, deck_dir)
+    assert len(problems) == 2
+    assert "intro.html is missing" in problems[0] and "end.html is missing" in problems[1]
+
+
+def test_empty_slide_file_is_refused(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "slides" / "limits.html"
+    file.write_text(" \n", encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(file), "is empty", '"limits"')
+
+
+def test_slide_file_nobody_lists_is_ignored(deck_dir: Path) -> None:
+    (deck_dir / "project" / "slides" / "spare.html").write_text('<img src="/_blob/zz">', encoding="utf-8")
+    assert [slide["id"] for slide in deck_page(deck_dir)["slides"]] == list(SLIDE_IDS)
+
+
+@pytest.mark.parametrize(
+    ("victim", "words"),
+    [
+        ("project", ("project is missing",)),
+        ("project/deck.json", ("deck.json is missing", "title")),
+        ("project/deck.css", ("deck.css is missing", "stylesheet")),
+        ("project/slides", ("slides is missing", "tools/build_slides.py")),
+    ],
+)
+def test_missing_part_of_the_published_deck_is_refused(deck_dir: Path, victim: str, words: tuple[str, ...]) -> None:
+    target = deck_dir / victim
+    shutil.rmtree(target) if target.is_dir() else target.unlink()
+    the_problem(deck_page, deck_dir, str(target), *words)
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        pytest.param(lambda data: _without(data, "title"), ('no "title"',), id="title-missing"),
+        pytest.param(_top(title=""), ('empty "title"',), id="title-empty"),
+        pytest.param(_top(title=5), ('"title" must be text',), id="title-number"),
+        pytest.param(_top(faces=[]), ('"faces" must be an object',), id="faces-list"),
+        pytest.param(_top(faces={"body": "Inter"}), ('"body"', "must be an object"), id="face-text"),
+        pytest.param(_top(faces={"body": {"href": 7}}), ('"body"', '"href"', "the number 7"), id="href-number"),
+        pytest.param(lambda data: [], ("must hold one object",), id="index-a-list"),
+    ],
+)
+def test_deck_index_rule(deck_dir: Path, change: Change, words: tuple[str, ...]) -> None:
+    edit(deck_dir, "project/deck.json", change)
+    the_problem(deck_page, deck_dir, str(deck_dir / "project" / "deck.json"), *words)
+
+
+def test_deck_without_faces_has_no_fonts(deck_dir: Path) -> None:
+    edit(deck_dir, "project/deck.json", lambda data: _without(data, "faces"))
+    assert deck_page(deck_dir)["fonts"] == []
+    edit(deck_dir, "project/deck.json", _top(faces={"system": {"family": "Georgia"}, "blank": {"href": ""}}))
+    assert deck_page(deck_dir)["fonts"] == []
+
+
+def test_fonts_are_distinct_and_in_first_seen_order(deck_dir: Path) -> None:
+    faces = {name: {"family": name, "href": href} for name, href in zip("abcde", ["u2", "u1", "u2", "u3", "u1"])}
+    edit(deck_dir, "project/deck.json", _top(faces=faces))
+    assert deck_page(deck_dir)["fonts"] == ["u2", "u1", "u3"]
+
+
+ASSET_RULES = [
+    pytest.param(_top(assets=[]), ('"assets" must be an object',), id="assets-list"),
+    pytest.param(_top(assets={DOT: "assets/dot.svg", RAMP: 5}), (f'"{RAMP}"', "the number 5"), id="path-number"),
+    pytest.param(_top(assets={DOT: "../dot.svg", RAMP: "assets/ramp.svg"}), (f'"{DOT}"', '"../dot.svg"'), id="path-up"),
+    pytest.param(_top(assets={DOT: "/etc/x", RAMP: "assets/ramp.svg"}), (f'"{DOT}"', "not allowed"), id="path-root"),
+    pytest.param(_top(assets={DOT: 'a".svg', RAMP: "assets/ramp.svg"}), (f'"{DOT}"', "not allowed"), id="path-quote"),
+    pytest.param(_top(assets={DOT: "", RAMP: "assets/ramp.svg"}), (f'"{DOT}"', "not allowed"), id="path-empty"),
+    pytest.param(
+        _top(assets={DOT: "assets/dot.svg", RAMP: "assets/ramp.svg", "blob/x": "assets/dot.svg"}),
+        ('"blob/x"', "/_blob/<id>"),
+        id="key-without-blob",
+    ),
+    pytest.param(
+        _top(assets={DOT: "_blob/dot.svg", RAMP: "assets/ramp.svg"}),
+        (f'"{DOT}"', '"_blob/dot.svg"', 'may not be called "_blob"'),
+        id="folder-called-blob",
+    ),
+    pytest.param(
+        _top(assets={DOT: "assets/gone.svg", RAMP: "assets/ramp.svg"}),
+        (f'"{DOT}"', '"assets/gone.svg"', "does not exist", '"intro"'),
+        id="file-not-on-disk",
+    ),
+]
+
+
+@pytest.mark.parametrize(("change", "words"), ASSET_RULES)
+def test_asset_rule(deck_dir: Path, change: Change, words: tuple[str, ...]) -> None:
+    """A broken asset entry is reported once, where it is written, and not again for every slide that uses it."""
+    edit(deck_dir, "slides.json", change)
+    the_problem(deck_page, deck_dir, str(deck_dir / "slides.json"), *words)
+    # The director does not use images, so the talk can still be loaded.
+    assert load_deck(deck_dir) == make_deck()
+
+
+def test_asset_nobody_uses_needs_no_file(deck_dir: Path) -> None:
+    edit(deck_dir, "slides.json", lambda data: data["assets"].update({"/_blob/spare": "assets/not-there.png"}))
+    assert len(deck_page(deck_dir)["slides"]) == 5
+
+
+def test_deck_without_assets_and_without_images_is_fine(deck_dir: Path) -> None:
+    edit(deck_dir, "slides.json", lambda data: _without(data, "assets"))
+    for slide_id in ("intro", "end"):
+        (deck_dir / "project" / "slides" / f"{slide_id}.html").write_text(f"<section>{slide_id}</section>")
+    assert [slide["html"] for slide in deck_page(deck_dir)["slides"]][0] == "<section>intro</section>"
+
+
+def test_stylesheet_that_is_a_folder_is_refused(deck_dir: Path) -> None:
+    file = deck_dir / "project" / "deck.css"
+    file.unlink()
+    file.mkdir()
+    the_problem(deck_page, deck_dir, str(file), "could not be read")
+
+
+def test_stylesheet_with_an_image_id_is_refused(deck_dir: Path) -> None:
+    """The page loads deck.css straight from disk, so an image id in it would never be replaced."""
+    file = deck_dir / "project" / "deck.css"
+    file.write_text(f".sky {{ background: url({DOT}); }}", encoding="utf-8")
+    the_problem(deck_page, deck_dir, str(file), "/_blob/")
+
+
+# ------------------------------------------------- anything at all in the files (fuzzing)
+
+JSON_VALUES = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers(min_value=-5, max_value=300)
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | st.text(max_size=12)
+    | st.sampled_from(["", " ", "price", "price.per_million", "stat", "composed", "Jev", "jev", "/_blob/x", "a\nb"]),
+    lambda children: st.lists(children, max_size=3) | st.dictionaries(st.text(max_size=6), children, max_size=3),
+    max_leaves=6,
+)
+"""Any JSON value, with a few values mixed in that mean something to the loader."""
+
+
+def _places(value: Any, trail: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+    """The path to every value inside a parsed JSON document, the document itself included."""
+    found = [trail]
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            found += _places(inner, trail + (key,))
+    elif isinstance(value, list):
+        for position, inner in enumerate(value):
+            found += _places(inner, trail + (position,))
+    return found
+
+
+def _replaced(document: Any, trail: tuple[Any, ...], new: Any) -> Any:
+    """A copy of `document` with the value at `trail` replaced by `new`."""
+    if not trail:
+        return new
+    copy = json.loads(json.dumps(document))
+    holder = copy
+    for step in trail[:-1]:
+        holder = holder[step]
+    holder[trail[-1]] = new
+    return copy
+
+
+@pytest.fixture(scope="module")
+def fuzz_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One copy of the small deck for all examples of a fuzz test. Each example writes the file it changes."""
+    target = tmp_path_factory.mktemp("fuzz") / "deck"
+    shutil.copytree(SMALL, target)
+    return target
+
+
+@pytest.mark.parametrize("name", ["slides.json", "talk.json", "blocks.json", "project/deck.json"])
+@settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(data=st.data())
+def test_any_value_anywhere_gives_a_deck_or_a_deck_error(fuzz_dir: Path, name: str, data: st.DataObject) -> None:
+    """Whatever a file holds, the loader answers with a deck or with a `DeckError`, never with another error."""
+    original = (SMALL / name).read_text(encoding="utf-8")
+    document = json.loads(original)
+    trail = data.draw(st.sampled_from(_places(document)))
+    changed = _replaced(document, trail, data.draw(JSON_VALUES))
+    file = fuzz_dir / name
+    file.write_text(json.dumps(changed), encoding="utf-8")
+    try:
+        for call in (load_deck, deck_page):
+            try:
+                result = call(fuzz_dir)
+            except DeckError as error:
+                assert error.problems
+                assert all(line.strip() and line.isprintable() for line in error.problems)
+                assert changed != document
+            else:
+                if call is load_deck:
+                    assert isinstance(result, Deck)
+                    assert [slide.index for slide in result.slides] == list(range(len(result.slides)))
+                    assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*", slide.id) for slide in result.slides)
+                    assert all(slide.id != COMPOSED and slide.topic.strip() for slide in result.slides)
+                    for slide in result.slides:
+                        assert all(point.id.startswith(slide.id + ".") and point.text.strip() for point in slide.points)
+                    assert all(block.kind in BLOCK_KINDS for block in result.blocks)
+                    assert all(1 <= layout.min_blocks <= layout.max_blocks for layout in result.layouts)
+                    assert all(type(layout.min_blocks) is int for layout in result.layouts)
+                else:
+                    assert all("/_blob/" not in slide["html"] for slide in result["slides"])
+                    json.dumps(result)
+    finally:
+        file.write_text(original, encoding="utf-8")
+
+
+@settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(text=st.text(max_size=60))
+def test_any_text_in_a_file_gives_a_deck_error(fuzz_dir: Path, text: str) -> None:
+    """Text that is not a deck file is refused with a `DeckError`, whatever it is."""
+    file = fuzz_dir / "talk.json"
+    original = file.read_bytes()
+    file.write_bytes(text.encode("utf-8", errors="surrogatepass"))
+    try:
+        with pytest.raises(DeckError) as caught:
+            load_deck(fuzz_dir)
+        assert str(file) in str(caught.value)
+    finally:
+        file.write_bytes(original)
+
+
+@settings(max_examples=200, deadline=None)
+@given(slide_id=st.text(alphabet="abz019-_. A\n", max_size=8))
+def test_slide_id_is_accepted_exactly_when_it_fits_the_pattern(slide_id: str) -> None:
+    """The loader and the pattern in the specification agree on every id."""
+    import tempfile
+
+    allowed = re.fullmatch(r"[a-z0-9][a-z0-9-]*", slide_id) is not None and slide_id not in (COMPOSED, *SLIDE_IDS[:4])
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder) / "deck"
+        shutil.copytree(SMALL, root)
+        edit(root, "slides.json", _slide(4, id=slide_id))
+        edit(root, "talk.json", lambda data: data["slides"].update({slide_id: {"topic": "the closing line"}}))
+        edit(root, "talk.json", lambda data: _without(data["slides"], "end") if slide_id != "end" else None)
+        if allowed:
+            assert load_deck(root).slides[4].id == slide_id
+        else:
+            with pytest.raises(DeckError) as caught:
+                load_deck(root)
+            assert any(line.startswith(f"{root / 'slides.json'}: slide 5") for line in caught.value.problems)
+
+
+# ------------------------------------------------------------------------ the real deck
+
+
+def test_real_deck_page_has_29_slides_and_no_image_id_left() -> None:
+    page = deck_page(REAL)
+    outline = json.loads((REAL / "slides.json").read_text(encoding="utf-8"))
+    index = json.loads((REAL / "project" / "deck.json").read_text(encoding="utf-8"))
+    assert len(page["slides"]) == 29
+    assert [slide["id"] for slide in page["slides"]] == [entry["id"] for entry in outline["slides"]]
+    assert [slide["title"] for slide in page["slides"]] == [entry["title"] for entry in outline["slides"]]
+    assert all(slide["html"].strip() for slide in page["slides"])
+    assert not [slide["id"] for slide in page["slides"] if "/_blob/" in slide["html"]]
+    assert page["title"] == index["title"] and page["title"]
+    assert page["css"] == "/deck/project/deck.css"
+    assert page["fonts"] and len(set(page["fonts"])) == len(page["fonts"])
+    assert all(font.startswith("https://") for font in page["fonts"])
+    # Every image the slides now point to is a file in the deck folder.
+    used = {path for slide in page["slides"] for path in re.findall(r"/deck/(assets/[A-Za-z0-9._-]+)", slide["html"])}
+    assert used and all((REAL / path).is_file() for path in used)
+    assert used <= set(outline["assets"].values())
+    json.dumps(page)
+
+
+def test_real_deck_loads_with_29_slides() -> None:
+    if not (REAL / "talk.json").exists():
+        pytest.skip("deck/talk.json is not written yet. This test runs as soon as the file exists.")
+    deck = load_deck(REAL)
+    outline = json.loads((REAL / "slides.json").read_text(encoding="utf-8"))
+    assert len(deck.slides) == 29
+    assert [slide.id for slide in deck.slides] == [entry["id"] for entry in outline["slides"]]
+    assert [slide.index for slide in deck.slides] == list(range(29))
+    assert all(slide.topic.strip() and slide.title.strip() for slide in deck.slides)
+    assert not deck.has_slide(COMPOSED)
+    point_ids = [point.id for slide in deck.slides for point in slide.points]
+    assert len(set(point_ids)) == len(point_ids)
+    for slide in deck.slides:
+        assert all(point.id.startswith(slide.id + ".") for point in slide.points)
+    if not (REAL / "blocks.json").exists():
+        assert (deck.blocks, deck.headlines, deck.layouts) == ((), (), ())
+    for layout in deck.layouts:
+        assert 1 <= layout.min_blocks <= layout.max_blocks
+        assert set(layout.kinds) <= set(BLOCK_KINDS)
+
+
+def test_brackets_nested_too_deeply_are_refused(deck_dir: Path) -> None:
+    (deck_dir / "talk.json").write_text("[" * 200_000, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / "talk.json"), "nested too deeply")
+
+
+def test_number_with_thousands_of_digits_is_refused(deck_dir: Path) -> None:
+    text = (deck_dir / "blocks.json").read_text(encoding="utf-8")
+    changed = text.replace('"max_blocks": 3', '"max_blocks": ' + "9" * 5000)
+    assert changed != text
+    (deck_dir / "blocks.json").write_text(changed, encoding="utf-8")
+    the_problem(load_deck, deck_dir, str(deck_dir / "blocks.json"), "too many digits")

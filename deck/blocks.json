@@ -7,8 +7,7 @@
       "label": "Price",
       "text": "$0.042",
       "detail": "Per million input tokens. Output tokens are free.",
-      "source": "TypeSafe docs",
-      "flag": "vendor claim"
+      "source": "TypeSafe docs"
     },
     {
       "id": "speed",
@@ -215,9 +214,9 @@
       "id": "deck-ticks",
       "kind": "fact",
       "topic": "what stops this deck from jumping to a wrong slide",
-      "label": "Two agreeing ticks",
-      "text": "Code wants two agreeing ticks before the slide moves.",
-      "detail": "Staying on the current slide is the default.",
+      "label": "Agreement over ticks",
+      "text": "The next slide needs two agreeing ticks, any other slide three.",
+      "detail": "A clear spoken hand-off needs only one. Staying put is the default.",
       "source": "This talk"
     },
     {
