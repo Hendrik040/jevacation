@@ -466,7 +466,7 @@ describe("chrome adapter: restarting", () => {
     });
   });
 
-  test("sessions that end before Chrome ever listened still back off", async () => {
+  test("sessions that end before Chrome ever listened back off, and the third try can still succeed", async () => {
     await withAdapter({}, {}, async (d) => {
       await d.start({ fireStart: false });
       await d.fire("end");
@@ -480,8 +480,44 @@ describe("chrome adapter: restarting", () => {
       assert.equal(await d.startOutcome(), "pending");
       await d.fire("start");
       assert.equal(await d.startOutcome(), "resolved");
+      // Chrome has listened once, so from here on restarts never give up.
+      for (const pause of [1000, 2000, 2000, 2000, 2000]) {
+        await d.fire("end");
+        await d.tick(pause);
+      }
+      assert.equal(await d.startCount(), 8);
+      assert.equal((await d.lastStatus()).state, "starting");
     });
   });
+
+  for (const [code, pattern] of [
+    ["audio-capture", /^No microphone was found\. Connect a microphone, then start listening again\.$/],
+    ["network", /^Chrome could not reach its speech service\. Check the internet connection, then start listening again\.$/],
+    [undefined, /^Chrome did not start listening\. /],
+  ]) {
+    test(`when Chrome never listens (${code || "no error"}), start() gives up after three tries with a plain message`, async () => {
+      await withAdapter({}, {}, async (d) => {
+        await d.start({ fireStart: false });
+        for (const pause of [250, 500]) {
+          if (code) await d.fire("error", { error: code });
+          await d.fire("end");
+          assert.equal(await d.startOutcome(), "pending");
+          await d.tick(pause);
+        }
+        if (code) await d.fire("error", { error: code });
+        await d.fire("end");
+        const status = await d.lastStatus();
+        assert.equal(status.state, "error");
+        assert.match(status.detail, pattern);
+        assert.equal(await d.startOutcome(), `rejected: ${status.detail}`);
+        await d.tick(60_000);
+        assert.equal(await d.startCount(), 3, "nothing restarts after giving up");
+        // A new start() begins with a clean count.
+        await d.start();
+        assert.equal(await d.startOutcome(), "resolved");
+      });
+    });
+  }
 
   test("when Chrome refuses a restart because the old session is still closing, it is tried again", async () => {
     await withAdapter({}, {}, async (d) => {

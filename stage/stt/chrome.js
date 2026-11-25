@@ -17,6 +17,20 @@ const LONGEST_PAUSE_MS = 2000;
 /** A session that lasted longer than this was a healthy one, so the pause goes back to the shortest. */
 const HEALTHY_SESSION_MS = 5000;
 
+/**
+ * How many sessions may end before Chrome has listened even once. After that start() gives
+ * up and rejects, so a page that waits for start() is not left waiting for ever when, for
+ * example, no microphone is connected. Once Chrome has listened, restarts never give up.
+ */
+const ATTEMPTS_BEFORE_FIRST_START = 3;
+
+/** What start() says when Chrome never began to listen, by the last error Chrome reported. */
+const NEVER_STARTED = {
+  "audio-capture": "No microphone was found. Connect a microphone, then start listening again.",
+  network: "Chrome could not reach its speech service. Check the internet connection, then start listening again.",
+};
+const NEVER_STARTED_OTHER = "Chrome did not start listening. Start listening again, and reload the page if that does not help.";
+
 /** How long stop() waits for Chrome to close the session before it cuts it off. */
 const STOP_WAIT_MS = 1500;
 
@@ -109,6 +123,10 @@ export class ChromeAdapter {
   /** The last event sent for each utterance of the current session, to drop repeats. */
   #sent = new Map();
   #restartDetail = "";
+  /** True once Chrome has listened at least once since start() was called. */
+  #hasListened = false;
+  #failedAttempts = 0;
+  #lastErrorCode = "";
   #onDevice = false;
   /** The detail shown while listening: where the recognition runs, when that is worth saying. */
   #listeningDetail = "";
@@ -150,6 +168,9 @@ export class ChromeAdapter {
     this.#wanted = true;
     this.#pause = FIRST_PAUSE_MS;
     this.#restartDetail = "";
+    this.#hasListened = false;
+    this.#failedAttempts = 0;
+    this.#lastErrorCode = "";
     this.#setStatus("starting", "");
     const pending = (this.#pendingStart = deferred());
 
@@ -292,6 +313,7 @@ export class ChromeAdapter {
 
   #onStart() {
     this.#sessionStartedAt = performance.now();
+    this.#hasListened = true;
     this.#setStatus("listening", this.#listeningDetail);
     if (this.#pendingStart) {
       this.#pendingStart.resolve();
@@ -330,14 +352,10 @@ export class ChromeAdapter {
     const code = event && typeof event.error === "string" ? event.error : "";
     const fatal = FATAL_ERRORS[code];
     if (fatal) {
-      const message = fatal(this);
-      this.#wanted = false;
-      clearTimeout(this.#timer);
-      this.#timer = null;
-      this.#setStatus("error", message);
-      this.#rejectStart(message);
+      this.#giveUp(fatal(this));
       return;
     }
+    this.#lastErrorCode = code;
     if (code === "phrases-not-supported" && this.#recognition) this.#clearPhrases(this.#recognition);
     this.#restartDetail =
       RESTART_DETAILS[code] || `Chrome reported a problem with speech recognition (${code || "no code"}). Trying again.`;
@@ -347,8 +365,24 @@ export class ChromeAdapter {
     const lasted = this.#sessionStartedAt === null ? 0 : performance.now() - this.#sessionStartedAt;
     this.#closeSession();
     if (!this.#wanted) return;
+    if (!this.#hasListened) {
+      this.#failedAttempts += 1;
+      if (this.#failedAttempts >= ATTEMPTS_BEFORE_FIRST_START) {
+        this.#giveUp(NEVER_STARTED[this.#lastErrorCode] || NEVER_STARTED_OTHER);
+        return;
+      }
+    }
     if (lasted > HEALTHY_SESSION_MS) this.#pause = FIRST_PAUSE_MS;
     this.#scheduleRestart();
+  }
+
+  /** End listening because of a problem that starting again by itself cannot solve. */
+  #giveUp(message) {
+    this.#wanted = false;
+    clearTimeout(this.#timer);
+    this.#timer = null;
+    this.#setStatus("error", message);
+    this.#rejectStart(message);
   }
 
   /** Mark the session as over and freeze what it left open. */

@@ -443,3 +443,679 @@ def test_serve_with_bad_settings_does_not_start(tmp_path: Path) -> None:
     assert done.out == ""
     assert "cooldown" in done.err
     assert_no_traceback(done.err)
+
+
+def test_the_director_listens_on_this_computer_only_unless_told_otherwise() -> None:
+    args = cli.build_parser().parse_args(["serve"])
+    assert args.host == "127.0.0.1"
+    assert args.port == 8765
+    assert args.simulate is False and args.no_record is False and args.record is None
+
+
+# ----------------------------------------------------------- a session over the WebSocket
+
+
+def _of(messages: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
+    return [message for message in messages if message.get("type") == kind]
+
+
+async def _start(serve: Serve) -> dict[str, Any]:
+    """Wait for the director without stopping this test's event loop."""
+    return await asyncio.to_thread(serve.wait_ready)
+
+
+async def _interrupt(serve: Serve) -> tuple[int, float]:
+    return await asyncio.to_thread(serve.interrupt)
+
+
+async def _stop_talking(talker: asyncio.Task[None]) -> None:
+    talker.cancel()
+    results = await asyncio.gather(talker, return_exceptions=True)
+    # A talker that ended by itself failed to send: say so instead of hiding it.
+    for result in results:
+        if isinstance(result, Exception):
+            raise result
+
+
+async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_settings: str) -> None:
+    record = tmp_path / "a folder that does not exist yet" / "session.jsonl"
+    said = list(SENTENCES) + ["Ünïcödé and émojis 🎤 are words too, said the presenter at the end"]
+    with Serve(
+        ["--simulate", "--record", str(record), "--settings", fast_settings], port=free_port(), work_dir=tmp_path
+    ) as serve:
+        await _start(serve)
+        assert f"Recording:   {record}" in serve.out
+        async with Page(serve) as page:
+            hello = await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+            assert hello[0]["jev"] == "simulated"
+            assert hello[0]["model"] == "simulated"
+            assert len(hello[0]["slides"]) == 29
+            for sentence in said:
+                await page.say(sentence)
+                await asyncio.sleep(0.2)
+            ticks = await page.wait_for(
+                lambda m: len(_of(m, "tick")) >= 2 and _of(m, "tick"), timeout=15.0, what="two tick messages"
+            )
+            assert all(tick["simulated"] is True for tick in ticks), "simulated answers must be labelled"
+            assert all(tick["error"] == "" for tick in ticks)
+            numbers = [tick["n"] for tick in ticks]
+            assert numbers == sorted(set(numbers)), "tick numbers must go up without repeats"
+        code, seconds = await _interrupt(serve)
+        assert code == 0, serve.text
+        assert seconds < 5.0
+        assert_no_traceback(serve.text)
+
+    lines = [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
+    assert lines[0]["kind"] == "meta"
+    assert lines[0]["jev"] == "simulated"
+    assert lines[0]["model"] == "simulated"
+    assert len(lines[0]["slides"]) == 29
+    assert lines[0]["settings"]["tick"]["floor_s"] == 0.1, "the recording must hold the settings the session ran with"
+    kinds = [line["kind"] for line in lines]
+    assert kinds.count("meta") == 1
+    transcripts = [line for line in lines if line["kind"] == "transcript"]
+    assert [line["text"] for line in transcripts] == said
+    assert all(line["source"] == "typed" and line["final"] is True for line in transcripts)
+    recorded_ticks = [line for line in lines if line["kind"] == "tick"]
+    assert len(recorded_ticks) >= 2
+    assert all(line["simulated"] is True for line in recorded_ticks)
+    times = [line["t"] for line in lines]
+    assert times == sorted(times), "the lines of a recording are in the order of the director's clock"
+
+    done = run_cli(["replay", str(record)])
+    assert done.code == 0, done.text
+    assert_no_traceback(done.text)
+    assert "Rules replay" in done.out
+    assert "simulated" in done.out, "a replay of simulated answers must say that they are not Jev's"
+    assert "replayed" in done.out
+    assert "Every decision came out the same as in the recording." in done.out
+
+    # With other settings the replay still runs, and says which settings differ.
+    other = tmp_path / "other.toml"
+    other.write_text("[thresholds]\nnext_started = 0.9\n", encoding="utf-8")
+    again = run_cli(["replay", str(record), "--settings", str(other)])
+    assert again.code == 0, again.text
+    assert_no_traceback(again.text)
+    assert "next_started" in again.out
+
+
+async def test_interrupt_with_a_page_connected_ends_within_5_seconds(tmp_path: Path) -> None:
+    """During a talk the page is always connected. Ctrl+C must still end the director at once."""
+    with Serve(["--simulate", "--no-record"], port=free_port(), work_dir=tmp_path) as serve:
+        await _start(serve)
+        async with Page(serve) as page:
+            await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+            code, seconds = await _interrupt(serve)
+            assert code == 0, serve.text
+            assert seconds < 5.0
+            assert_no_traceback(serve.text)
+            await wait_until_async(lambda: page.closed_by_director, timeout=5.0, what="the page to be told to close")
+
+
+async def test_the_director_survives_messages_that_make_no_sense(tmp_path: Path, fast_settings: str) -> None:
+    """Broken, unknown, repeated, out-of-order and very long messages are ignored, and the talk goes on."""
+    with Serve(["--simulate", "--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path) as serve:
+        await _start(serve)
+        # No hello first: a page that speaks before it greets is still heard.
+        async with Page(serve, hello=False) as page:
+            for raw in (
+                "",
+                "this is not json",
+                "[]",
+                "null",
+                '{"type": "no-such-type"}',
+                '{"type": "transcript"}',
+                '{"type": "transcript", "text": 5, "final": true, "utterance": 1, "source": "typed"}',
+                '{"type": "transcript", "text": "x", "final": "yes", "utterance": 1, "source": "typed"}',
+                '{"type": "transcript", "text": "x", "final": true, "utterance": 1, "source": "telepathy"}',
+                '{"type": "key", "action": "explode", "slide": "cover"}',
+                '{"type": "key", "action": "goto", "slide": "no-such-slide"}',
+                '{"type": "mode", "mode": "party"}',
+                '{"type": "pause", "paused": 1}',
+                '{"type": "accept_composed"}',
+                '{"type": "dismiss_composed"}',
+                json.dumps({"type": "transcript", "text": "word " * 5000, "final": True, "utterance": 2, "source": "typed"}),
+            ):
+                await page.send_raw(raw)
+            await page.send({"type": "hello", "page": "stage"})
+            await page.send({"type": "hello", "page": "stage"})
+            hellos = await page.wait_for(
+                lambda m: len(_of(m, "hello")) >= 2 and _of(m, "hello"), timeout=10.0, what="an answer to each hello"
+            )
+            assert len(hellos) == 2
+            # The same words twice, then words in a language with other letters, then plain talk.
+            for _ in range(2):
+                await page.send(
+                    {"type": "transcript", "text": SENTENCES[0], "final": True, "utterance": 7, "source": "typed"}
+                )
+            await page.say("größere Entscheidungen brauchen 日本語 und مرحبا und ein paar Wörter mehr 🎤")
+            await page.say(SENTENCES[1])
+            ticks = await page.wait_for(lambda m: _of(m, "tick"), timeout=15.0, what="a tick after the nonsense")
+            assert ticks[0]["simulated"] is True
+            assert ticks[0]["error"] == ""
+            assert ticks[0]["on_screen"] == "cover"
+        health = serve.health()
+        assert health is not None and health["ok"] is True
+        assert health["failed"] == 0
+        assert health["ticks"] >= 1
+        assert serve.process.poll() is None
+        code, _ = await _interrupt(serve)
+        assert code == 0
+        assert_no_traceback(serve.text)
+
+
+async def test_a_key_press_reaches_every_page(tmp_path: Path) -> None:
+    with Serve(["--simulate", "--no-record"], port=free_port(), work_dir=tmp_path) as serve:
+        await _start(serve)
+        async with Page(serve) as presenter, Page(serve) as monitor:
+            hello = await presenter.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+            await monitor.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the second hello message")
+            second = hello[0]["slides"][1]["id"]
+            await presenter.send({"type": "key", "action": "next", "slide": second})
+            for page in (presenter, monitor):
+                shows = await page.wait_for(
+                    lambda m: [s for s in _of(m, "show") if s["cause"] == "key"], timeout=10.0, what="the show message"
+                )
+                assert shows[0]["slide"] == second
+            health = serve.health()
+            assert health is not None and health["on_screen"] == second and health["pages"] == 2
+        code, _ = await _interrupt(serve)
+        assert code == 0
+
+
+# ------------------------------------------------------------- the live path, over real HTTP
+
+
+async def test_live_requests_reach_typesafe_one_at_a_time(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    with Serve(["--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path, env=live_env(fake)) as serve:
+        health = await _start(serve)
+        assert health["jev"] == "live"
+        assert health["model"] == "jev-latest"
+        assert "Jev:         live, model jev-latest" in serve.out
+        assert "SIMULATED" not in serve.text
+        assert fake.count() == 0, "nothing may be sent to TypeSafe before anyone has spoken"
+
+        async with Page(serve) as page:
+            hello = await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+            assert hello[0]["jev"] == "live"
+            assert hello[0]["model"] == "jev-latest"
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                await wait_until_async(lambda: fake.count("ok") >= 5, timeout=20.0, what="five requests at the fake")
+                ticks = await page.wait_for(
+                    lambda m: len(_of(m, "tick")) >= 4 and _of(m, "tick"), timeout=20.0, what="four tick messages"
+                )
+            finally:
+                await _stop_talking(talker)
+        after = serve.health()
+        code, _ = await _interrupt(serve)
+        assert code == 0, serve.text
+        assert_no_traceback(serve.text)
+
+    requests = list(fake.received)
+    assert all(request.mode == "ok" for request in requests), [request.mode for request in requests]
+    for request in requests:
+        assert request.path == "/v1/systemone"
+        assert request.headers["Authorization"] == f"Bearer {DUMMY_KEY}"
+        assert request.headers["Content-Type"].startswith("application/json")
+        assert isinstance(request.body, dict), "the body must be JSON"
+        assert request.body["model"] == "jev-latest"
+        assert isinstance(request.body["state"], dict) and request.body["state"]
+        assert "number" in json.dumps(request.body["state"]), "the state must hold what was just said"
+        questions = request.body["questions"]
+        assert isinstance(questions, dict) and len(questions) >= 10
+        assert {question["type"] for question in questions.values()} <= {"noul", "choice", "score"}
+        assert all(question.get("instructions") for question in questions.values())
+    assert fake.most_at_once == 1, "the director must never have two requests under way at once"
+
+    asked = {request.answers for request in requests}
+    tokens = {request.input_tokens for request in requests}
+    for tick in ticks:
+        assert tick["simulated"] is False
+        assert tick["error"] == ""
+        assert tick["questions"] in asked
+        assert tick["input_tokens"] in tokens, "the token count on screen must be the one TypeSafe reported"
+        assert tick["latency_ms"] >= fake.delay_s * 1000 * 0.9
+        assert tick["answers"] is not None
+        assert tick["decision"]["action"] == "stay", "answers of 0.1 to everything can never change the slide"
+        assert tick["on_screen"] == "cover"
+    assert after is not None
+    assert after["ticks"] >= 4 and after["failed"] == 0 and after["manual"] is False
+    assert after["input_tokens"] > 0
+    assert after["on_screen"] == "cover"
+
+
+async def test_live_errors_lead_to_manual_mode_and_back(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    """TypeSafe answers 429, then 500, then not at all. The director stays up, says so, and recovers."""
+
+    def errors(messages: list[dict[str, Any]], start: str) -> list[dict[str, Any]]:
+        return [tick for tick in _of(messages, "tick") if tick["error"].startswith(start)]
+
+    with Serve(["--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path, env=live_env(fake)) as serve:
+        await _start(serve)
+        async with Page(serve) as page:
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                good = await page.wait_for(lambda m: _of(m, "tick"), timeout=20.0, what="a first good tick")
+                assert good[0]["error"] == "" and good[0]["simulated"] is False
+
+                fake.set_mode("429")
+                limited = await page.wait_for(lambda m: errors(m, "rate_limit"), timeout=15.0, what="a rate limit tick")
+                assert "429" in limited[0]["error"]
+                assert limited[0]["answers"] is None
+                assert limited[0]["simulated"] is False
+                assert limited[0]["decision"]["action"] == "stay"
+
+                fake.set_mode("500")
+                broken = await page.wait_for(lambda m: errors(m, "http"), timeout=15.0, what="a server error tick")
+                assert "500" in broken[0]["error"]
+                assert broken[0]["decision"]["action"] == "stay"
+
+                fake.set_mode("hang")
+                late = await page.wait_for(lambda m: errors(m, "timeout"), timeout=15.0, what="a timeout tick")
+                assert "0.5 seconds" in late[0]["error"]
+                assert late[0]["latency_ms"] is None
+
+                manual = await page.wait_for(
+                    lambda m: [s for s in _of(m, "status") if s["state"] == "manual"], timeout=15.0, what="manual mode"
+                )
+                assert manual[0]["errors"] >= 3
+                assert "arrow keys" in manual[0]["detail"]
+                during = serve.health()
+                assert during is not None, "the director must keep answering while TypeSafe does not"
+                assert during["manual"] is True
+                assert during["failed"] >= 3
+                assert serve.process.poll() is None
+                failed_ticks = [tick for tick in page.of("tick") if tick["error"]]
+                assert all(DUMMY_KEY not in json.dumps(tick) for tick in failed_ticks)
+                assert all("the fake answers" not in tick["error"] for tick in failed_ticks), (
+                    "nothing from an error reply may be shown on the page"
+                )
+
+                before = len(page.messages)
+                fake.set_mode("ok")
+                back = await page.wait_for(
+                    lambda m: [s for s in _of(m[before:], "status") if s["state"] == "ok"], timeout=15.0, what="recovery"
+                )
+                assert back[0]["errors"] == 0
+                recovered = await page.wait_for(
+                    lambda m: [t for t in _of(m[before:], "tick") if t["error"] == ""], timeout=15.0, what="a good tick"
+                )
+                assert recovered[0]["answers"] is not None
+                assert recovered[0]["simulated"] is False
+            finally:
+                await _stop_talking(talker)
+        after = serve.health()
+        assert after is not None
+        assert after["manual"] is False
+        assert after["ticks"] >= 2
+        assert after["on_screen"] == "cover", "no failure may change the slide"
+        code, _ = await _interrupt(serve)
+        assert code == 0, serve.text
+        assert_no_traceback(serve.text)
+
+    assert fake.count("429") >= 1 and fake.count("500") >= 1 and fake.count("hang") >= 1
+    assert fake.most_at_once == 1
+    assert all(request.headers["Authorization"] == f"Bearer {DUMMY_KEY}" for request in fake.received)
+
+
+async def test_live_with_a_key_typesafe_refuses_says_so_on_the_page(
+    tmp_path: Path, fake: FakeTypeSafe, fast_settings: str
+) -> None:
+    """A wrong key is the likeliest failure on the day. The page must name it, not just say "error"."""
+    fake.set_mode("401")
+    with Serve(["--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path, env=live_env(fake)) as serve:
+        await _start(serve)
+        async with Page(serve) as page:
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                ticks = await page.wait_for(lambda m: _of(m, "tick"), timeout=20.0, what="a tick")
+            finally:
+                await _stop_talking(talker)
+            assert ticks[0]["error"].startswith("auth")
+            assert "API key" in ticks[0]["error"]
+            assert DUMMY_KEY not in json.dumps(page.messages)
+        code, _ = await _interrupt(serve)
+        assert code == 0
+        assert DUMMY_KEY not in serve.text
+
+
+async def test_simulate_wins_over_a_key_and_sends_nothing(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    with Serve(
+        ["--simulate", "--no-record", "--settings", fast_settings], port=free_port(), work_dir=tmp_path, env=live_env(fake)
+    ) as serve:
+        health = await _start(serve)
+        assert health["jev"] == "simulated"
+        assert "SIMULATED" in serve.out
+        assert "Jev:         live" not in serve.out
+        async with Page(serve) as page:
+            hello = await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
+            assert hello[0]["jev"] == "simulated"
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                ticks = await page.wait_for(
+                    lambda m: len(_of(m, "tick")) >= 3 and _of(m, "tick"), timeout=20.0, what="three tick messages"
+                )
+            finally:
+                await _stop_talking(talker)
+            assert all(tick["simulated"] is True for tick in ticks)
+        code, _ = await _interrupt(serve)
+        assert code == 0
+        assert DUMMY_KEY not in serve.text
+    assert fake.count() == 0, "with --simulate nothing at all may be sent to TypeSafe"
+
+
+# ------------------------------------------------------------------------------- .env
+
+
+OTHER_KEY = "other-key-from-the-env-file-5d1e88"
+
+
+async def test_a_key_in_the_env_file_of_the_working_folder_is_used_and_never_shown(
+    tmp_path: Path, fake: FakeTypeSafe, fast_settings: str
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text(
+        "# the key for the talk\n"
+        "\n"
+        f'export TYPESAFE_API_KEY="{DUMMY_KEY}"\n'
+        "   # an indented comment\n"
+        f"TYPESAFE_BASE_URL='{fake.base_url}'\n"
+        "a line without an equals sign\n",
+        encoding="utf-8",
+    )
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--settings", fast_settings],
+        port=free_port(),
+        work_dir=tmp_path / "logs",
+        cwd=work,
+        env=clean_env(),
+    ) as serve:
+        health = await _start(serve)
+        assert health["jev"] == "live", serve.text
+        assert "Jev:         live" in serve.out
+        assert "Recording:   recordings" in serve.out
+        async with Page(serve) as page:
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                await wait_until_async(lambda: fake.count("ok") >= 2, timeout=20.0, what="two requests at the fake")
+                await page.wait_for(lambda m: _of(m, "tick"), timeout=20.0, what="a tick message")
+            finally:
+                await _stop_talking(talker)
+            assert DUMMY_KEY not in json.dumps(page.messages)
+        for path in ("/api/health", "/api/deck", "/"):
+            assert DUMMY_KEY not in http_get(serve.base + path)[1]
+        code, _ = await _interrupt(serve)
+        assert code == 0, serve.text
+        assert DUMMY_KEY not in serve.text
+        assert_no_traceback(serve.text)
+
+    assert all(request.headers["Authorization"] == f"Bearer {DUMMY_KEY}" for request in fake.received)
+    recordings = list((work / "recordings").glob("*.jsonl"))
+    assert len(recordings) == 1, "the default recording goes to recordings/<time>.jsonl in the working folder"
+    text = recordings[0].read_text(encoding="utf-8")
+    assert DUMMY_KEY not in text
+    assert fake.base_url not in text
+    lines = [json.loads(line) for line in text.splitlines()]
+    assert lines[0]["kind"] == "meta" and lines[0]["jev"] == "live" and lines[0]["model"] == "jev-latest"
+    assert any(line["kind"] == "tick" and line["simulated"] is False for line in lines)
+
+
+async def test_a_variable_that_is_already_set_wins_over_the_env_file(
+    tmp_path: Path, fake: FakeTypeSafe, fast_settings: str
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text(f"TYPESAFE_API_KEY={OTHER_KEY}\nTYPESAFE_BASE_URL=http://127.0.0.1:9/\n", encoding="utf-8")
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--settings", fast_settings, "--no-record"],
+        port=free_port(),
+        work_dir=tmp_path / "logs",
+        cwd=work,
+        env=live_env(fake),
+    ) as serve:
+        await _start(serve)
+        async with Page(serve) as page:
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                await wait_until_async(lambda: fake.count("ok") >= 1, timeout=20.0, what="a request at the fake")
+            finally:
+                await _stop_talking(talker)
+        code, _ = await _interrupt(serve)
+        assert code == 0
+        assert OTHER_KEY not in serve.text and DUMMY_KEY not in serve.text
+    assert fake.received[0].headers["Authorization"] == f"Bearer {DUMMY_KEY}"
+    assert not (work / "recordings").exists(), "--no-record must not leave a recordings folder behind"
+
+
+def test_an_env_file_without_a_key_means_simulated(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text("# nothing here yet\n\nTYPESAFE_API_KEY=\n", encoding="utf-8")
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--no-record"], port=free_port(), work_dir=tmp_path / "logs", cwd=work
+    ) as serve:
+        health = serve.wait_ready()
+        assert health["jev"] == "simulated"
+        assert "SIMULATED" in serve.out
+        code, _ = serve.interrupt()
+        assert code == 0
+
+
+def test_an_env_file_that_is_not_utf8_does_not_show_a_traceback(tmp_path: Path) -> None:
+    """Windows tools write UTF-16. Whatever the director does with such a file, it must say it in plain words."""
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_bytes("TYPESAFE_API_KEY=abc\n".encode("utf-16"))
+    with Serve(
+        ["--deck", DECK, "--stage", STAGE, "--no-record", "--simulate"],
+        port=free_port(),
+        work_dir=tmp_path / "logs",
+        cwd=work,
+    ) as serve:
+        wait_until(
+            lambda: serve.process.poll() is not None or serve.health(),
+            timeout=20.0,
+            what="the director to start or to end",
+        )
+        assert_no_traceback(serve.text)
+        if serve.process.poll() is not None:
+            assert serve.process.returncode == 2
+            assert ".env" in serve.err
+
+
+@pytest.fixture
+def env_names(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Names that `load_env_file` may set in a test, removed now and put back to what they were afterwards."""
+    names = [f"JEVACATION_TEST_{letter}" for letter in "ABCDEFGH"]
+    for name in names:
+        monkeypatch.setenv(name, "placeholder")  # registers the name, so that the test's change is undone
+        monkeypatch.delenv(name)
+    return names
+
+
+def test_load_env_file_reads_quotes_export_comments_and_blank_lines(
+    tmp_path: Path, env_names: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    a, b, c, d, e, f, g, h = env_names
+    path = tmp_path / ".env"
+    path.write_text(
+        "# a comment\n"
+        "\n"
+        f'{a}="double quoted"\n'
+        f"{b}='single quoted'\n"
+        f"export {c}=after export\n"
+        f"   {d} =  spaces around  \n"
+        f"{e}=a=b=c\n"
+        f"{f}=\n"
+        f"#{g}=commented out\n"
+        "no equals sign here\n"
+        f"{h}=Ünïcödé 🎤\r\n",
+        encoding="utf-8",
+    )
+    names = cli.load_env_file(path)
+    assert names == [a, b, c, d, e, f, h]
+    assert os.environ[a] == "double quoted"
+    assert os.environ[b] == "single quoted"
+    assert os.environ[c] == "after export"
+    assert os.environ[d] == "spaces around"
+    assert os.environ[e] == "a=b=c"
+    assert os.environ[f] == ""
+    assert g not in os.environ
+    assert os.environ[h] == "Ünïcödé 🎤"
+    printed = capsys.readouterr()
+    assert printed.out == "" and printed.err == "", "reading the file must print nothing, least of all a value"
+
+
+def test_load_env_file_keeps_a_variable_that_is_already_set(
+    tmp_path: Path, env_names: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = env_names[:2]
+    monkeypatch.setenv(a, "from the environment")
+    path = tmp_path / ".env"
+    path.write_text(f"{a}=from the file\n{b}=new\n", encoding="utf-8")
+    assert cli.load_env_file(path) == [b]
+    assert os.environ[a] == "from the environment"
+    assert os.environ[b] == "new"
+    # Reading the same file again changes nothing and sets nothing.
+    assert cli.load_env_file(path) == []
+    assert os.environ[b] == "new"
+
+
+def test_load_env_file_edge_cases(tmp_path: Path, env_names: list[str]) -> None:
+    a, b, c, d = env_names[:4]
+    assert cli.load_env_file(tmp_path / "no-such-file") == []
+    assert cli.load_env_file(tmp_path) == [], "a folder is not a file"
+    empty = tmp_path / "empty.env"
+    empty.write_text("", encoding="utf-8")
+    assert cli.load_env_file(empty) == []
+    path = tmp_path / ".env"
+    long_value = "k" * 100_000
+    path.write_text(
+        f'{a}="\n'  # one quote character alone is a value, not an empty pair of quotes
+        f"{b}=\"mismatched'\n"
+        f"{c}={long_value}\n"
+        "=no name\n"
+        f"export    {d}='x'\n",
+        encoding="utf-8",
+    )
+    assert cli.load_env_file(path) == [a, b, c, d]
+    assert os.environ[a] == '"'
+    assert os.environ[b] == "\"mismatched'"
+    assert os.environ[c] == long_value
+    assert os.environ[d] == "x"
+    assert "" not in os.environ
+
+
+def test_load_env_file_reads_a_file_that_starts_with_a_byte_order_mark(tmp_path: Path, env_names: list[str]) -> None:
+    """Notepad and some editors put a byte order mark first. The first variable of the file must still be found."""
+    a = env_names[0]
+    path = tmp_path / ".env"
+    path.write_bytes(b"\xef\xbb\xbf" + f"{a}=value\n".encode("utf-8"))
+    assert cli.load_env_file(path) == [a]
+    assert os.environ[a] == "value"
+
+
+# ----------------------------------------------------------------------- the key never leaks
+
+
+async def test_the_key_appears_in_no_output_and_no_recording(tmp_path: Path, fake: FakeTypeSafe, fast_settings: str) -> None:
+    """The loudest run there is: --verbose, a recording, good answers, refusals, errors and timeouts."""
+    record = tmp_path / "session.jsonl"
+    env = live_env(fake)
+    with Serve(
+        ["--record", str(record), "--settings", fast_settings],
+        before=["--verbose"],
+        port=free_port(),
+        work_dir=tmp_path,
+        env=env,
+    ) as serve:
+        await _start(serve)
+        async with Page(serve) as page:
+            talker = asyncio.create_task(page.keep_talking(SENTENCES))
+            try:
+                await wait_until_async(lambda: fake.count("ok") >= 2, timeout=20.0, what="two good requests")
+                for mode in ("401", "429", "500", "hang"):
+                    fake.set_mode(mode)
+                    await wait_until_async(
+                        lambda mode=mode: fake.count(mode) >= 1, timeout=15.0, what=f"a request in mode {mode}"
+                    )
+                seen = len([tick for tick in page.of("tick") if tick["error"].startswith("timeout")])
+                await page.wait_for(
+                    lambda m: len([t for t in _of(m, "tick") if t["error"].startswith("timeout")]) > seen
+                    or [t for t in _of(m, "tick") if t["error"].startswith("timeout")],
+                    timeout=15.0,
+                    what="a timeout tick",
+                )
+                fake.set_mode("ok")
+            finally:
+                await _stop_talking(talker)
+            assert DUMMY_KEY not in json.dumps(page.messages)
+        for path in ("/api/health", "/api/deck"):
+            assert DUMMY_KEY not in http_get(serve.base + path)[1]
+        code, _ = await _interrupt(serve)
+        assert code == 0, serve.text
+        assert len(serve.err) > 500, "--verbose should have logged something, or this test proves nothing"
+        assert DUMMY_KEY not in serve.out
+        assert DUMMY_KEY not in serve.err
+        assert_no_traceback(serve.out)
+
+    assert fake.count() >= 6
+    assert all(request.headers["Authorization"] == f"Bearer {DUMMY_KEY}" for request in fake.received)
+    recording = record.read_text(encoding="utf-8")
+    assert DUMMY_KEY not in recording
+    assert "Bearer" not in recording
+    assert '"kind": "tick"' in recording or '"kind":"tick"' in recording
+
+    for args in (["--help"], ["check"], ["--verbose", "check"], ["replay", str(record)], ["--verbose", "replay", str(record)]):
+        done = run_cli(args, env=env)
+        assert done.code == 0, done.text
+        assert DUMMY_KEY not in done.text, args
+
+
+def test_a_key_that_is_only_spaces_counts_as_no_key(tmp_path: Path, fake: FakeTypeSafe) -> None:
+    env = clean_env(TYPESAFE_API_KEY="   ", TYPESAFE_BASE_URL=fake.base_url)
+    with Serve(["--no-record"], port=free_port(), work_dir=tmp_path, env=env) as serve:
+        health = serve.wait_ready()
+        assert health["jev"] == "simulated"
+        assert "SIMULATED" in serve.out
+        code, _ = serve.interrupt()
+        assert code == 0
+    assert fake.count() == 0
+
+
+# ------------------------------------------------------------------------------ replay
+
+
+def test_replay_of_a_file_that_does_not_exist_names_the_file(tmp_path: Path) -> None:
+    done = run_cli(["replay", str(tmp_path / "not-there.jsonl")])
+    assert done.code == 2
+    assert done.out == ""
+    assert "not-there.jsonl" in done.err
+    assert_no_traceback(done.err)
+    assert "Errno" not in done.err, done.err
+
+
+def test_replay_without_a_recording_exits_with_2() -> None:
+    done = run_cli(["replay"])
+    assert done.code == 2
+    assert "recording" in done.err
+    assert_no_traceback(done.err)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"this is not a recording\n", b"\xff\xfe\x00binary\x00", b'{"kind": "tick"}\n', b"[1, 2, 3]\n" * 3],
+    ids=["empty", "text", "binary", "tick-without-fields", "lists"],
+)
+def test_replay_of_a_file_that_is_not_a_recording_does_not_show_a_traceback(tmp_path: Path, content: bytes) -> None:
+    path = tmp_path / "strange.jsonl"
+    path.write_bytes(content)
+    done = run_cli(["replay", str(path)])
+    assert_no_traceback(done.text)
+    assert done.code in (0, 2), done.text
+    if done.code == 0:
+        assert "nothing to replay" in done.out or "No tick was replayed" in done.out, done.out
+    else:
+        assert "Cannot replay" in done.err

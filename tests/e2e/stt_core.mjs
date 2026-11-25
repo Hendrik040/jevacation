@@ -314,6 +314,20 @@ describe("resampler", () => {
     assert.ok(Math.abs(toneAmplitude(out, 440, 16000) - 0.8) < 0.01);
   });
 
+  test("an output sample is the average of the input it covers, not one picked sample", () => {
+    assert.deepEqual([...resample(Float32Array.from([0, 0.25, 0.5, 1, 1, -0.5]), 48000, 16000)], [0.25, 0.5]);
+    // Rates 3 to 2: an input sample is 2 units wide and an output sample takes 3 units.
+    const out = resample(Float32Array.from([0.3, 0.6, 0.9]), 3, 2);
+    assert.equal(out.length, 2);
+    assert.ok(Math.abs(out[0] - (2 * 0.3 + 0.6) / 3) < 1e-6);
+    assert.ok(Math.abs(out[1] - (0.6 + 2 * 0.9) / 3) < 1e-6);
+  });
+
+  test("a tone too high for 16 kHz is damped instead of folded into the speech band at full strength", () => {
+    const out = resample(sine(20000, 48000, 0.5), 48000, 16000);
+    assert.ok(peak(out) < 0.25, `the peak was ${peak(out)}; picking every third sample would give 0.8`);
+  });
+
   test("the tone keeps its pitch", () => {
     const out = resample(sine(1000, 44100, 1), 44100, 16000);
     assert.ok(toneAmplitude(out, 1000, 16000) > 0.75);
