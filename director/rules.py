@@ -91,6 +91,12 @@ RULES: tuple[Rule, ...] = (
         "handing_off and the next slide's started are both at or above handoff: advance on this tick.",
     ),
     Rule("min_on_screen", ("talk", "qa"), "The slide has been up for less than min_on_screen_s: stay."),
+    Rule(
+        "asked_next",
+        ("talk",),
+        "asks_next is at or above asked_next and the presenter is not only previewing: advance, "
+        "even when nothing of the next slide has been said yet.",
+    ),
     Rule("still_on_topic", ("talk", "qa"), "still_on_topic is at or above its threshold: stay."),
     Rule(
         "next_started",
@@ -109,13 +115,15 @@ RULES: tuple[Rule, ...] = (
         ("talk", "qa"),
         "Another slide's started was at or above other_started on other_ticks ticks in a row, it is "
         "other_lead ahead of every other slide, and the presenter is not only previewing: jump. "
-        "In talk mode only to a later slide, at most other_reach slides ahead.",
+        "In talk mode only to a later slide, at most other_reach slides ahead. In Q&A mode, on the "
+        "settled tick after the question ended (tick.qa_settle_s), one tick at the bar is enough.",
     ),
     Rule(
         "compose",
         ("qa",),
         "No slide's started is above no_slide_above and at least blocks_min blocks were at or above "
-        "block_about on block_ticks ticks in a row: put a composed slide in the tray, unless the "
+        "block_about on block_ticks ticks in a row (one tick on the settled tick after the question ended): "
+        "put a composed slide in the tray, unless the "
         "presenter dismissed that slide or one much like it, or let it run out in the tray, within "
         "dismiss_quiet_s.",
     ),
@@ -185,6 +193,8 @@ class Rules:
         self.deck = deck
         self.settings = settings
         self.mode: Mode = mode
+        self._settled = False
+        """True only while `tick` decides on a settled Q&A tick."""
         self.paused = False
         self.on_screen: str = start
         """The slide on screen: a deck slide id, or `COMPOSED`."""
@@ -395,12 +405,21 @@ class Rules:
         or paused while Jev was answering). They are not evidence: nothing is counted and nothing changes."""
         return Decision("stay", STALE.id, "You changed something while Jev was answering, so that answer was dropped.")
 
-    def tick(self, answers: TickAnswers, now: float) -> Decision:
-        """Read one set of answers and decide. The decision is already applied when this returns."""
+    def tick(self, answers: TickAnswers, now: float, *, settled: bool = False) -> Decision:
+        """Read one set of answers and decide. The decision is already applied when this returns.
+
+        `settled` marks the Q&A tick asked after the words stopped coming (`tick.qa_settle_s`): the
+        answers are about the whole question, so in Q&A mode one tick at the bar is enough for a jump
+        and for a composed slide. Every other condition still holds. In talk mode it changes nothing.
+        """
         self.expire_offer(now)
         self._age_dismissal(now)
         self._update_evidence(answers)
-        decision = self._decide(answers, now)
+        self._settled = settled and self.mode == "qa"
+        try:
+            decision = self._decide(answers, now)
+        finally:
+            self._settled = False
         if decision.action in ("advance", "jump") and decision.target is not None:
             self._show(decision.target, now)
         elif decision.action == "offer_composed" and decision.offer is not None:
@@ -521,6 +540,16 @@ class Rules:
                 evidence={"seconds_left": round(left, 2)},
             )
 
+        if nxt is not None and p_next is not None and not previewing:
+            if a.asks_next is not None and a.asks_next >= t.asked_next:
+                return Decision(
+                    "advance",
+                    "asked_next",
+                    f'You asked for the next slide, "{nxt.title}".',
+                    target=nxt.id,
+                    evidence={"asks_next": a.asks_next, "next_started": p_next},
+                )
+
         if a.still_on_topic is not None and a.still_on_topic >= t.still_on_topic:
             return Decision(
                 "stay",
@@ -554,7 +583,9 @@ class Rules:
             return Decision(
                 "jump",
                 "other_started",
-                f'You are talking about "{slide.title}", on {self.streak(slide.id)} ticks in a row.',
+                f'The question is about "{slide.title}", on the finished question.'
+                if self._settled
+                else f'You are talking about "{slide.title}", on {self.streak(slide.id)} ticks in a row.',
                 target=slide.id,
                 evidence={"started": p, "ticks": float(self.streak(slide.id)), "runner_up": runner_up},
             )
@@ -587,7 +618,7 @@ class Rules:
             if (nxt is None or slide.id != nxt.id)
             and here < slide.index <= farthest
             and p >= t.other_started
-            and self.streak(slide.id) >= t.other_ticks
+            and self.streak(slide.id) >= (1 if self._settled else t.other_ticks)
         ]
         if not candidates:
             return None
@@ -605,7 +636,7 @@ class Rules:
         ready = [
             (a.blocks[block.id], index, block)
             for index, block in enumerate(self.deck.blocks)
-            if block.id in a.blocks and self.block_streak(block.id) >= t.block_ticks
+            if block.id in a.blocks and self.block_streak(block.id) >= (1 if self._settled else t.block_ticks)
         ]
         if len(ready) < t.blocks_min:
             return None

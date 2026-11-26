@@ -158,9 +158,9 @@ def watch_rules(monkeypatch: pytest.MonkeyPatch) -> tuple[list[float], list[floa
     failed: list[float] = []
     real_tick, real_no_answer = Rules.tick, Rules.no_answer
 
-    def tick_spy(self: Rules, answers: TickAnswers, now: float) -> Any:
+    def tick_spy(self: Rules, answers: TickAnswers, now: float, *, settled: bool = False) -> Any:
         ticked.append(now)
-        return real_tick(self, answers, now)
+        return real_tick(self, answers, now, settled=settled)
 
     def no_answer_spy(self: Rules, now: float) -> Any:
         failed.append(now)

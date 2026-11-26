@@ -241,6 +241,8 @@ class TickAnswers:
 
     still_on_topic: float | None = None
     handing_off: float | None = None
+    asks_next: float | None = None
+    """Is the presenter asking for the next slide? Talk mode only."""
     only_previewing: float | None = None
     started: Mapping[str, float] = field(default_factory=dict)
     """Slide id to the probability that the presenter has started on that slide's topic."""
@@ -322,6 +324,9 @@ class TickRecord:
     """The model that gave the answers, as the response named it. Empty when the request failed, when
     the client did not say, and in recordings made before this was kept. It can differ from the
     name that was asked for: `jev-latest` is an alias."""
+    settled: bool = False
+    """True for the Q&A tick asked after the words stopped coming (`tick.qa_settle_s`), on which one
+    answer at the bar is enough. False in recordings made before this was kept."""
 
 
 # ---------------------------------------------------------------------- clock

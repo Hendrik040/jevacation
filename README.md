@@ -97,8 +97,9 @@ flowchart LR
 | Question | Type | Asked |
 | --- | --- | --- |
 | `still_on_topic` | Noul | Always: is the presenter still talking about the topic of the slide on screen? |
-| `started__<slide>` | Noul | Always, once for every other slide: has the presenter started explaining this topic? |
+| `started__<slide>` | Noul | Always, once for every other slide. Talk mode: has the presenter started explaining this topic? Q&A mode: does the latest question ask about this topic? |
 | `handing_off` | Noul | Talk mode: is the presenter moving on to a different topic? |
+| `asks_next` | Noul | Talk mode: is the presenter asking for the next slide ("next slide please")? |
 | `only_previewing` | Noul | Talk mode: is the presenter only announcing topics that come later? |
 | `covered__<point>` | Score | Talk mode, for every talking point of the slide that is not covered yet |
 | `about__<block>` | Noul | Q&A mode, once for every prepared block: is the latest question about this? |
@@ -118,12 +119,13 @@ The rules are tried in this order and the first match decides. The numbers are t
 | 3 | `cooldown` | both | The slide changed less than 4 s ago: stay |
 | 4 | `handoff` | talk | A spoken hand-off and the next slide's `started` are both at 0.7 or more: advance on this tick |
 | 5 | `min_on_screen` | both | The slide has been up for less than 6 s: stay |
-| 6 | `still_on_topic` | both | `still_on_topic` is at 0.7 or more: stay |
-| 7 | `next_started` | talk | The next slide's `started` was at 0.7 or more on 2 ticks in a row, and the presenter is not only previewing: advance |
-| 8 | `finished` | talk | Every must-say point is covered, the next slide's `started` is at 0.5 or more, and the presenter is not only previewing: advance |
-| 9 | `other_started` | both | Another slide's `started` was at 0.85 or more on 3 ticks in a row and 0.2 ahead of every other slide: jump. In talk mode only forward, and at most 3 slides |
-| 10 | `compose` | Q&A | No slide fits and at least 2 prepared blocks matched on 3 ticks in a row: put a composed slide in the tray. It is shown only when the presenter presses Enter |
-| 11 | `stay` | both | Nothing is clear enough: stay |
+| 6 | `asked_next` | talk | A spoken request for the next slide (`asks_next` at 0.7 or more), and the presenter is not only previewing: advance, even before anything of the next slide is said |
+| 7 | `still_on_topic` | both | `still_on_topic` is at 0.7 or more: stay |
+| 8 | `next_started` | talk | The next slide's `started` was at 0.7 or more on 2 ticks in a row, and the presenter is not only previewing: advance |
+| 9 | `finished` | talk | Every must-say point is covered, the next slide's `started` is at 0.5 or more, and the presenter is not only previewing: advance |
+| 10 | `other_started` | both | Another slide's `started` was at 0.85 or more on 3 ticks in a row and 0.2 ahead of every other slide: jump. In talk mode only forward, and at most 3 slides. In Q&A, on the settled tick 1 s after the question ends, one tick is enough |
+| 11 | `compose` | Q&A | No slide is above 0.85 and at least 2 prepared blocks matched on 3 ticks in a row, or on the settled tick after the question ends: put a composed slide in the tray. It is shown only when the presenter presses Enter |
+| 12 | `stay` | both | Nothing is clear enough: stay |
 
 A request that failed or timed out is not a tick. The deck stays and every count of "ticks in a row" starts again. A missing answer is never evidence.
 

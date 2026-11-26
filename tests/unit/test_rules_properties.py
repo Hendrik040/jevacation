@@ -279,6 +279,7 @@ def overrides(draw: st.DrawFn) -> dict[str, dict[str, Any]]:
         "no_below": draw(st.sampled_from([x for x in THRESHOLDS if x < yes_above])),
         "still_on_topic": draw(threshold),
         "handoff": draw(threshold),
+        "asked_next": draw(threshold),
         "next_started": next_started,
         "next_ticks": draw(st.integers(1, 3)),
         "finished_next_started": draw(st.sampled_from([x for x in THRESHOLDS if x <= next_started])),
@@ -345,6 +346,7 @@ def answers_about(deck: Deck, *, junk: bool = True) -> st.SearchStrategy[TickAns
         TickAnswers,
         still_on_topic=maybe,
         handing_off=maybe,
+        asks_next=maybe,
         only_previewing=maybe,
         started=some([slide.id for slide in deck.slides], JUNK_SLIDES),
         covered=some([point.id for slide in deck.slides for point in slide.points], ("ghost.point",)),
@@ -471,7 +473,12 @@ def _short(text: str) -> str:
 
 def _brief(a: TickAnswers) -> str:
     """One tick's answers on one line, leaving out everything that was not asked."""
-    singles = (("still_on_topic", a.still_on_topic), ("handing_off", a.handing_off), ("only_previewing", a.only_previewing))
+    singles = (
+        ("still_on_topic", a.still_on_topic),
+        ("handing_off", a.handing_off),
+        ("asks_next", a.asks_next),
+        ("only_previewing", a.only_previewing),
+    )
     maps = (("started", a.started), ("covered", a.covered), ("not_mentioned", a.not_mentioned), ("blocks", a.blocks))
     reads = (("layout", a.layout), ("headline", a.headline))
     parts = [f"{name}={value!r}" for name, value in singles if value is not None]
@@ -499,6 +506,7 @@ ACTION_OF = {
     "cooldown": "stay",
     "handoff": "advance",
     "min_on_screen": "stay",
+    "asked_next": "advance",
     "still_on_topic": "stay",
     "next_started": "advance",
     "finished": "advance",
@@ -510,8 +518,8 @@ ACTION_OF = {
 }
 """What each rule does when it decides, read off the end of its summary in `RULES`."""
 
-SIMPLE_RULES = ("paused", "manual_hold", "cooldown", "handoff", "min_on_screen", "still_on_topic")
-"""The first six rules. Each depends only on the clock and on this one tick, so an observer who
+SIMPLE_RULES = ("paused", "manual_hold", "cooldown", "handoff", "min_on_screen", "asked_next", "still_on_topic")
+"""The first seven rules. Each depends only on the clock and on this one tick, so an observer who
 counts nothing can still say exactly which of them has to decide."""
 
 
@@ -666,6 +674,7 @@ class Session:
         still = _yes(a.still_on_topic, t.still_on_topic)
         previewing = _yes(a.only_previewing, t.yes_above)
         handed_off = nxt is not None and _yes(a.handing_off, t.handoff) and _yes(p_next, t.handoff)
+        asked = nxt is not None and p_next is not None and not previewing and _yes(a.asks_next, t.asked_next)
 
         d = rules.tick(a, now)
         self.note(f"{_brief(a)} gave {_decided(d)}")
@@ -700,7 +709,7 @@ class Session:
             f"Expected {sorted(covered_before | newly)}, got {sorted(rules.covered)}.",
         )
 
-        # The first six rules need no counting, so the observer knows which of them has to decide.
+        # The first seven rules need no counting, so the observer knows which of them has to decide.
         if paused:
             first = "paused"
         elif self.key_at is not None and now - self.key_at < timers.manual_hold_s:
@@ -711,6 +720,8 @@ class Session:
             first = "handoff"
         elif now - self.up_since < timers.min_on_screen_s:
             first = "min_on_screen"
+        elif asked:
+            first = "asked_next"
         elif still:
             first = "still_on_topic"
         else:
@@ -745,6 +756,7 @@ class Session:
             )
             bar = {
                 "handoff": t.handoff,
+                "asked_next": 0.0,
                 "next_started": t.next_started,
                 "finished": t.finished_next_started,
                 "other_started": t.other_started,
@@ -767,13 +779,14 @@ class Session:
                     f"In talk mode a rule jumped {ahead} slides ahead. other_reach allows {t.other_reach}.",
                 )
 
-        # Still on topic: every slide's count goes back to zero, and only a hand-off may change the slide.
+        # Still on topic: every slide's count goes back to zero, and only a hand-off or a request to move on
+        # may change the slide.
         if still:
             expect(
                 all(rules.streak(slide_id) == 0 for slide_id in self.slide_ids) and not any(rules.streaks().values()),
                 "still_on_topic was at or above its threshold, so every slide's count must be zero after the tick.",
             )
-            if not handed_off:
+            if not handed_off and not asked:
                 expect(d.action == "stay", "still_on_topic was at or above its threshold and there was no hand-off.")
         if not a.started:
             expect(d.action in ("stay", "offer_composed"), "The slide changed on a tick that asked about no slide.")
@@ -1191,6 +1204,7 @@ TALK_WALK = _walk(
         TickAnswers(started={"price": 0.85, "end": 0.5}),
         TickAnswers(),
         TickAnswers(started={"limits": 0.9, "types": 0.5}),
+        TickAnswers(asks_next=0.9, still_on_topic=0.9, started={"end": 0.05}),
     ),
     (
         Step("tick", 1.0, 0),  # t=1   intro: an explicit hand-off needs no waiting at the start
@@ -1208,6 +1222,7 @@ TALK_WALK = _walk(
         Step("tick", 9.0, 6),  # t=34  the hold is over: a slide after the next one, first tick
         Step("tick", 1.0, 6),  # t=35  second tick
         Step("tick", 1.0, 6),  # t=36  third tick, 0.4 ahead of the next slide: jump over types to limits
+        Step("tick", 6.0, 7),  # t=42  "next slide", although nothing of end was said and still on topic: advance to end
         Step("pause", 0.0, True),
         Step("tick", 0.0, 5),
         Step("pause", 0.0, False),
@@ -1234,6 +1249,7 @@ TALK_WALK_RULES = (
     "stay",
     "stay",
     "other_started",
+    "asked_next",
     "paused",
     "no_answer",
     "stale",
@@ -1310,7 +1326,7 @@ def test_the_two_scripted_sessions_reach_every_rule() -> None:
     assert tuple(d.rule for d in talk.decisions) == TALK_WALK_RULES
     assert tuple(d.rule for d in qa.decisions) == QA_WALK_RULES
     assert set(TALK_WALK_RULES) | set(QA_WALK_RULES) == set(RULE_IDS)
-    assert talk.rules.on_screen == "limits" and talk.rules.covered == {"types.three"}
+    assert talk.rules.on_screen == "end" and talk.rules.covered == {"types.three"}
     assert qa.rules.on_screen == "price" and qa.rules.mode == "qa" and qa.rules.offer is None
 
 
@@ -1478,6 +1494,8 @@ class ReferenceTalk:
             return Expected("advance", "handoff", frozenset({nxt}))
         if now - self.up_since < timers.min_on_screen_s:
             return Expected("stay", "min_on_screen")
+        if nxt is not None and p_next is not None and not previewing and _yes(a.asks_next, t.asked_next):
+            return Expected("advance", "asked_next", frozenset({nxt}))
         if _yes(a.still_on_topic, t.still_on_topic):
             return Expected("stay", "still_on_topic")
         if nxt is not None and not previewing and self.count(nxt) >= t.next_ticks:

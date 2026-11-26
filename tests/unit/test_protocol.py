@@ -795,8 +795,8 @@ TICK_FIELDS = {
     "simulated", "error", "answers", "points", "decision", "tray", "hold_s", "totals",
 }
 ANSWER_FIELDS = {
-    "still_on_topic", "still_on_topic_verdict", "handing_off", "handing_off_verdict", "only_previewing",
-    "only_previewing_verdict", "started", "started_rest", "blocks", "layout", "headline",
+    "still_on_topic", "still_on_topic_verdict", "handing_off", "handing_off_verdict", "asks_next",
+    "asks_next_verdict", "only_previewing", "only_previewing_verdict", "started", "started_rest", "blocks", "layout", "headline",
 }
 
 
@@ -897,7 +897,7 @@ def test_tick_shows_an_answer_that_was_not_asked_as_nothing() -> None:
     summary = _tick(answers=TickAnswers())["answers"]
     assert summary == {
         "still_on_topic": None, "still_on_topic_verdict": None, "handing_off": None, "handing_off_verdict": None,
-        "only_previewing": None, "only_previewing_verdict": None, "started": [], "started_rest": {"count": 0, "max": None},
+        "asks_next": None, "asks_next_verdict": None, "only_previewing": None, "only_previewing_verdict": None, "started": [], "started_rest": {"count": 0, "max": None},
         "blocks": [], "layout": None, "headline": None,
     }
 

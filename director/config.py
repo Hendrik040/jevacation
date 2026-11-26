@@ -31,6 +31,9 @@ class Thresholds:
     """`still_on_topic` at or above this keeps the slide and resets every pending switch."""
     handoff: float = 0.7
     """`handing_off` and the next slide's `started` both at or above this: advance on this tick."""
+    asked_next: float = 0.7
+    """`asks_next` at or above this advances to the next slide: the presenter asked for it, for example
+    "next slide please", before saying anything of that slide. It waits for `min_on_screen_s`."""
 
     next_started: float = 0.7
     """The next slide in the script needs `started` at or above this ..."""
@@ -56,8 +59,9 @@ class Thresholds:
     Whatever this is, a point is not marked covered while the lowest level, "Not mentioned at all",
     has a probability of one half or more (`director.rules.NOT_MENTIONED_WINS`)."""
 
-    no_slide_above: float = 0.5
-    """Composing is considered only when no slide's `started` is above this."""
+    no_slide_above: float = 0.85
+    """Composing is considered only when no slide's `started` is above this. It equals `other_started`,
+    so a slide that could not be jumped to does not stop a composed slide either."""
     block_about: float = 0.7
     """A block counts toward a composed slide at or above this ..."""
     block_ticks: int = 3
@@ -87,6 +91,11 @@ class Tick:
     """A request that takes longer is dropped: a late answer is about speech that is no longer current."""
     errors_before_manual: int = 5
     """After this many failed requests in a row the stage page shows manual mode. The loop keeps trying."""
+    qa_settle_s: float = 1.0
+    """Q&A mode: when no new words have come for this long, Jev is asked once more about the finished
+    question, and on that settled tick one answer at the bar is enough where the rules otherwise want
+    `other_ticks` or `block_ticks` ticks in a row. A question is often only clear at its last words,
+    and silence sends no requests, so a streak that starts there could never complete. 0 turns it off."""
 
 
 @dataclass(frozen=True)
@@ -139,7 +148,7 @@ class Settings:
 _PROBABILITIES = {
     ("thresholds", name)
     for name in (
-        "yes_above", "no_below", "still_on_topic", "handoff", "next_started", "finished_next_started",
+        "yes_above", "no_below", "still_on_topic", "handoff", "asked_next", "next_started", "finished_next_started",
         "other_started", "other_lead", "covered_at", "no_slide_above", "block_about", "fits",
     )
 }

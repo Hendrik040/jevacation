@@ -428,6 +428,8 @@ def tick(
             "still_on_topic_verdict": verdict(answers.still_on_topic, settings),
             "handing_off": _round(answers.handing_off),
             "handing_off_verdict": verdict(answers.handing_off, settings),
+            "asks_next": _round(answers.asks_next),
+            "asks_next_verdict": verdict(answers.asks_next, settings),
             "only_previewing": _round(answers.only_previewing),
             "only_previewing_verdict": verdict(answers.only_previewing, settings),
             "started": started,

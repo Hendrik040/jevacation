@@ -368,7 +368,7 @@ async def test_talk_mode_asks_the_talk_questions_about_the_slide_on_screen(make:
     asked = kit.jev.calls[0].questions
     assert asked == build_questions(deck=kit.deck, on_screen="price", mode="talk", covered=set(), tick=0)
     assert set(asked) == {
-        keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ONLY_PREVIEWING,
+        keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ASKS_NEXT, keys.ONLY_PREVIEWING,
         "covered__price.per_million", "covered__price.output_free", "covered__price.compare",
         "started__types", "started__limits", "started__end",
     }
@@ -477,7 +477,7 @@ async def test_every_tick_sends_one_tick_message_with_the_documented_fields(make
     assert message["t"] == pytest.approx(kit.clock.now())
     assert (message["mode"], message["on_screen"], message["next"]) == ("talk", "price", "types")
     assert message["just_said"] == text
-    assert message["questions"] == len(kit.jev.calls[0].questions) == 9
+    assert message["questions"] == len(kit.jev.calls[0].questions) == 10
     assert (message["latency_ms"], message["input_tokens"], message["simulated"], message["error"]) == (80.0, 1000, False, "")
 
     answers = message["answers"]
@@ -2277,3 +2277,56 @@ async def test_run_waits_instead_of_spinning_while_a_direct_tick_is_in_progress(
     assert await asyncio.wait_for(direct, WAIT_S) is not None
     await kit.advance(1.0)
     assert len(kit.jev.calls) == 2, "run() did not ask about the new words after the direct tick ended"
+
+
+# ====================================================== the settled tick after a question in Q&A mode
+
+
+async def test_qa_asks_once_more_about_a_finished_question_and_jumps_on_that_answer(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await goto(kit, "price")
+    await kit.director.set_mode("qa")
+    await kit.clock.advance(30)
+    await kit.say_words(8)
+    kit.jev.script(started("limits"))
+    first = await kit.tick()
+    assert first is not None and not first.settled and first.decision.rule == "stay"
+    assert await kit.tick() is None  # the same words, too soon after them
+
+    await kit.clock.advance(kit.settings.tick.qa_settle_s)
+    kit.jev.script(started("limits"))
+    settled = await kit.tick()
+    assert settled is not None and settled.settled
+    assert (settled.decision.action, settled.decision.target) == ("jump", "limits")
+    assert kit.jev.calls[0].state["just_said"] == kit.jev.calls[1].state["just_said"]
+    assert [line.get("settled") for line in kit.lines("tick")] == [False, True]
+
+
+async def test_a_finished_question_is_settled_only_once(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.director.set_mode("qa")
+    await kit.say_words(8)
+    assert await kit.tick() is not None
+    await kit.clock.advance(5)
+    assert (await kit.tick()).settled  # type: ignore[union-attr]
+    await kit.clock.advance(5)
+    assert await kit.tick() is None
+    assert len(kit.jev.calls) == 2
+
+
+async def test_talk_mode_never_asks_again_about_the_same_words(make: Callable[..., Kit]) -> None:
+    kit = make()
+    await kit.say_words(8)
+    assert await kit.tick() is not None
+    await kit.clock.advance(5)
+    assert await kit.tick() is None
+    assert len(kit.jev.calls) == 1
+
+
+async def test_qa_settle_s_zero_turns_the_settled_tick_off(make: Callable[..., Kit]) -> None:
+    kit = make(settings=make_settings(tick={"qa_settle_s": 0.0}))
+    await kit.director.set_mode("qa")
+    await kit.say_words(8)
+    assert await kit.tick() is not None
+    await kit.clock.advance(5)
+    assert await kit.tick() is None

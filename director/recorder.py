@@ -149,6 +149,7 @@ def tick_to_dict(record: TickRecord) -> dict[str, Any]:
             "simulated": record.simulated,
             "error": record.error,
             "model": record.model,
+            "settled": record.settled,
         }
     )
 
@@ -325,6 +326,8 @@ def tick_from_dict(data: Mapping[str, Any]) -> TickRecord:
         error=tick.text("error", ""),
         # Recordings made before the answering model was kept have no such field.
         model=tick.text("model", ""),
+        # Recordings made before settled ticks existed have no such field.
+        settled=tick.flag("settled", False),
     )
 
 

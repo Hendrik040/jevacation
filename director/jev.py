@@ -435,6 +435,16 @@ _HANDOFF_CUES = _cues(
 )
 """Phrases a presenter uses to move to another topic."""
 
+_ASKS_NEXT_CUES = _cues(
+    "next slide",
+    "next one",
+    "change the slide",
+    "change slides",
+    "go to the next",
+    "move on to the next",
+    "move onto the next",
+)
+
 _PREVIEW_CUES = _cues(
     "later",
     "we will get to",
@@ -601,6 +611,7 @@ def _text(state: Any, name: str) -> Any:
 _ANSWER_TYPES = {
     keys.STILL_ON_TOPIC: "noul",
     keys.HANDING_OFF: "noul",
+    keys.ASKS_NEXT: "noul",
     keys.ONLY_PREVIEWING: "noul",
     keys.LAYOUT: "choice",
     keys.LAYOUT_FITS: "noul",
@@ -652,6 +663,8 @@ class SimulatedJev:
     - `handing_off`. 0.9 when the last dozen words hold a cue phrase such as "next", "moving
       on", "let's look at", "that brings us to", "now let's", "turning to" or "on to".
       Otherwise 0.05.
+    - `asks_next`. 0.9 when the last dozen words hold a cue phrase such as "next slide", "next
+      one", "change the slide" or "go to the next". Otherwise 0.05.
     - `only_previewing`. 0.9 when the later part of `just_said` holds a cue phrase such as
       "later", "we will get to", "we'll come back to", "in a few minutes", "at the end" or
       "coming up". Otherwise 0.05.
@@ -796,6 +809,8 @@ class SimulatedJev:
                 answer = _noul(_squash(_strength(said, self._on_screen(state), self._slide_rarity, share=True)))
             elif kind == keys.HANDING_OFF:
                 answer = _noul(_YES if _has_cue(words[-_DOZEN:], _HANDOFF_CUES) else _NO)
+            elif kind == keys.ASKS_NEXT:
+                answer = _noul(_YES if _has_cue(words[-_DOZEN:], _ASKS_NEXT_CUES) else _NO)
             elif kind == keys.ONLY_PREVIEWING:
                 answer = _noul(_YES if _has_cue(words[-2 * _DOZEN :], _PREVIEW_CUES) else _NO)
             elif kind == "started":

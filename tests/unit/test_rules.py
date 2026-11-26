@@ -103,6 +103,7 @@ def test_the_rules_are_tried_in_the_documented_order() -> None:
         "cooldown",
         "handoff",
         "min_on_screen",
+        "asked_next",
         "still_on_topic",
         "next_started",
         "finished",
@@ -120,6 +121,7 @@ def test_the_rules_are_tried_in_the_documented_order() -> None:
         ("cooldown", ("talk", "qa")),
         ("handoff", ("talk",)),
         ("min_on_screen", ("talk", "qa")),
+        ("asked_next", ("talk",)),
         ("still_on_topic", ("talk", "qa")),
         ("next_started", ("talk",)),
         ("finished", ("talk",)),
@@ -137,13 +139,13 @@ def test_each_rule_names_the_modes_it_can_fire_in(rule_id: str, modes: tuple[str
 
 def test_rule_ids_lists_every_rule_once_with_no_answer_and_stale_last() -> None:
     assert RULE_IDS == tuple(rule.id for rule in RULES) + ("no_answer", "stale")
-    assert len(set(RULE_IDS)) == len(RULE_IDS) == 13
+    assert len(set(RULE_IDS)) == len(RULE_IDS) == 14
 
 
 @pytest.mark.parametrize("rule", RULES + (NO_ANSWER, STALE), ids=lambda rule: rule.id)
 def test_every_summary_is_a_plain_sentence(rule: Any) -> None:
     assert rule.summary.endswith(".")
-    assert rule.summary[0].isupper() or rule.summary.split()[0] in ("handing_off", "still_on_topic")
+    assert rule.summary[0].isupper() or rule.summary.split()[0] in ("handing_off", "asks_next", "still_on_topic")
     assert not any(dash in rule.summary for dash in DASHES)
 
 
@@ -686,11 +688,57 @@ def test_the_timer_rules_report_the_seconds_left(state: str, at: float, left: fl
 def test_a_hand_off_needs_both_answers_at_or_above_the_threshold(
     handing_off: float | None, next_started: float | None, fires: bool
 ) -> None:
-    r = new("price")
+    # The slide has been up for one second, so min_on_screen holds back asked_next, which a hand-off skips.
+    r = new("price", now=T0 - 1.0)
     started = {} if next_started is None else {"types": next_started}
     d = r.tick(answers(handing_off=handing_off, started=started), T0)
-    assert outcome(d) == (("advance", "handoff", "types") if fires else ("stay", "stay", None))
+    assert outcome(d) == (("advance", "handoff", "types") if fires else ("stay", "min_on_screen", None))
     assert r.on_screen == ("types" if fires else "price")
+
+
+# ----------------------------------------------------------------------------------------------
+# asked_next
+# ----------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "asks_next, fires",
+    [(0.7, True), (above(0.7), True), (1.0, True), (below(0.7), False), (None, False)],
+)
+def test_asking_to_move_on_advances_without_the_next_slide_being_started(asks_next: float | None, fires: bool) -> None:
+    r = new("price")
+    d = r.tick(answers(asks_next=asks_next, started={"types": 0.05}), T0)
+    assert outcome(d) == (("advance", "asked_next", "types") if fires else ("stay", "stay", None))
+
+
+def test_asking_to_move_on_reads_its_own_threshold() -> None:
+    assert new("price", thresholds={"asked_next": 0.4}).tick(answers(asks_next=0.4, started={"types": 0.0}), T0).rule == "asked_next"
+    assert new("price", thresholds={"asked_next": 0.95}).tick(answers(asks_next=0.9, started={"types": 0.0}), T0).rule == "stay"
+
+
+def test_asking_to_move_on_wins_over_still_on_topic() -> None:
+    d = new("price").tick(answers(asks_next=0.9, still=0.95, started={"types": 0.0}), T0)
+    assert outcome(d) == ("advance", "asked_next", "types")
+
+
+def test_asking_to_move_on_waits_for_the_least_time_on_screen() -> None:
+    d = new("price", now=T0 - 1.0).tick(answers(asks_next=0.9, started={"types": 0.0}), T0)
+    assert outcome(d) == ("stay", "min_on_screen", None)
+
+
+def test_asking_to_move_on_does_nothing_while_only_previewing() -> None:
+    d = new("price").tick(answers(asks_next=0.9, previewing=0.9, started={"types": 0.0}), T0)
+    assert d.action == "stay"
+
+
+def test_asking_to_move_on_needs_the_next_slide_to_be_asked_about() -> None:
+    assert new("price").tick(answers(asks_next=0.9), T0).action == "stay"
+    assert new("end").tick(answers(asks_next=0.9, started={"price": 0.0}), T0).action == "stay"
+
+
+def test_a_hand_off_alone_is_not_a_request_for_the_next_slide() -> None:
+    """Jev scores unrelated talk as moving to a different topic, so handing_off alone never advances."""
+    assert new("price").tick(answers(handing_off=1.0, started={"types": 0.0}), T0).action == "stay"
 
 
 @pytest.mark.parametrize("value, fires", [(0.5, True), (below(0.5), False)])
@@ -1558,7 +1606,7 @@ def test_nothing_is_composed_while_a_slide_is_above_no_slide_above(
 
 
 def test_the_offer_comes_on_the_first_tick_on_which_no_slide_is_in_the_way() -> None:
-    r = new("price", "qa")
+    r = new("price", "qa", thresholds={"no_slide_above": 0.5})
     held_back = repeat(r, answers(blocks=TWO_STATS, started={"limits": 0.6}), 4, end=T0 - 1)
     assert rule_ids(held_back) == ["stay"] * 4
     assert r.tick(answers(blocks=TWO_STATS, started={"limits": 0.5}), T0).rule == "compose"
@@ -2552,6 +2600,7 @@ def one_decision_per_rule() -> dict[str, Decision]:
     decisions = {rule: play(rule)[1] for rule in CHANGING_RULES}
     for state in ("paused", "manual_hold", "cooldown", "min_on_screen"):
         decisions[state] = prepared(state, "talk").tick(answers(), T0)
+    decisions["asked_next"] = new("price").tick(answers(asks_next=0.9, started={"types": 0.05}), T0)
     decisions["still_on_topic"] = new("price").tick(answers(still=0.9), T0)
     decisions["stay"] = new("price").tick(answers(), T0)
     decisions["no_answer"] = new("price").no_answer(T0)
@@ -2622,3 +2671,53 @@ def test_the_small_deck_is_the_one_these_tables_were_written_for() -> None:
     ]
     assert [h.id for h in deck.headlines] == ["h-numbers", "h-careful"]
     assert isinstance(deck.blocks[0], Block) and isinstance(deck.headlines[0], Headline)
+
+
+# ------------------------------------------------- the settled tick after a question (tick.qa_settle_s)
+
+
+def test_on_a_settled_qa_tick_one_answer_at_the_bar_is_enough_to_jump() -> None:
+    plain = new("price", "qa")
+    assert plain.tick(answers(started={"limits": 0.95}), T0).rule == "stay"
+    settled = new("price", "qa")
+    decision = settled.tick(answers(started={"limits": 0.95}), T0, settled=True)
+    assert outcome(decision) == ("jump", "other_started", "limits")
+    assert "finished question" in decision.reason
+
+
+@pytest.mark.parametrize(
+    "started",
+    [
+        {"limits": 0.84},  # below other_started
+        {"limits": 0.95, "types": 0.8},  # not other_lead ahead
+    ],
+)
+def test_a_settled_tick_keeps_every_other_condition_of_a_jump(started: dict[str, float]) -> None:
+    r = new("price", "qa")
+    assert r.tick(answers(started=started), T0, settled=True).rule == "stay"
+
+
+def test_a_settled_tick_still_stays_when_the_question_is_about_the_slide_on_screen() -> None:
+    r = new("price", "qa")
+    assert r.tick(answers(still=0.9, started={"limits": 0.95}), T0, settled=True).rule == "still_on_topic"
+
+
+def test_a_settled_tick_waits_for_the_timers() -> None:
+    r = new("price", "qa", now=T0 - 1)
+    assert r.tick(answers(started={"limits": 0.95}), T0, settled=True).rule == "min_on_screen"
+
+
+def test_on_a_settled_qa_tick_one_answer_is_enough_to_compose() -> None:
+    plain = new("price", "qa")
+    assert plain.tick(answers(blocks=TWO_STATS), T0).rule == "stay"
+    settled = new("price", "qa")
+    assert settled.tick(answers(blocks=TWO_STATS), T0, settled=True).rule == "compose"
+    # A slide that could be jumped to still keeps the composed slide out.
+    blocked = new("price", "qa")
+    assert blocked.tick(answers(blocks=TWO_STATS, started={"limits": 0.9, "types": 0.88}), T0, settled=True).rule == "stay"
+
+
+def test_settled_changes_nothing_in_talk_mode() -> None:
+    r = new("intro", "talk")
+    assert r.tick(answers(started={"limits": 0.95}), T0, settled=True).rule == "stay"
+    assert r.streak("limits") == 1

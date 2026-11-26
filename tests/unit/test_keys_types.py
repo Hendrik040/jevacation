@@ -55,10 +55,10 @@ awkward_ids = st.sampled_from(
 
 def test_the_single_question_names_are_the_documented_ones() -> None:
     assert keys.SINGLE == (
-        "still_on_topic", "handing_off", "only_previewing", "layout", "layout_fits", "headline", "headline_fits",
+        "still_on_topic", "handing_off", "asks_next", "only_previewing", "layout", "layout_fits", "headline", "headline_fits",
     )
     assert keys.SINGLE == (
-        keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ONLY_PREVIEWING,
+        keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ASKS_NEXT, keys.ONLY_PREVIEWING,
         keys.LAYOUT, keys.LAYOUT_FITS, keys.HEADLINE, keys.HEADLINE_FITS,
     )
     assert len(set(keys.SINGLE)) == len(keys.SINGLE)

@@ -15,6 +15,11 @@ still_on_topic = 0.7
 # both at or above this advance on the same tick.
 handoff = 0.7
 
+# A plain request for the next slide ("next slide please"): asks_next at or above this advances
+# to the next slide even when nothing of that slide has been said yet. It waits for min_on_screen_s,
+# and it does not fire while the presenter is only previewing. Lower it to change slides more readily.
+asked_next = 0.7
+
 # The next slide in the script: started at or above next_started, on next_ticks ticks in a row.
 next_started = 0.7
 next_ticks = 2
@@ -39,7 +44,9 @@ covered_at = 0.375
 
 # Q&A mode. A composed slide is considered only when no slide's started is above no_slide_above,
 # and at least blocks_min blocks were at or above block_about on block_ticks ticks in a row.
-no_slide_above = 0.5
+# no_slide_above equals other_started, so there is no band where a slide can neither be jumped to
+# nor be composed around. Live Jev gives unrelated slides up to about 0.7 on questions for blocks.
+no_slide_above = 0.85
 block_about = 0.7
 block_ticks = 3
 blocks_min = 2
@@ -64,6 +71,10 @@ floor_s = 0.4
 timeout_s = 2.0
 # After this many failed requests in a row the stage page shows manual mode. The director keeps trying.
 errors_before_manual = 5
+# Q&A mode: when no new words have come for this long, Jev is asked once more about the finished
+# question, and on that tick one answer at the bar is enough for a jump or a composed slide, where
+# the rules otherwise want other_ticks or block_ticks ticks in a row. 0 turns it off.
+qa_settle_s = 1.0
 
 [window]
 # just_said holds the words spoken in the last just_said_s seconds,

@@ -108,6 +108,8 @@ class Director:
 
         self._n = 0
         self._asked_version = -1
+        self._settled_version = -1  # the window version the last settled Q&A tick asked about
+        self._words_at = float("-inf")  # when the words held last changed because of speech
         self._errors_in_row = 0
         self._last_request_at = float("-inf")
         self._backoff_until = float("-inf")
@@ -182,6 +184,7 @@ class Director:
         )
         self.recorder.transcript(event)
         if self.window.add(event):
+            self._words_at = event.t
             self._changed.set()
 
     async def on_key(self, action: str, slide: str) -> None:
@@ -340,8 +343,24 @@ class Director:
         return (
             not self._ticking
             and not self.rules.paused
-            and self.window.version != self._asked_version
+            and (self.window.version != self._asked_version or self._settle_due(now))
             and self.window.enough(now)
+        )
+
+    def _settle_due(self, now: float) -> bool:
+        """Q&A mode: the words were asked about and nothing new came for `tick.qa_settle_s`, once per version.
+
+        Silence sends no requests, so without this a question that only became clear at its last
+        words would never get a second tick. The settled tick asks Jev once more about the same words,
+        and the rules accept one answer at the bar on it (`Rules.tick`).
+        """
+        settle_s = self.settings.tick.qa_settle_s
+        return (
+            self.rules.mode == "qa"
+            and settle_s > 0
+            and self.window.version == self._asked_version
+            and self._settled_version != self.window.version
+            and now - self._words_at >= settle_s
         )
 
     async def tick_once(self) -> TickRecord | None:
@@ -386,6 +405,9 @@ class Director:
         self._n += 1
         n = self._n
         asked_at = now
+        settled = self.window.version == self._asked_version
+        if settled:
+            self._settled_version = self.window.version
         self._asked_version = self.window.version
         self._last_request_at = now
 
@@ -424,6 +446,7 @@ class Director:
                 self._backoff_until = now + backoff
             # Ask again about the same words: the presenter may be waiting for the slide to change.
             self._asked_version = -1
+            self._settled_version = -1
             decision = self.rules.no_answer(now)
         elif epoch != self._epoch:
             # The presenter changed the slide, the mode or paused while Jev was answering.
@@ -436,7 +459,7 @@ class Director:
             self.ticks += 1
             self.input_tokens += tokens or 0
             self._errors_in_row = 0
-            decision = self.rules.tick(answers, now)
+            decision = self.rules.tick(answers, now, settled=settled)
 
         changed = decision.action in ("advance", "jump") and decision.target is not None
         tray_answers = answers
@@ -462,6 +485,7 @@ class Director:
             simulated=self.jev.simulated,
             error=error,
             model=model,
+            settled=settled,
         )
         self.recorder.tick(record)
 

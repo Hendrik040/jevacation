@@ -45,7 +45,7 @@ STATE = build_state(
     topic="what a call to the model costs",
 )
 
-TALK_SINGLES = {"still_on_topic", "handing_off", "only_previewing"}
+TALK_SINGLES = {"still_on_topic", "handing_off", "asks_next", "only_previewing"}
 ALL_BLOCKS = {"about__b-price", "about__b-speed", "about__b-limit", "about__b-maths", "about__b-count", "about__b-step"}
 CHOICES = {"layout", "layout_fits", "headline", "headline_fits"}
 
@@ -127,7 +127,7 @@ def expected_names(deck: Deck, on_screen: str, mode: str, covered: Any = ()) -> 
 
     names = {"still_on_topic"}
     if mode == "talk":
-        names |= {"handing_off", "only_previewing"}
+        names |= {"handing_off", "asks_next", "only_previewing"}
         if on_screen != COMPOSED:
             points = deck.slide(on_screen).points
             names |= {f"covered__{p.id}" for p in points if p.id not in covered and not blank(p.text)}
@@ -221,6 +221,7 @@ def expected_read(questions: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     return TickAnswers(
         still_on_topic=noul("still_on_topic"),
         handing_off=noul("handing_off"),
+        asks_next=noul("asks_next"),
         only_previewing=noul("only_previewing"),
         started=by_prefix("started__", "noul"),
         covered=by_prefix("covered__", "score", 4.0),
@@ -637,7 +638,7 @@ def test_no_two_questions_share_an_object_and_nothing_leaks_between_calls() -> N
     levels = [question["criteria"] for question in first.values() if question["type"] == "score"]
     assert len(levels) == 3 and len({id(criteria) for criteria in levels}) == 3
     yes_no = [question["criteria"] for question in first.values() if question["type"] == "noul" and "criteria" in question]
-    assert len(yes_no) == 3 and len({id(criteria) for criteria in yes_no}) == 3
+    assert len(yes_no) == 4 and len({id(criteria) for criteria in yes_no}) == 4
 
     # Spoil everything the first call returned. A second call must not notice.
     for question in first.values():
@@ -813,7 +814,7 @@ def test_of_two_options_with_the_same_id_the_first_counts_as_in_the_rules() -> N
 def test_double_quotes_in_a_topic_become_single_quotes_so_the_quotation_stays_whole() -> None:
     questions = ask(tricky_deck(), on_screen="world", mode="qa")
     assert questions["started__quotes"]["instructions"] == (
-        "Has the presenter started explaining this topic in `just_said`: \"the 'always on' loop\"?"
+        "Does the latest question or remark in `just_said` ask about this: \"the 'always on' loop\"?"
     )
     assert questions["about__b-quote"]["instructions"] == (
         "Is the latest question or remark in `just_said` about this: \"what 'calibrated' means\"?"
@@ -921,6 +922,7 @@ def test_each_question_looks_at_the_right_part_of_the_state() -> None:
     assert fields(wording.ASK_HANDING_OFF) == {"on_screen.topic", "just_said"}
     assert fields(wording.ASK_ONLY_PREVIEWING) == {"just_said"}
     assert fields(wording.ASK_STARTED) == {"just_said"}
+    assert fields(wording.ASK_ASKS_ABOUT) == {"just_said"}
     assert fields(wording.ASK_ABOUT) == {"just_said"}
     # Coverage builds up over the whole time on the slide, so it reads the longer window.
     assert fields(wording.ASK_COVERED) == {"on_this_slide"}
@@ -935,6 +937,9 @@ ALL_WORDING = {
         "ASK_STARTED",
         "STARTED_YES",
         "STARTED_NO",
+        "ASK_ASKS_ABOUT",
+        "ASKS_ABOUT_YES",
+        "ASKS_ABOUT_NO",
         "ASK_HANDING_OFF",
         "ASK_ONLY_PREVIEWING",
         "ASK_COVERED",
@@ -966,7 +971,7 @@ def test_no_instruction_is_phrased_as_a_negative(name: str) -> None:
 
 
 def test_questions_end_as_questions_and_the_score_keeps_the_cookbook_form() -> None:
-    for name in ("ASK_STILL_ON_TOPIC", "ASK_STARTED", "ASK_HANDING_OFF", "ASK_ONLY_PREVIEWING", "ASK_ABOUT"):
+    for name in ("ASK_STILL_ON_TOPIC", "ASK_STARTED", "ASK_ASKS_ABOUT", "ASK_HANDING_OFF", "ASK_ONLY_PREVIEWING", "ASK_ABOUT"):
         assert ALL_WORDING[name].endswith("?"), name
     for name in ("ASK_LAYOUT", "ASK_LAYOUT_FITS", "ASK_HEADLINE", "ASK_HEADLINE_FITS"):
         assert ALL_WORDING[name].endswith("?"), name
@@ -978,6 +983,17 @@ def test_the_yes_and_no_of_started_describe_two_different_situations() -> None:
     assert wording.STARTED_YES != wording.STARTED_NO
     assert wording.STARTED_YES.endswith(".") and wording.STARTED_NO.endswith(".")
     assert "passing" in wording.STARTED_NO
+
+
+def test_qa_mode_asks_whether_the_question_is_about_each_slide() -> None:
+    talk = ask(on_screen="price", mode="talk")
+    qa = ask(on_screen="price", mode="qa")
+    assert [n for n in talk if n.startswith("started__")] == [n for n in qa if n.startswith("started__")]
+    for name in (n for n in qa if n.startswith("started__")):
+        topic = qa[name]["instructions"].split('"')[1]
+        assert qa[name]["instructions"] == wording.ASK_ASKS_ABOUT.replace("{topic}", topic)
+        assert qa[name]["criteria"] == {"true": wording.ASKS_ABOUT_YES, "false": wording.ASKS_ABOUT_NO}
+        assert talk[name]["instructions"] == wording.ASK_STARTED.replace("{topic}", topic)
 
 
 def test_changing_a_wording_constant_changes_the_question(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1073,7 +1089,7 @@ def test_the_tick_number_changes_nothing_in_talk_mode() -> None:
     at_first = ask(on_screen="price", mode="talk", tick=0)
     later = ask(on_screen="price", mode="talk", tick=7)
     assert json.dumps(at_first) == json.dumps(later)
-    assert len(at_first) == 9
+    assert len(at_first) == 10
 
 
 def test_the_reader_does_not_depend_on_the_order_of_the_options() -> None:
@@ -1203,6 +1219,7 @@ def test_the_sdk_client_sends_the_questions_as_built_and_its_answers_read_back(
 FULL_RAW: dict[str, dict[str, Any]] = {
     "still_on_topic": {"type": "noul", "noul": 0.12},
     "handing_off": {"type": "noul", "noul": 0.81},
+    "asks_next": {"type": "noul", "noul": 0.04},
     "only_previewing": {"type": "noul", "noul": 0.07},
     "started__types": {"type": "noul", "noul": 0.93},
     "started__limits": {"type": "noul", "noul": 0.02},
@@ -1230,6 +1247,7 @@ FULL_RAW: dict[str, dict[str, Any]] = {
 FULL_READ = TickAnswers(
     still_on_topic=0.12,
     handing_off=0.81,
+    asks_next=0.04,
     only_previewing=0.07,
     started={"types": 0.93, "limits": 0.02},
     covered={"price.per_million": 1.7 / 4, "price.output_free": 1.0},
@@ -1869,7 +1887,7 @@ def test_whatever_arrives_the_reader_never_raises_and_never_invents_an_answer(ra
     for number in numbers_in(read):
         assert type(number) is float and math.isfinite(number) and 0.0 <= number <= 1.0
     # Whatever was read has an answer of the right name behind it.
-    for name in ("still_on_topic", "handing_off", "only_previewing"):
+    for name in ("still_on_topic", "handing_off", "asks_next", "only_previewing"):
         if getattr(read, name) is not None:
             assert isinstance(raw.get(name), dict) and getattr(read, name) == raw[name]["noul"]
     for prefix, found in (("started__", read.started), ("covered__", read.covered), ("about__", read.blocks)):
@@ -1899,7 +1917,7 @@ ID = st.text(min_size=1, max_size=8)
 
 @settings(max_examples=200, deadline=None)
 @given(
-    singles=st.fixed_dictionaries({}, optional={name: PROBABILITY for name in ("still_on_topic", "handing_off", "only_previewing")}),
+    singles=st.fixed_dictionaries({}, optional={name: PROBABILITY for name in ("still_on_topic", "handing_off", "asks_next", "only_previewing")}),
     started=st.dictionaries(ID, PROBABILITY, max_size=5),
     blocks=st.dictionaries(ID, PROBABILITY, max_size=5),
     scores=st.dictionaries(ID, st.floats(min_value=0.0, max_value=4.0, allow_nan=False), max_size=5),
@@ -1933,6 +1951,7 @@ def test_well_formed_answers_always_read_back_exactly(
     assert read == TickAnswers(
         still_on_topic=singles.get("still_on_topic"),
         handing_off=singles.get("handing_off"),
+        asks_next=singles.get("asks_next"),
         only_previewing=singles.get("only_previewing"),
         started=started,
         covered={point: score / 4 for point, score in scores.items()},

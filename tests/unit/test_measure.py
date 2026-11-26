@@ -605,8 +605,8 @@ def test_pick_passage_on_the_real_deck() -> None:
 def test_questions_of_size_cuts_the_talk_mode_tick() -> None:
     deck = make_deck()
     tick = build_questions(deck=deck, on_screen="price", mode="talk", covered=(), tick=0)
-    assert len(tick) == 9  # three about the talk, three talking points, three other slides that listen
-    for size in (1, 3, 8, 9):
+    assert len(tick) == 10  # four about the talk, three talking points, three other slides that listen
+    for size in (1, 3, 8, 10):
         questions, mix = questions_of_size(deck, "price", size)
         assert list(questions) == list(tick)[:size]
         assert all(questions[name] == tick[name] for name in questions)
@@ -615,8 +615,8 @@ def test_questions_of_size_cuts_the_talk_mode_tick() -> None:
 
 def test_questions_of_size_fills_up_with_questions_of_the_same_kinds() -> None:
     deck = make_deck()
-    questions, mix = questions_of_size(deck, "price", 10)
-    assert len(questions) == 10 and mix == {"tick": 9, "other_points": 1}
+    questions, mix = questions_of_size(deck, "price", 11)
+    assert len(questions) == 11 and mix == {"tick": 10, "other_points": 1}
     assert list(questions)[-1] == "covered__types.three"
     assert questions["covered__types.three"] == {
         "type": "score",
@@ -626,15 +626,15 @@ def test_questions_of_size_fills_up_with_questions_of_the_same_kinds() -> None:
         "criteria": list(keys.SCORE_LEVELS),
     }
 
-    # The small deck has 9 + 2 + 6 different questions. Beyond that, copies under new names fill the request.
-    questions, mix = questions_of_size(deck, "price", 17)
-    assert mix == {"tick": 9, "other_points": 2, "blocks": 6}
+    # The small deck has 10 + 2 + 6 different questions. Beyond that, copies under new names fill the request.
+    questions, mix = questions_of_size(deck, "price", 18)
+    assert mix == {"tick": 10, "other_points": 2, "blocks": 6}
     assert [name for name in questions if name.startswith(keys.ABOUT)] == [f"about__{b.id}" for b in deck.blocks]
 
     questions, mix = questions_of_size(deck, "price", 40)
-    assert len(questions) == 40 and mix == {"tick": 9, "other_points": 2, "blocks": 6, "copies": 23}
+    assert len(questions) == 40 and mix == {"tick": 10, "other_points": 2, "blocks": 6, "copies": 22}
     names = list(questions)
-    assert names[17] == "still_on_topic~2" and names[34] == "still_on_topic~3"
+    assert names[18] == "still_on_topic~2" and names[36] == "still_on_topic~3"
     assert questions["still_on_topic~2"] == questions["still_on_topic"]
     assert {q["type"] for q in questions.values()} == {"noul", "score"}
 
@@ -683,7 +683,7 @@ def test_build_plan_holds_the_sizes_and_the_real_tick_in_both_modes() -> None:
     assert list(plan[3].state) == ["just_said", "on_screen"] and "on_this_slide" in plan[2].state
     assert plan[2].questions == build_questions(deck=deck, on_screen="price", mode="talk", covered=(), tick=0)
     assert plan[3].questions == build_questions(deck=deck, on_screen="price", mode="qa", covered=(), tick=0)
-    assert plan[2].types == {"noul": 6, "score": 3}
+    assert plan[2].types == {"noul": 7, "score": 3}
     assert plan[3].types["choice"] == 2
     assert (plan[2].mode, plan[3].mode) == ("talk", "qa")
 
@@ -933,7 +933,7 @@ async def test_report_numbers_from_a_scripted_run() -> None:
     assert row["input_tokens"] == 400 and row["slower_than_tick_timeout"] == 0
 
     talk_row, qa_row = report["real_tick"]
-    assert talk_row["mode"] == "talk" and talk_row["questions"] == 9
+    assert talk_row["mode"] == "talk" and talk_row["questions"] == 10
     assert talk_row["median_ms"] == 600.0 and talk_row["input_tokens"] == 1000
     assert talk_row["cost_per_tick_usd"] == pytest.approx(0.000042)
     assert talk_row["tick_every_s"] == pytest.approx(0.6)
@@ -1046,8 +1046,8 @@ def test_format_plan_says_how_much_where_to_and_which_text() -> None:
     assert "$0.042 per million input tokens" in text
     assert measure._usd(tokens * 0.042 / 1_000_000) in text
     assert (
-        "4 x 12 questions (12 questions: 9 from the talk-mode tick for this slide, 2 coverage scores for talking "
-        "points of other slides, 1 yes/no questions about the topics of prepared blocks)"
+        "4 x 12 questions (12 questions: 10 from the talk-mode tick for this slide, 2 coverage scores for talking "
+        "points of other slides)"
     ) in text
     assert "4 x the real tick in Q&A mode" in text
     assert "at most 20 requests in all" in text
@@ -1114,7 +1114,7 @@ async def test_statistics_end_to_end_through_the_real_client_with_a_known_delay(
     # "started" question per other listening slide, one per block, and the layout and headline questions.
     qa_size = len(plan[3].questions)
     assert qa_size == 1 + 3 + len(make_deck().blocks) + 4
-    assert [len(body["questions"]) for body in bodies] == [3] * 4 + [12] * 4 + [9] * 4 + [qa_size] * 4
+    assert [len(body["questions"]) for body in bodies] == [3] * 4 + [12] * 4 + [10] * 4 + [qa_size] * 4
     assert all(body["model"] == "jev-latest" for body in bodies)
     for start in (0, 4, 8, 12):
         assert all(body == bodies[start] for body in bodies[start : start + 4]), "a repeat is the same request"
@@ -1130,16 +1130,16 @@ async def test_statistics_end_to_end_through_the_real_client_with_a_known_delay(
                      for s in result.samples if s.ok]
         assert row["slower_than_tick_timeout"] == sum(1 for ms in latencies if ms > 2000.0)
     talk = report["real_tick"][0]
-    assert talk["cost_per_tick_usd"] == pytest.approx(190 * 0.042 / 1_000_000)
+    assert talk["cost_per_tick_usd"] == pytest.approx(200 * 0.042 / 1_000_000)
     assert talk["tick_every_s"] == pytest.approx(max(talk["median_ms"] / 1000, 0.4))
     assert talk["session_cost_usd"] == pytest.approx(talk["cost_per_tick_usd"] * 2700 / talk["tick_every_s"])
     assert report["models_reported"] == ["jev-1.13.0"], "the model is the one the API reported, not the alias"
-    assert report["input_tokens_total"] == 4 * (130 + 220 + 190 + 100 + 10 * qa_size)
+    assert report["input_tokens_total"] == 4 * (130 + 220 + 200 + 100 + 10 * qa_size)
     assert report["simulated"] is False
 
     for row in report["repeatability"]:
         assert row["largest_spread"] == 0.0 and row["median_spread"] == 0.0 and row["crossed_any"] == 0
-    assert report["repeatability"][0]["compared"] == 9
+    assert report["repeatability"][0]["compared"] == 10
     # The Q&A tick has two choices with two options each: every yes/no answer and 4 option probabilities.
     assert plan[3].types == {"noul": qa_size - 2, "choice": 2}
     assert report["repeatability"][1]["compared"] == qa_size - 2 + 4
@@ -1155,8 +1155,8 @@ async def test_answers_that_move_between_repeats_show_up_through_the_real_client
         await client.aclose()
     talk, qa = report_of(runner, plan)["repeatability"]
     assert talk["largest_spread"] == pytest.approx(0.08)
-    assert talk["crossed_yes_above"] == 6 and talk["crossed_no_below"] == 0 and talk["crossed_covered_at"] == 0
-    assert talk["median_spread"] == pytest.approx(0.08)  # six of nine answers moved by 0.08, the three scores did not
+    assert talk["crossed_yes_above"] == 7 and talk["crossed_no_below"] == 0 and talk["crossed_covered_at"] == 0
+    assert talk["median_spread"] == pytest.approx(0.08)  # seven of ten answers moved by 0.08, the three scores did not
     # Every yes/no answer of the Q&A tick moved across 0.7. The choices sit at one half and do not move.
     assert qa["crossed_yes_above"] == plan[1].types["noul"] == 12
 

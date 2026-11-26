@@ -11,6 +11,8 @@ STILL_ON_TOPIC = "still_on_topic"
 """Noul: is the presenter still on the topic of the slide on screen?"""
 HANDING_OFF = "handing_off"
 """Noul: is the presenter wrapping this topic up and moving on? Talk mode only."""
+ASKS_NEXT = "asks_next"
+"""Noul: is the presenter asking for the next slide, or saying they go to it now? Talk mode only."""
 ONLY_PREVIEWING = "only_previewing"
 """Noul: is the presenter only announcing what comes later, without starting on it? Talk mode only."""
 
@@ -24,13 +26,14 @@ HEADLINE_FITS = "headline_fits"
 """Noul, the companion of `headline`: does any of the headlines fit?"""
 
 STARTED = "started__"
-"""Prefix. `started__<slide id>` is a Noul: has the presenter started on that slide's topic?"""
+"""Prefix. `started__<slide id>` is a Noul: has the presenter started on that slide's topic?
+In Q&A mode the same key asks whether the latest question asks about that slide's topic."""
 COVERED = "covered__"
 """Prefix. `covered__<talking point id>` is a Score: how completely has that point been covered?"""
 ABOUT = "about__"
 """Prefix. `about__<block id>` is a Noul: is what was just said about that block? Q&A mode only."""
 
-SINGLE = (STILL_ON_TOPIC, HANDING_OFF, ONLY_PREVIEWING, LAYOUT, LAYOUT_FITS, HEADLINE, HEADLINE_FITS)
+SINGLE = (STILL_ON_TOPIC, HANDING_OFF, ASKS_NEXT, ONLY_PREVIEWING, LAYOUT, LAYOUT_FITS, HEADLINE, HEADLINE_FITS)
 PREFIXES = {"started": STARTED, "covered": COVERED, "about": ABOUT}
 
 SCORE_LEVELS: tuple[str, ...] = (

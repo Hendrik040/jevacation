@@ -108,6 +108,7 @@ def answers(
     *,
     still: float | None = None,
     handing_off: float | None = None,
+    asks_next: float | None = None,
     previewing: float | None = None,
     started: Mapping[str, float] | None = None,
     covered: Mapping[str, float] | None = None,
@@ -120,6 +121,7 @@ def answers(
     return TickAnswers(
         still_on_topic=still,
         handing_off=handing_off,
+        asks_next=asks_next,
         only_previewing=previewing,
         started=dict(started or {}),
         covered=dict(covered or {}),

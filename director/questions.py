@@ -57,8 +57,33 @@ STARTED_YES = "The presenter is explaining this topic now."
 STARTED_NO = "The presenter is talking about something else, or only mentions this topic in passing."
 """What counts as no for `ASK_STARTED`. A passing mention is the case that is easy to mistake for a start."""
 
+ASK_ASKS_ABOUT = 'Does the latest question or remark in `just_said` ask about this: "{topic}"?'
+"""Noul `started__<slide id>` in Q&A mode, in place of `ASK_STARTED`. The key stays the same, so the rules
+read it as the slide's `started`. In Q&A the speaker is mostly someone in the audience asking to go back to
+a topic, which `ASK_STARTED` does not describe: on the scripted "go back to that slide" questions it gave the
+asked-for slide 0.17 to 0.77, and this wording 0.95 to 0.99, while questions for prepared blocks and
+off-topic remarks stayed at 0.6 or below for every slide. Checked on jev-latest, 2026-11-26."""
+ASKS_ABOUT_YES = "The question asks about this topic, or asks to see it again."
+"""What counts as yes for `ASK_ASKS_ABOUT`. Asking to see a slide again is the Q&A case the deck acts on."""
+ASKS_ABOUT_NO = "The question is about a different topic, or only shares a word with this one."
+"""What counts as no for `ASK_ASKS_ABOUT`. A shared word is the case that is easy to mistake for a match."""
+
 ASK_HANDING_OFF = "In `just_said`, is the presenter moving on from `on_screen.topic` to a different topic?"
 """Noul `handing_off`, talk mode only: the spoken hand-off from this slide's topic to another one."""
+
+ASK_ASKS_NEXT = (
+    "In `just_said`, is the presenter asking for the slide to change to the next one, "
+    "or saying they are going to the next slide now?"
+)
+"""Noul `asks_next`, talk mode only: a plain request for the next slide ("next slide please").
+`handing_off` does not catch this: Jev reads a request to change the slide as something other than
+moving to a different topic, and scores unrelated chatter as a change of topic. Checked on
+jev-1.14.0, 2026-11-26: requests 0.94 to 0.98; explaining, previewing and chatter 0.02 to 0.24."""
+ASKS_NEXT_YES = (
+    'The presenter asks for the next slide or says they are moving to it now, for example "next slide please" '
+    "or \"let's go to the next slide\"."
+)
+ASKS_NEXT_NO = "The presenter is explaining something, only mentions slides in passing, or says a topic comes later."
 
 ASK_ONLY_PREVIEWING = "In `just_said`, is the presenter only announcing topics that will come later in the talk?"
 """Noul `only_previewing`, talk mode only: an agenda or a preview, which names topics without starting on them."""
@@ -95,6 +120,7 @@ def _check_wording() -> None:
     """Refuse to load when a template has lost its placeholder: every question of that kind would be the same."""
     for name, template, slot in (
         ("ASK_STARTED", ASK_STARTED, TOPIC_SLOT),
+        ("ASK_ASKS_ABOUT", ASK_ASKS_ABOUT, TOPIC_SLOT),
         ("ASK_COVERED", ASK_COVERED, TEXT_SLOT),
         ("ASK_ABOUT", ASK_ABOUT, TOPIC_SLOT),
     ):
@@ -108,7 +134,7 @@ _check_wording()
 
 _MODES: tuple[Mode, ...] = ("talk", "qa")
 
-_NOULS = (keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ONLY_PREVIEWING, keys.LAYOUT_FITS, keys.HEADLINE_FITS)
+_NOULS = (keys.STILL_ON_TOPIC, keys.HANDING_OFF, keys.ASKS_NEXT, keys.ONLY_PREVIEWING, keys.LAYOUT_FITS, keys.HEADLINE_FITS)
 """The single questions that are answered with a yes/no probability."""
 _CHOICES = (keys.LAYOUT, keys.HEADLINE)
 """The single questions that are answered with one option out of several."""
@@ -184,7 +210,7 @@ def build_questions(
 
     Talk mode asks:
 
-    - `still_on_topic`, `handing_off` and `only_previewing`;
+    - `still_on_topic`, `handing_off`, `asks_next` and `only_previewing`;
     - `covered__<point id>` for every talking point of the slide on screen that is not in
       `covered`, must-say and nice-to-have alike. A covered point is never asked about again;
     - `started__<slide id>` for every slide that listens, except the one on screen.
@@ -192,7 +218,8 @@ def build_questions(
     Q&A mode asks:
 
     - `still_on_topic`;
-    - `started__<slide id>` for every slide that listens, except the one on screen;
+    - `started__<slide id>` for every slide that listens, except the one on screen, worded as
+      `ASK_ASKS_ABOUT`: does the latest question ask about that slide's topic?
     - `about__<block id>` for every block;
     - `layout` and `layout_fits` when the deck has layouts, `headline` and `headline_fits`
       when it has headlines.
@@ -215,17 +242,22 @@ def build_questions(
 
     if mode == "talk":
         questions[keys.HANDING_OFF] = _noul(ASK_HANDING_OFF)
+        questions[keys.ASKS_NEXT] = _noul(ASK_ASKS_NEXT, yes=ASKS_NEXT_YES, no=ASKS_NEXT_NO)
         questions[keys.ONLY_PREVIEWING] = _noul(ASK_ONLY_PREVIEWING)
         for point in current.points if current is not None else ():
             text = _quoted(point.text)
             if text and point.id not in done:
                 questions[keys.covered_key(point.id)] = _score(ASK_COVERED.replace(TEXT_SLOT, text))
 
+    if mode == "talk":
+        ask_slide, slide_yes, slide_no = ASK_STARTED, STARTED_YES, STARTED_NO
+    else:
+        ask_slide, slide_yes, slide_no = ASK_ASKS_ABOUT, ASKS_ABOUT_YES, ASKS_ABOUT_NO
     for slide in deck.slides:
         topic = _quoted(slide.topic)
         if slide.listen and topic and (current is None or slide.id != current.id):
             questions[keys.started_key(slide.id)] = _noul(
-                ASK_STARTED.replace(TOPIC_SLOT, topic), yes=STARTED_YES, no=STARTED_NO
+                ask_slide.replace(TOPIC_SLOT, topic), yes=slide_yes, no=slide_no
             )
 
     if mode == "qa":
@@ -393,6 +425,7 @@ def read_answers(raw: Mapping[str, Mapping[str, Any]]) -> TickAnswers:
     return TickAnswers(
         still_on_topic=nouls.get(keys.STILL_ON_TOPIC),
         handing_off=nouls.get(keys.HANDING_OFF),
+        asks_next=nouls.get(keys.ASKS_NEXT),
         only_previewing=nouls.get(keys.ONLY_PREVIEWING),
         started=started,
         covered=covered,

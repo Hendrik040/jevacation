@@ -41,6 +41,7 @@ DOCUMENTED_DEFAULTS: dict[str, dict[str, Any]] = {
         "no_below": 0.3,
         "still_on_topic": 0.7,
         "handoff": 0.7,
+        "asked_next": 0.7,
         "next_started": 0.7,
         "next_ticks": 2,
         "finished_next_started": 0.5,
@@ -49,14 +50,14 @@ DOCUMENTED_DEFAULTS: dict[str, dict[str, Any]] = {
         "other_lead": 0.2,
         "other_reach": 3,
         "covered_at": 0.375,
-        "no_slide_above": 0.5,
+        "no_slide_above": 0.85,
         "block_about": 0.7,
         "block_ticks": 3,
         "blocks_min": 2,
         "fits": 0.7,
     },
     "timers": {"min_on_screen_s": 6.0, "cooldown_s": 4.0, "manual_hold_s": 10.0},
-    "tick": {"floor_s": 0.4, "timeout_s": 2.0, "errors_before_manual": 5},
+    "tick": {"floor_s": 0.4, "timeout_s": 2.0, "errors_before_manual": 5, "qa_settle_s": 1.0},
     "window": {
         "just_said_s": 12.0,
         "just_said_min_words": 6,
@@ -75,6 +76,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "no_below": 0.2,
         "still_on_topic": 0.6,
         "handoff": 0.65,
+        "asked_next": 0.55,
         "next_started": 0.75,
         "next_ticks": 3,
         "finished_next_started": 0.4,
@@ -90,7 +92,7 @@ OTHER_VALUES: dict[str, dict[str, Any]] = {
         "fits": 0.55,
     },
     "timers": {"min_on_screen_s": 7.5, "cooldown_s": 3.5, "manual_hold_s": 12.5},
-    "tick": {"floor_s": 0.5, "timeout_s": 3.0, "errors_before_manual": 7},
+    "tick": {"floor_s": 0.5, "timeout_s": 3.0, "errors_before_manual": 7, "qa_settle_s": 1.5},
     "window": {
         "just_said_s": 10.0,
         "just_said_min_words": 5,
@@ -258,7 +260,7 @@ def test_every_setting_the_rules_name_is_in_the_settings_file() -> None:
     text = " ".join([rules.__doc__ or ""] + [rule.summary for rule in rules.RULES])
     for expected in (
         "covered_at", "next_started", "other_started", "still_on_topic", "block_about", "manual_hold_s",
-        "cooldown_s", "handoff", "min_on_screen_s", "next_ticks", "finished_next_started", "other_ticks",
+        "cooldown_s", "handoff", "asked_next", "min_on_screen_s", "next_ticks", "finished_next_started", "other_ticks",
         "other_lead", "other_reach", "no_slide_above", "blocks_min", "block_ticks", "dismiss_quiet_s",
     ):
         assert re.search(rf"\b{expected}\b", text), f"the rules documentation no longer names {expected}"

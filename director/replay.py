@@ -332,7 +332,7 @@ class _Walk:
                 # These answers are about a slide the replay does not show. They must not be read.
                 self._stop(t, _unexplained(t, asked_on, before))
                 return
-            decision = rules.tick(self._answers(line, number), t)
+            decision = rules.tick(self._answers(line, number), t, settled=line.get("settled") is True)
 
         self.ticks += 1
         self.recorded_rules[rule] += 1
