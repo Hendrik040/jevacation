@@ -1,0 +1,368 @@
+<title>Jevacation Decision Ladder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&family=Fragment+Mono&display=swap">
+<style>
+/* Layout: one reading column; a pipeline strip, then the rule ladder beside a live tick simulator. Brand: the deck's own kit (pink, ink, paper). */
+:root {
+  --paper: #FEFEFE; --wash: #F4F2F3; --ink: #1E1E1E; --ink-soft: #55525A; --rule: #E2DEE0;
+  --pink: #E8608A; --pink-soft: #FCE4EB; --go: #1F7A55; --go-soft: #DDF1E7; --hold: #8A6A12; --hold-soft: #F6EDCF;
+  --display: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Fragment Mono', 'Courier New', monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #18171A; --wash: #222024; --ink: #F1EEF0; --ink-soft: #ABA6AE; --rule: #37333A;
+  --pink: #F386A1; --pink-soft: #3E2430; --go: #6FD3A6; --go-soft: #173327; --hold: #E5C567; --hold-soft: #352C12; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #18171A; --wash: #222024; --ink: #F1EEF0; --ink-soft: #ABA6AE; --rule: #37333A;
+  --pink: #F386A1; --pink-soft: #3E2430; --go: #6FD3A6; --go-soft: #173327; --hold: #E5C567; --hold-soft: #352C12; color-scheme: dark; }
+
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; }
+h2 { font-size: 24px; }
+h3 { font-size: 16px; }
+p { margin: 0; max-width: 68ch; }
+.label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+section { display: grid; gap: 16px; }
+.lede { font-size: 17px; color: var(--ink-soft); }
+.note { border-left: 3px solid var(--pink); padding: 8px 14px; background: var(--pink-soft); border-radius: 0 6px 6px 0; max-width: 72ch; }
+
+/* pipeline */
+.pipe-scroll { overflow-x: auto; }
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(160px, 1fr)); gap: 10px; min-width: 860px; }
+.stage { border: 1px solid var(--rule); border-radius: 8px; padding: 14px; display: grid; gap: 8px; align-content: start; position: relative; background: var(--paper); }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: -10px; top: 14px; transform: translateX(50%); color: var(--pink); font-weight: 600; z-index: 1; background: var(--paper); padding: 0 2px; }
+.stage.jev { background: var(--pink-soft); border-color: var(--pink); }
+.stage .n { font-family: var(--mono); font-size: 12px; color: var(--pink); }
+.stage p { font-size: 13.5px; color: var(--ink-soft); }
+.stage ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--ink-soft); }
+
+/* questions */
+.qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.q { border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.q .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.q code { font-weight: 600; word-break: break-word; }
+.chip { font-family: var(--mono); font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-soft); white-space: nowrap; }
+.chip.new { border-color: var(--pink); color: var(--pink); }
+.q p { font-size: 13.5px; color: var(--ink-soft); }
+
+/* ladder + sim */
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rung { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--rule); transition: background .15s, border-color .15s, opacity .15s; }
+.rung .num { font-family: var(--mono); color: var(--ink-soft); font-size: 13px; padding-top: 1px; }
+.rung .name { font-family: var(--mono); font-weight: 600; font-size: 13.5px; }
+.rung .what { font-size: 13px; color: var(--ink-soft); }
+.rung .out { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; align-self: center; }
+.out.stay { background: var(--hold-soft); color: var(--hold); }
+.out.move { background: var(--go-soft); color: var(--go); }
+.rung.skipped { opacity: .42; }
+.rung.na { opacity: .25; }
+.rung.hit { border-color: var(--pink); background: var(--pink-soft); opacity: 1; box-shadow: 0 0 0 1px var(--pink); }
+.rung .why { grid-column: 2 / 4; font-size: 12.5px; font-family: var(--mono); color: var(--pink); }
+.group-label { margin-top: 10px; }
+
+.sim { border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: grid; gap: 14px; background: var(--wash); position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+@media (max-width: 860px) { .sim { position: static; } }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--pink); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ctrls { display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 44px; gap: 10px; align-items: center; font-size: 13px; }
+.row label { font-family: var(--mono); font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
+.row output { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; font-size: 13px; }
+.row input[type=range] { width: 100%; accent-color: var(--pink); }
+.row.dim, .toggles.dim { opacity: .35; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+legend { padding: 0; margin-bottom: 6px; }
+select { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
+.verdict { border-radius: 8px; padding: 14px; background: var(--paper); border: 1px solid var(--rule); display: grid; gap: 4px; }
+.verdict .big { font-family: var(--display); font-size: 22px; font-weight: 600; }
+.verdict .big.move { color: var(--go); }
+.verdict .big.stay { color: var(--hold); }
+.verdict .msg { font-size: 13.5px; color: var(--ink-soft); }
+
+.tree { display: grid; gap: 6px; max-width: 760px; }
+.tnode { border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; background: var(--paper); min-width: 0; }
+.tnode > span:not(.label) { font-size: 13.5px; color: var(--ink-soft); }
+.tnode.go { background: var(--go-soft); border-color: var(--go); }
+.tnode.build { background: var(--pink-soft); border-color: var(--pink); }
+.tnode.build ol { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.tnode.tray { background: var(--hold-soft); border-color: var(--hold); }
+.tarrow { font-family: var(--mono); font-size: 12px; color: var(--pink); padding-left: 18px; }
+.tsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; margin-top: 6px; }
+@media (max-width: 640px) { .tsplit { grid-template-columns: 1fr; } }
+.tbranch { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tyes, .tno { font-family: var(--mono); font-size: 12px; }
+.tyes { color: var(--go); } .tno { color: var(--hold); }
+.foot { font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--rule); padding-top: 16px; display: grid; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .rung { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:14px">
+    <span class="label">jevacation · director · working tree on claude/always-on-v1</span>
+    <h1>How the deck decides to change the slide</h1>
+    <p class="lede">Jev never changes a slide. On every tick it answers a list of typed questions with probabilities. A fixed ladder of rules in <code>director/rules.py</code> reads those numbers, and the first rule that matches decides. When nothing is clear, the slide stays.</p>
+  </header>
+
+  <section>
+    <span class="label">One tick, start to finish</span>
+    <h2>Five steps from speech to the slide</h2>
+    <div class="pipe-scroll"><div class="pipe">
+      <div class="stage"><span class="n">1 · stage page</span><h3>Speech to text</h3><p>Chrome or local Whisper turns speech into transcripts and sends them over a WebSocket. Words Chrome often mishears are fixed first, for example "Jeff" becomes Jev.</p></div>
+      <div class="stage"><span class="n">2 · window.py</span><h3>Two windows</h3><ul><li><code>just_said</code>: the last 12 s, 6 to 60 words</li><li><code>on_this_slide</code>: up to 220 words since the slide came up</li></ul><p>Both restart on a slide change and keep the last 3 s when the change was automatic.</p></div>
+      <div class="stage jev"><span class="n">3 · questions.py → Jev</span><h3>One request per tick</h3><p>All the questions go out in one request: 35 in talk mode, 64 in Q&amp;A mode. A request is sent only when the words have changed, at most every 0.4 s. One that takes longer than 2 s is dropped. In Q&amp;A mode one more request goes out after 1 s with no new words: the <b>settled tick</b>, about the finished question.</p></div>
+      <div class="stage"><span class="n">4 · rules.py</span><h3>Evidence, then the ladder</h3><p>First the answers update the memory: which points are covered and how many ticks in a row each slide has <code>started</code>. Then the 12 rules are tried in order.</p></div>
+      <div class="stage"><span class="n">5 · stage + recorder</span><h3>One decision</h3><p>Stay, advance, jump, or put a composed slide in the tray. Each tick is written to <code>recordings/*.jsonl</code> so <code>replay</code> can test other settings on it.</p></div>
+    </div></div>
+  </section>
+
+  <section>
+    <span class="label">Step 3 · what Jev is asked</span>
+    <h2>The questions</h2>
+    <p>Each question asks for one judgment and names no threshold. The deck asks about every slide that could come next, even ones it may never show. TypeSafe calls this speculative fan-out, and one more question in the same request costs almost nothing.</p>
+    <div class="qgrid">
+      <div class="q"><div class="top"><code>still_on_topic</code><span class="chip">noul · always</span></div><p>Is the presenter still on the topic of the slide on screen? At 0.7 or more the slide stays and every streak is reset.</p></div>
+      <div class="q"><div class="top"><code>started__&lt;slide&gt;</code><span class="chip">noul · every other slide</span></div><p>Talk mode: has the presenter started explaining this slide's topic? Q&amp;A mode: does the latest question ask about this slide's topic, or ask to see it again? This is the main signal for moving the deck.</p></div>
+      <div class="q"><div class="top"><code>handing_off</code><span class="chip">noul · talk</span></div><p>Is the presenter moving on to another topic? Combined with the next slide's <code>started</code>, it allows the fastest change.</p></div>
+      <div class="q"><div class="top"><code>asks_next</code><span class="chip new">noul · talk · uncommitted</span></div><p>Is the presenter asking for the next slide, as in "next slide please"? This question is new in your working tree.</p></div>
+      <div class="q"><div class="top"><code>only_previewing</code><span class="chip">noul · talk</span></div><p>Is the presenter only announcing topics that come later? At 0.7 or more it blocks every forward move except a hand-off.</p></div>
+      <div class="q"><div class="top"><code>covered__&lt;point&gt;</code><span class="chip">score 0–4 · talk</span></div><p>How fully has each open talking point been covered? A point is covered at an expected level of 0.375 × 4 = 1.5, unless "not mentioned" has a probability of 0.5 or more.</p></div>
+      <div class="q"><div class="top"><code>about__&lt;block&gt;</code><span class="chip">noul · Q&amp;A</span></div><p>Is the latest audience question about this prepared block? The answers feed the composed slide.</p></div>
+      <div class="q"><div class="top"><code>layout</code> · <code>headline</code><span class="chip">choice + fits · Q&amp;A</span></div><p>Which layout and headline fit? A Choice always picks something, so it is used only when its yes/no companion says one fits.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="label">Step 4 · the ladder</span>
+    <h2>Rules, tried in order. The first match wins.</h2>
+    <p>Set the answers on the right, or pick a scenario, and the ladder shows which rule decides. The values are the defaults in <code>settings.toml</code>.</p>
+    <div class="split">
+      <ol class="ladder" id="ladder"></ol>
+
+      <div class="sim" aria-live="polite">
+        <div style="display:grid;gap:8px">
+          <span class="label">Scenarios</span>
+          <div class="presets" id="presets"></div>
+        </div>
+        <div class="verdict"><span class="label">Decision</span><span class="big" id="vbig">—</span><span class="msg" id="vmsg"></span></div>
+
+        <fieldset>
+          <legend class="label">Situation</legend>
+          <div class="toggles">
+            <button type="button" id="mode-talk" class="on">Talk mode</button>
+            <button type="button" id="mode-qa">Q&amp;A mode</button>
+            <button type="button" id="t-paused">Paused</button>
+            <button type="button" id="t-covered">All must-say points covered</button>
+          </div>
+          <div class="row"><label for="s-key">seconds since a slide key</label><input type="range" id="s-key" min="0" max="30" step="1"><output id="o-key"></output></div>
+          <div class="row"><label for="s-change">seconds since the slide changed</label><input type="range" id="s-change" min="0" max="30" step="1"><output id="o-change"></output></div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="label">Jev's answers on this tick</legend>
+          <div class="row"><label for="s-sot">still_on_topic</label><input type="range" id="s-sot" min="0" max="1" step="0.01"><output id="o-sot"></output></div>
+          <div class="row talk"><label for="s-ho">handing_off</label><input type="range" id="s-ho" min="0" max="1" step="0.01"><output id="o-ho"></output></div>
+          <div class="row talk"><label for="s-ask">asks_next</label><input type="range" id="s-ask" min="0" max="1" step="0.01"><output id="o-ask"></output></div>
+          <div class="row talk"><label for="s-prev">only_previewing</label><input type="range" id="s-prev" min="0" max="1" step="0.01"><output id="o-prev"></output></div>
+          <div class="row talk"><label for="s-nxt">started · next slide</label><input type="range" id="s-nxt" min="0" max="1" step="0.01"><output id="o-nxt"></output></div>
+          <div class="row talk"><label for="s-nxtt">  ticks in a row ≥ 0.7</label><input type="range" id="s-nxtt" min="0" max="5" step="1"><output id="o-nxtt"></output></div>
+          <div class="row"><label for="s-oth">started · another slide</label><input type="range" id="s-oth" min="0" max="1" step="0.01"><output id="o-oth"></output></div>
+          <div class="row"><label for="s-otht">  ticks in a row ≥ 0.85</label><input type="range" id="s-otht" min="0" max="5" step="1"><output id="o-otht"></output></div>
+          <div class="row"><label for="s-run">  best rival's started</label><input type="range" id="s-run" min="0" max="1" step="0.01"><output id="o-run"></output></div>
+          <div class="row"><label for="s-dist">  where that slide is</label><select id="s-dist"><option value="2">2 ahead</option><option value="3">3 ahead</option><option value="6">6 ahead</option><option value="-2">2 back</option></select><span></span></div>
+          <div class="row qa"><label for="s-blk">blocks at about ≥ 0.7</label><input type="range" id="s-blk" min="0" max="5" step="1"><output id="o-blk"></output></div>
+          <div class="row qa"><label for="s-blkt">  ticks in a row</label><input type="range" id="s-blkt" min="0" max="5" step="1"><output id="o-blkt"></output></div>
+          <div class="toggles qa-t"><button type="button" id="t-settled">Settled tick (1 s of quiet, Q&amp;A)</button></div>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="label">Change or compose?</span>
+    <h2>When the deck shows a prepared slide, and when it builds one</h2>
+    <p>There are two different outcomes. <b>Changing the slide</b> moves to a slide that already exists in <code>slides.json</code>, and it happens on its own. <b>Composing</b> builds a new slide from prepared blocks in <code>blocks.json</code>. It happens only in Q&amp;A mode, only when no existing slide fits, and it is never shown on its own: it waits in the tray until you press Enter.</p>
+    <div class="tree">
+      <div class="tnode q1"><span class="label">Gate</span><b>Rules 1–9 passed?</b><span>Not paused, no key held, slide up ≥ 6 s, <code>still_on_topic</code> &lt; 0.7, and in talk mode no forward rule fired.</span></div>
+      <div class="tarrow">↓</div>
+      <div class="tnode q1"><span class="label">Rule 10 · other_started</span><b>Does an existing slide clearly fit?</b><span>Its <code>started</code> ≥ 0.85 on 3 ticks in a row and 0.2 ahead of every rival. In talk mode only forward, at most 3 slides. In Q&amp;A mode, one tick is enough on the settled tick.</span></div>
+      <div class="tsplit">
+        <div class="tbranch"><span class="tyes">yes</span><div class="tnode go"><b>Jump to that slide</b><span>Automatic. Talk or Q&amp;A.</span></div></div>
+        <div class="tbranch"><span class="tno">no</span>
+          <div class="tnode q1"><span class="label">Rule 11 · compose · Q&amp;A only</span><b>Does no slide reach the jump bar?</b><span>Every other slide's <code>started</code> ≤ 0.85 (<code>no_slide_above</code>). This is the same bar as the jump, so there is no gap where the deck can neither jump nor compose. Live Jev gives unrelated slides up to about 0.7 on block questions, which is why the old 0.5 bar blocked them.</span></div>
+          <div class="tarrow">↓ yes</div>
+          <div class="tnode q1"><b>Do ≥ 2 blocks match?</b><span>Each block's <code>about__&lt;block&gt;</code> ≥ 0.7 on 3 ticks in a row, or on the settled tick alone.</span></div>
+          <div class="tarrow">↓ yes</div>
+          <div class="tnode build"><span class="label">Build the offer</span>
+            <ol>
+              <li><b>Rank</b> the matching blocks by probability, best first.</li>
+              <li><b>Layout:</b> Jev's <code>layout</code> choice is used if <code>layout_fits</code> and its own probability are both ≥ 0.7 and it can show the best blocks. Otherwise the first layout in the deck that can: <code>numbers</code> takes 2–3 stats, <code>rows</code> takes 2–4 blocks of any kind. A layout must take the top blocks in order and may never skip a better match.</li>
+              <li><b>Headline:</b> Jev's <code>headline</code> choice under the same 0.7 rule, or else the label of the first block.</li>
+              <li><b>Text:</b> none is written. Every word comes from <code>blocks.json</code>, and the slide is labelled "Composed from prepared blocks".</li>
+            </ol>
+          </div>
+          <div class="tarrow">↓</div>
+          <div class="tnode tray"><b>Wait in the tray</b><span>Enter or <code>c</code> shows it. Esc or <code>x</code> dismisses it. If nobody accepts it within 45 s it counts as dismissed, and a dismissed slide, or one that takes half its blocks from it, stays out for 60 s. Each tick can rebuild it. With the same blocks it keeps its place in the queue and its waiting time.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="label">What the live test showed</span>
+    <h2>Why "next slide" alone did not move the deck</h2>
+    <p>In the microphone test, saying only "next slide" got <code>handing_off</code> = 0.64 and <code>started__why</code> ≈ 0.06. A hand-off needs both at 0.7 or more, and every other forward rule needs the next slide's topic to have started. So the deck stayed. The uncommitted <code>asked_next</code> rule (rung 6) covers this case: a clear request for the next slide is enough once the slide has been up for 6 s. Try the first scenario to compare.</p>
+    <h2>Q&amp;A: from 5 to 10 of 12 scripted questions</h2>
+    <p>On the 12 scripted Q&amp;A questions against live Jev, the deck did what was expected on 5 at first. Three changes brought it to 10: the Q&amp;A wording of <code>started__&lt;slide&gt;</code> (the asked-for slide went from 0.17–0.77 to 0.95–0.99), <code>no_slide_above</code> raised from 0.5 to 0.85, and the settled tick, so one answer on the finished question is enough. All 5 "show that slide again" questions now jump, 3 of 5 block questions compose, and both off-topic remarks change nothing.</p>
+    <p>The 2 misses are two-part questions. On the whole question Jev scores each half lower: "audio" was 0.97 while that half was being said and 0.56 on the finished question, below the 0.7 block bar. Talk mode is unchanged by all of this.</p>
+    <div class="note">Only the presenter can go back or skip far ahead. In talk mode no rule moves the deck backwards or more than 3 slides forward. A slide key overrides everything at once and holds the rules back for 10 s.</div>
+  </section>
+
+  <footer class="foot">
+    <span>Source: <code>director/rules.py</code> (<code>_decide</code>, <code>_update_evidence</code>, <code>_leader</code>), <code>settings.toml</code> and <code>director check</code> on the working tree, 26 Nov 2026.</span>
+    <span>The simulator is a simplified copy of the rule order. It leaves out the Q&amp;A composer's details: layout choice, dismissal quiet time and the tray countdown. Q&amp;A results: live runs on jev-latest, 26 Nov 2026.</span>
+  </footer>
+</div>
+
+<script>
+const RULES = [
+  { id:'paused', modes:'both', out:'stay', what:'The presenter paused the director.' },
+  { id:'manual_hold', modes:'both', out:'stay', what:'A slide key was pressed less than 10 s ago.' },
+  { id:'cooldown', modes:'both', out:'stay', what:'The slide changed less than 4 s ago.' },
+  { id:'handoff', modes:'talk', out:'advance', what:'handing_off ≥ 0.7 and the next slide\'s started ≥ 0.7 on the same tick. Skips the 6 s minimum.' },
+  { id:'min_on_screen', modes:'both', out:'stay', what:'The slide has been up for less than 6 s.' },
+  { id:'asked_next', modes:'talk', out:'advance', what:'asks_next ≥ 0.7 and not only previewing. New and uncommitted.', isNew:true },
+  { id:'still_on_topic', modes:'both', out:'stay', what:'still_on_topic ≥ 0.7. Also resets every streak.' },
+  { id:'next_started', modes:'talk', out:'advance', what:'Next slide\'s started ≥ 0.7 on 2 ticks in a row, not previewing.' },
+  { id:'finished', modes:'talk', out:'advance', what:'Every must-say point covered and the next slide\'s started ≥ 0.5, not previewing.' },
+  { id:'other_started', modes:'both', out:'jump', what:'Another slide ≥ 0.85 on 3 ticks in a row and 0.2 ahead of every rival. Talk mode: forward only, at most 3 slides. Q&A settled tick: 1 tick is enough.' },
+  { id:'compose', modes:'qa', out:'tray', what:'No slide above 0.85 and at least 2 blocks ≥ 0.7 on 3 ticks in a row (1 on the settled tick). Shown only when the presenter presses Enter.' },
+  { id:'stay', modes:'both', out:'stay', what:'Nothing is clear enough.' },
+];
+const T = { yes:0.7, sot:0.7, handoff:0.7, asked:0.7, next:0.7, nextTicks:2, finNext:0.5, other:0.85, otherTicks:3, lead:0.2, reach:3, noSlide:0.85, blocks:2, hold:10, cool:4, minOn:6 };
+
+const state = {};
+const PRESETS = {
+  'Said only "next slide" (live test)': { mode:'talk', paused:false, covered:false, key:30, change:20, sot:0.35, ho:0.64, ask:0.9, prev:0.1, nxt:0.06, nxtt:0, oth:0.05, otht:0, run:0.06, dist:'2', blk:0 },
+  'Clean hand-off': { mode:'talk', paused:false, covered:false, key:30, change:5, sot:0.4, ho:0.88, ask:0.2, prev:0.05, nxt:0.82, nxtt:1, oth:0.1, otht:0, run:0.82, dist:'2', blk:0 },
+  'Still explaining': { mode:'talk', paused:false, covered:false, key:30, change:40, sot:0.91, ho:0.1, ask:0.02, prev:0.05, nxt:0.3, nxtt:0, oth:0.1, otht:0, run:0.3, dist:'2', blk:0 },
+  'Drifted into the next topic': { mode:'talk', paused:false, covered:false, key:30, change:40, sot:0.45, ho:0.5, ask:0.05, prev:0.1, nxt:0.78, nxtt:2, oth:0.1, otht:0, run:0.78, dist:'2', blk:0 },
+  'Opening agenda names later slides': { mode:'talk', paused:false, covered:false, key:30, change:40, sot:0.4, ho:0.3, ask:0.05, prev:0.92, nxt:0.75, nxtt:3, oth:0.9, otht:4, run:0.75, dist:'3', blk:0 },
+  'Key pressed 3 s ago': { mode:'talk', paused:false, covered:false, key:3, change:3, sot:0.2, ho:0.9, ask:0.9, prev:0, nxt:0.9, nxtt:3, oth:0.1, otht:0, run:0.9, dist:'2', blk:0 },
+  'Audience question, no slide fits': { mode:'qa', paused:false, covered:false, key:30, change:40, sot:0.2, ho:0, ask:0, prev:0, nxt:0, nxtt:0, oth:0.7, otht:0, run:0.6, dist:'6', blk:3, blkt:1, settled:true },
+  'Asked to see a slide again': { mode:'qa', paused:false, covered:false, key:30, change:40, sot:0.2, ho:0, ask:0, prev:0, nxt:0, nxtt:0, oth:0.97, otht:1, run:0.4, dist:'-2', blk:0, blkt:0, settled:true },
+  'Same question, still being asked': { mode:'qa', paused:false, covered:false, key:30, change:40, sot:0.2, ho:0, ask:0, prev:0, nxt:0, nxtt:0, oth:0.97, otht:1, run:0.4, dist:'-2', blk:0, blkt:0, settled:false },
+  'Two-part question (a miss)': { mode:'qa', paused:false, covered:false, key:30, change:40, sot:0.2, ho:0, ask:0, prev:0, nxt:0, nxtt:0, oth:0.5, otht:0, run:0.4, dist:'6', blk:1, blkt:1, settled:true },
+};
+const SLIDERS = { key:'s-key', change:'s-change', sot:'s-sot', ho:'s-ho', ask:'s-ask', prev:'s-prev', nxt:'s-nxt', nxtt:'s-nxtt', oth:'s-oth', otht:'s-otht', run:'s-run', blk:'s-blk', blkt:'s-blkt' };
+const BASE = { settled:false, blkt:0 };
+const $ = id => document.getElementById(id);
+
+function decide(s) {
+  const talk = s.mode === 'talk';
+  const ok = r => r.modes === 'both' || r.modes === s.mode;
+  const fire = (id, why) => ({ id, why });
+  if (s.paused) return fire('paused', 'Paused. Nothing changes until you resume.');
+  if (s.key < T.hold) return fire('manual_hold', `You pressed a key. Automatic changes resume in ${T.hold - s.key} s.`);
+  if (s.change < T.cool) return fire('cooldown', `The slide just changed. Nothing changes for another ${T.cool - s.change} s.`);
+  const previewing = talk && s.prev >= T.yes;
+  if (talk && s.ho >= T.handoff && s.nxt >= T.handoff) return fire('handoff', `handing_off ${s.ho.toFixed(2)} and next started ${s.nxt.toFixed(2)} are both ≥ 0.7.`);
+  if (s.change < T.minOn) return fire('min_on_screen', `Up for ${s.change} s. It stays for another ${T.minOn - s.change} s.`);
+  if (talk && !previewing && s.ask >= T.asked) return fire('asked_next', `asks_next ${s.ask.toFixed(2)} ≥ 0.7: you asked for the next slide.`);
+  if (s.sot >= T.sot) return fire('still_on_topic', `still_on_topic ${s.sot.toFixed(2)} ≥ 0.7.`);
+  if (talk && !previewing) {
+    if (s.nxtt >= T.nextTicks && s.nxt >= T.next) return fire('next_started', `Next slide started on ${s.nxtt} ticks in a row.`);
+    if (s.covered && s.nxt >= T.finNext) return fire('finished', `All must-say points covered and next started ${s.nxt.toFixed(2)} ≥ 0.5.`);
+  }
+  const settled = !talk && s.settled;
+  const need = n => settled ? 1 : n;
+  if (!previewing) {
+    const d = +s.dist;
+    const inReach = talk ? (d > 0 && d <= T.reach) : true;
+    if (inReach && s.oth >= T.other && s.otht >= need(T.otherTicks) && s.oth - s.run >= T.lead)
+      return fire('other_started', `Jump ${d > 0 ? d + ' ahead' : Math.abs(d) + ' back'}: ${s.oth.toFixed(2)} on ${s.otht} tick${s.otht === 1 ? '' : 's'}${settled ? ' (settled tick)' : ''}, ${(s.oth - s.run).toFixed(2)} ahead of the rival.`);
+  }
+  if (!talk && Math.max(s.oth, s.run) <= T.noSlide && s.blk >= T.blocks && s.blkt >= need(3)) return fire('compose', `${s.blk} blocks ≥ 0.7 on ${s.blkt} tick${s.blkt === 1 ? '' : 's'}${settled ? ' (settled tick)' : ''}. A composed slide waits in the tray.`);
+  let why = 'Nothing is clear enough to change the slide.';
+  if (!talk && s.oth >= T.other && s.otht < need(T.otherTicks)) why = `A slide is at ${s.oth.toFixed(2)}, but on ${s.otht} tick${s.otht === 1 ? '' : 's'}: it needs ${T.otherTicks}, or the settled tick after 1 s of quiet.`;
+  else if (!talk && s.blk >= T.blocks && s.blkt < need(3)) why = `${s.blk} blocks match, but not on enough ticks yet. The settled tick after 1 s of quiet needs only one.`;
+  else if (!talk && s.blk > 0 && s.blk < T.blocks) why = `Only ${s.blk} block at ≥ 0.7; a composed slide needs ${T.blocks}.`;
+  if (previewing) why = 'only_previewing ≥ 0.7 blocks every forward move except a hand-off.';
+  return fire('stay', why);
+}
+
+function render() {
+  for (const [k, id] of Object.entries(SLIDERS)) {
+    const v = state[k]; $(id).value = v;
+    $('o-' + id.slice(2)).textContent = Number.isInteger(+$(id).step) && +$(id).step >= 1 ? v + (k === 'key' || k === 'change' ? ' s' : '') : (+v).toFixed(2);
+  }
+  $('s-dist').value = state.dist;
+  $('mode-talk').classList.toggle('on', state.mode === 'talk');
+  $('mode-qa').classList.toggle('on', state.mode === 'qa');
+  $('t-paused').classList.toggle('on', state.paused);
+  $('t-covered').classList.toggle('on', state.covered);
+  $('t-settled').classList.toggle('on', !!state.settled);
+  document.querySelectorAll('.qa-t').forEach(r => r.classList.toggle('dim', state.mode !== 'qa'));
+  document.querySelectorAll('.row.talk').forEach(r => r.classList.toggle('dim', state.mode !== 'talk'));
+  document.querySelectorAll('.row.qa').forEach(r => r.classList.toggle('dim', state.mode !== 'qa'));
+
+  const d = decide(state);
+  const hitIdx = RULES.findIndex(r => r.id === d.id);
+  RULES.forEach((r, i) => {
+    const li = $('rung-' + r.id);
+    const applies = r.modes === 'both' || r.modes === state.mode;
+    li.className = 'rung' + (i === hitIdx ? ' hit' : !applies ? ' na' : i > hitIdx ? ' skipped' : '');
+    li.querySelector('.why').textContent = i === hitIdx ? d.why : '';
+    li.querySelector('.why').hidden = i !== hitIdx;
+  });
+  const r = RULES[hitIdx];
+  const big = $('vbig');
+  const label = { stay:'Stay', advance:'Advance to the next slide', jump:'Jump to another slide', tray:'Offer a composed slide' }[r.out];
+  big.textContent = label;
+  big.className = 'big ' + (r.out === 'stay' ? 'stay' : 'move');
+  $('vmsg').textContent = `Rule ${hitIdx + 1}, ${r.id}: ${d.why}`;
+}
+
+function build() {
+  const ol = $('ladder');
+  RULES.forEach((r, i) => {
+    const li = document.createElement('li');
+    li.id = 'rung-' + r.id;
+    const outCls = r.out === 'stay' ? 'stay' : 'move';
+    const modeTxt = r.modes === 'both' ? '' : ` · ${r.modes === 'qa' ? 'Q&A' : 'talk'}`;
+    li.innerHTML = `<span class="num">${i + 1}</span><div><div class="name">${r.id}${r.isNew ? ' <span class="chip new">uncommitted</span>' : ''}<span class="chip" style="margin-left:6px">${r.modes === 'both' ? 'both modes' : r.modes === 'qa' ? 'Q&A' : 'talk'}</span></div><div class="what"></div></div><span class="out ${outCls}">${r.out}</span><span class="why" hidden></span>`;
+    li.querySelector('.what').textContent = r.what;
+    ol.appendChild(li);
+  });
+  const pre = $('presets');
+  Object.keys(PRESETS).forEach((name, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+    b.addEventListener('click', () => { Object.assign(state, BASE, PRESETS[name]); pre.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on'); render(); });
+    if (i === 0) b.classList.add('on');
+    pre.appendChild(b);
+  });
+  for (const [k, id] of Object.entries(SLIDERS)) $(id).addEventListener('input', e => { state[k] = +e.target.value; clearPreset(); render(); });
+  $('s-dist').addEventListener('change', e => { state.dist = e.target.value; clearPreset(); render(); });
+  $('mode-talk').addEventListener('click', () => { state.mode = 'talk'; clearPreset(); render(); });
+  $('mode-qa').addEventListener('click', () => { state.mode = 'qa'; clearPreset(); render(); });
+  $('t-paused').addEventListener('click', () => { state.paused = !state.paused; clearPreset(); render(); });
+  $('t-covered').addEventListener('click', () => { state.covered = !state.covered; clearPreset(); render(); });
+  $('t-settled').addEventListener('click', () => { state.settled = !state.settled; clearPreset(); render(); });
+  Object.assign(state, BASE, PRESETS[Object.keys(PRESETS)[0]]);
+  render();
+}
+function clearPreset() { $('presets').querySelectorAll('button').forEach(x => x.classList.remove('on')); }
+build();
+</script>
