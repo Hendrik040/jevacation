@@ -226,7 +226,7 @@ def test_every_slide_of_the_outline_has_an_entry_and_there_are_no_others(
     outline: list[dict[str, Any]], entries: dict[str, dict[str, Any]]
 ) -> None:
     wanted = [slide["id"] for slide in outline]
-    assert len(wanted) == 29, "The real deck has 29 slides. If that changed, talk.json has to change with it."
+    assert len(wanted) == 30, "The real deck has 30 slides. If that changed, talk.json has to change with it."
     assert len(set(wanted)) == len(wanted)
     assert sorted(set(wanted) - set(entries)) == [], "These slides have no entry in talk.json."
     assert sorted(set(entries) - set(wanted)) == [], "talk.json has entries for slides that do not exist."

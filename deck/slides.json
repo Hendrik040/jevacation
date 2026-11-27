@@ -230,12 +230,20 @@
    "index": 27
   },
   {
+   "id": "review-context",
+   "title": "Which Of 675 Snippets Does The Reviewer Need?",
+   "section": "Closer",
+   "text": "One more decision / a code-review agent Which Of 675 Snippets Does The Reviewer Need? Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all. Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees. context.select diff: a new rule, thefuck/rules/php_s.py php_s.py: match 0.90 utils.py: replace_argument 0.77 types.py: Command 0.28 git_push.py: match 0.03 ≥ 0.5: full code ≥ 0.2: one signature line else: counted in a note",
+   "notes": "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
+   "index": 28
+  },
+  {
    "id": "wrap",
    "title": "Find Your One Decision.",
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 28
+   "index": 29
   }
  ]
 }

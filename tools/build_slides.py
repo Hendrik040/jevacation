@@ -463,6 +463,26 @@ add("coderabbit", "", f'''
 </div>''',
     "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]", foot_r="Closer")
 
+# Measured on Hendrik's code-review agent: the May 2026 BugsInPy runs (100 bugs, Agent SDK) and real Jev
+# requests sent on 2026-11-26 for bug thefuck#7, where one new rule file made name matching find 675
+# candidates. The four answers below are from one request that held 23 of those 675; every other
+# look-alike in it scored 0.04 or lower. The bars are the ones in the approved design: 0.5 and 0.2.
+add("review-context", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">One more decision / a code-review agent</p>
+<h2>Which Of 675 Snippets Does The Reviewer Need?</h2>
+<p class="lede">Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all.</p>
+<p class="note">Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees.</p>
+</div>
+{win("context.select", '<p class="state">diff: a new rule, thefuck/rules/php_s.py</p>'
+     + ans("php_s.py: match", 0.90, True, mark=50) + ans("utils.py: replace_argument", 0.77, True, mark=50)
+     + ans("types.py: Command", 0.28, mark=50) + ans("git_push.py: match", 0.03, mark=50)
+     + '<p class="verdict">&ge; 0.5: full code<br>&ge; 0.2: one signature line<br>else: counted in a note</p>', i=1, tight=True)}
+</div>''',
+    "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
+    foot_l="Source: BugsInPy benchmark runs and Jev requests, 26 Nov 2026", foot_r="Closer")
+
 add("wrap", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
 <div class="stage spread">

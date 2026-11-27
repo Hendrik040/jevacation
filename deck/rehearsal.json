@@ -316,6 +316,14 @@
       ]
     },
     {
+      "slide": "review-context",
+      "say": [
+        "One more decision, from my own code-review agent.",
+        "Name matching pulled 675 look-alike snippets of code into one code review, and in 13 of 100 reviews the context grew too big to arrive.",
+        "Now Jev answers one yes or no question per candidate: does the reviewer need that code to judge the change?"
+      ]
+    },
+    {
       "slide": "wrap",
       "say": [
         "So, to wrap up: find your one decision.",

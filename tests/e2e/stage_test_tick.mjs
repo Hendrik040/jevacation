@@ -613,7 +613,7 @@ test("Escape dismisses a waiting composed slide, c accepts one, and a show witho
   });
 });
 
-test("the overlay, the talking points and the tray never cover a headline, on any of the 29 slides", async () => {
+test("the overlay, the talking points and the tray never cover a headline, on any of the 30 slides", async () => {
   await withStage(browser, {}, async (page, mock) => {
     // The widest tray there is: three slides and a composed one, with talking points on screen.
     mock.send(f.status_qa);
@@ -648,7 +648,7 @@ test("the overlay, the talking points and the tray never cover a headline, on an
       }
       return { hits, seen };
     });
-    assert.equal(report.seen.length, 29);
+    assert.equal(report.seen.length, 30);
     assert.ok(report.seen.every((panels) => panels.includes(".top") && panels.includes(".tray")), "the overlay and the tray were on screen for the check");
     assert.ok(report.seen.some((panels) => panels.includes(".points")), "the talking points were on screen for the check");
     assert.deepEqual(report.hits, []);

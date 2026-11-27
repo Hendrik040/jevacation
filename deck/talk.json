@@ -574,6 +574,24 @@
         }
       ]
     },
+    "review-context": {
+      "topic": "a code-review agent whose context pulled in 675 look-alike snippets until Jev picked what the reviewer needs",
+      "points": [
+        {
+          "id": "review-context.flood",
+          "text": "Name matching pulled 675 snippets of code into the context of one code review, and in 13 of 100 reviews the context grew too big to arrive at all."
+        },
+        {
+          "id": "review-context.one-question",
+          "text": "Jev answers one yes or no question per candidate, whether the reviewer needs that code to judge the change."
+        },
+        {
+          "id": "review-context.tiers",
+          "text": "Code turns each answer into full code, one signature line or a count in a note, so the reviewer can still fetch the rest.",
+          "must": false
+        }
+      ]
+    },
     "wrap": {
       "topic": "the wrap: the ask to name one decision before you leave, the repo, and then taking questions",
       "points": [

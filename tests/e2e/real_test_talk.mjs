@@ -56,11 +56,11 @@ async function withOutput(body) {
   }
 }
 
-test("the page loads the real 29 slides, shows the first one and says the answers are simulated", async () => {
+test("the page loads the real 30 slides, shows the first one and says the answers are simulated", async () => {
   await withOutput(async () => {
     const { page, problems } = stage;
     const state = await stageState(page);
-    assert.equal(state.slides.length, 29);
+    assert.equal(state.slides.length, 30);
     assert.deepEqual(state.slides, SLIDE_IDS);
     assert.equal(state.slide, "cover");
     assert.equal(state.jev, "simulated");
