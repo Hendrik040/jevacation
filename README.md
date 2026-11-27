@@ -265,7 +265,7 @@ No test calls TypeSafe. The stand-ins for the API read request bodies the way th
 
 | Path | What it is |
 | --- | --- |
-| `deck/project/` | The slide deck as a Claude Slides artifact: `deck.json`, `deck.css`, `slides/*.html` (32 slides with speaker notes) |
+| `deck/project/` | The slide deck as a Claude Slides artifact: `deck.json`, `deck.css`, `slides/*.html` (36 slides with speaker notes) |
 | `deck/talk.json` | What the director listens for: the topic and the talking points of every slide, the vocabulary, and fixes for misheard words |
 | `deck/blocks.json` | The prepared blocks, headlines and layouts that composed slides are made of |
 | `deck/rehearsal.json` | The written run-through and the audience questions |

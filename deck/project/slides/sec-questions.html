@@ -1,0 +1,9 @@
+<section id="sec-questions">
+<div class="head">
+<p class="label">Two public projects / the question structure</p>
+<h2>Three Answers, One If</h2>
+</div>
+<p class="lede">Three questions of three types go out in one call. One if statement reads the answers.</p>
+<p class="foot"><span>Source: NetworkSentinel (MIT), app/worker.py and app/config.py</span><span>Putting it together</span></p>
+<aside>How NetworkSentinel structures its three typed questions, and the single if statement that reads their answers. It asks three questions of different types in one call: a yes or no, a pick one and a scale from zero to four. The wording on the cards is quoted from its code. The answer values are illustrative. The alert rule is one expression with three conditions that compare those answers with 0.85 and 3, the defaults in its config file, so the model answered and the code decided. The if and else on the slide are a simplified rendering of it: every judged flow is saved, and an alert is sent only when the rule holds. One more pattern, from the Jev-IDS paper: it adds a few labelled examples next to the flow, and one example per category lifted F1 from 0.782 to 0.856.</aside>
+</section>

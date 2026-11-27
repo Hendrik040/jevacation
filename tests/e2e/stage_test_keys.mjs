@@ -33,9 +33,9 @@ function visibleSlides(page) {
   );
 }
 
-test("all 32 slides are in the page, in script order, and only the first is visible", async () => {
+test("all 36 slides are in the page, in script order, and only the first is visible", async () => {
   await withStage(browser, {}, async (page, mock) => {
-    assert.equal(IDS.length, 32);
+    assert.equal(IDS.length, 36);
     const inPage = await page.evaluate(() => [...document.querySelectorAll("#jv-slides > section")].map((s) => s.id));
     assert.deepEqual(inPage, IDS);
     assert.deepEqual(await visibleSlides(page), ["cover"]);

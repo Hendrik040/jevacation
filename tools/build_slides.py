@@ -391,6 +391,55 @@ add("patterns", "", '''
     "For the engineers who read the docs: all six of TypeSafe's documented patterns are at work in the loop that drives this deck. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. In the docs the screen is a request of its own that runs first. Here it rides in the same request as everything else, and code reads it first. The companion Noul guards the two Choices used for composed slides in the Q and A. Routing by confidence is the guard on the checklist: a coverage score is a mean over the levels, so a talking point stays open while \"not mentioned\" has half the probability or more. Routing by probability means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. One confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook: every point is scored on its own, and code calls the slide finished when every must-say point is covered. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
     foot_l="Source: TypeSafe docs, patterns", foot_r="Putting it together")
 
+# The security segment: four slides that visualize two public projects. Every measured number is from
+# Tables 2 and 4 of the Jev-IDS paper (arXiv:2610.01079v1, k=1, 2,000 NSL-KDD flows); the paper's
+# abstract quotes other figures that its tables do not support, so none of those appear here. The three
+# questions, the alert rule and its two cuts are NetworkSentinel's (app/worker.py, app/config.py, MIT).
+# tests/unit/test_security_segment.py holds the slides to that.
+SEC_FOOT = "Putting it together"
+
+
+def sec_head(label, title, lede):
+    return f'''<div class="head">
+<p class="label">{label}</p>
+<h2>{title}</h2>
+</div>
+<p class="lede">{lede}</p>'''
+
+
+def sec_limit_body():
+    return sec_head("Two public projects / the limit", "Too Slow To Watch Every Flow",
+                    "Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.")
+
+def sec_stream_body():
+    return sec_head("Two public projects / what NetworkSentinel built", "Jev Sits Beside The Traffic",
+                    "Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel.")
+
+def sec_questions_body():
+    return sec_head("Two public projects / the question structure", "Three Answers, One If",
+                    "Three questions of three types go out in one call. One if statement reads the answers.")
+
+def sec_middle_body():
+    return sec_head("Two public projects / the gap", "One Cut, No Middle",
+                    "Everything below the cut is treated the same, whether the model said clearly fine or very likely.")
+
+
+add("sec-limit", "", sec_limit_body(),
+    "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the queue on the slide is an illustration of the measured time per decision, not a measurement.",
+    foot_l="Source: Jev-IDS, arXiv:2610.01079v1, Tables 2 and 4 (k=1, NSL-KDD)", foot_r=SEC_FOOT)
+
+add("sec-stream", "", sec_stream_body(),
+    "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. Most traffic is routine, and plain local rules clear it for free before any model is asked. Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
+    foot_l="Source: NetworkSentinel (MIT), app/worker.py and app/config.py", foot_r=SEC_FOOT)
+
+add("sec-questions", "", sec_questions_body(),
+    "How NetworkSentinel structures its three typed questions, and the single if statement that reads their answers. It asks three questions of different types in one call: a yes or no, a pick one and a scale from zero to four. The wording on the cards is quoted from its code. The answer values are illustrative. The alert rule is one expression with three conditions that compare those answers with 0.85 and 3, the defaults in its config file, so the model answered and the code decided. The if and else on the slide are a simplified rendering of it: every judged flow is saved, and an alert is sent only when the rule holds. One more pattern, from the Jev-IDS paper: it adds a few labelled examples next to the flow, and one example per category lifted F1 from 0.782 to 0.856.",
+    foot_l="Source: NetworkSentinel (MIT), app/worker.py and app/config.py", foot_r=SEC_FOOT)
+
+add("sec-middle", "", sec_middle_body(),
+    "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the 0.3 to 0.7 band on the demo slide. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
+    foot_l="Source: NetworkSentinel defaults: ALERT_THRESHOLD_NOUL = 0.85, ALERT_MIN_SEVERITY = 3", foot_r=SEC_FOOT)
+
 add("demo", "dark", f'''
 <img class="ramp" src="{RAMP}" alt="">
 <div class="split wide-left">

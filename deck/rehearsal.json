@@ -261,6 +261,40 @@
       ]
     },
     {
+      "slide": "sec-limit",
+      "say": [
+        "A language model is too slow and too costly to judge every network flow live.",
+        "Coding agents ship code faster than review can check it, so security needs a check that runs live on the running system.",
+        "In the Jev-IDS paper a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash.",
+        "Accuracy is about the same, so the gain is speed and price, and that is what makes a live check affordable."
+      ]
+    },
+    {
+      "slide": "sec-stream",
+      "say": [
+        "So what did NetworkSentinel build?",
+        "Most traffic is routine, and plain local rules clear it for free before any model is asked.",
+        "Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it.",
+        "For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record."
+      ]
+    },
+    {
+      "slide": "sec-questions",
+      "say": [
+        "Now the part I like most, the structure of the questions.",
+        "NetworkSentinel asks three questions of different types in one call: a yes or no, a pick one and a scale from zero to four.",
+        "The alert rule is one expression with three conditions that compare those answers with 0.85 and 3, so the model answered and the code decided."
+      ]
+    },
+    {
+      "slide": "sec-middle",
+      "say": [
+        "But look at the gap in that alert rule.",
+        "The rule has one cut at 0.85, so an answer of 0.84 gets no alert, exactly like an answer of 0.05.",
+        "I would give the unsure middle its own outcome, such as sending it to a person or to a slower model."
+      ]
+    },
+    {
       "slide": "demo",
       "say": [
         "Time for the live demo. One sentence in, three decisions out.",
