@@ -324,6 +324,23 @@
       ]
     },
     {
+      "slide": "learnings",
+      "say": [
+        "A third decision in the same agent: which past corrections should the reviewer see?",
+        "Similarity alone let through only 32 of 59 useful learnings, plus 8 notes that tell the reviewer to stay quiet about the very bug.",
+        "Now Jev answers four yes or no questions per candidate and code sorts by risk: 49 of 59 arrive, and none of those notes."
+      ]
+    },
+    {
+      "slide": "triage",
+      "say": [
+        "One more decision in the same agent: which model reviews a pull request.",
+        "Jev answers two questions about the diff: how deep a review it needs, and whether the stakes are high.",
+        "Code picks the cheapest model with at most a 0.15 chance of needing more.",
+        "On 30 real bugs: six went to Sonnet, one more bug found, a fifth less money."
+      ]
+    },
+    {
       "slide": "wrap",
       "say": [
         "So, to wrap up: find your one decision.",

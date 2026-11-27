@@ -504,6 +504,114 @@ add("learnings", "", f'''
     "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
     foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Closer")
 
+# Measured on Hendrik's code-review agent, 26-27 Nov 2026: 30 BugsInPy bugs (10 Opus 4.7 found at low
+# effort, 10 it found only at high or max, 10 it never found), each routed once by shared/routing.py on
+# claude/jev-model-routing (3e69e01) and scored from stored reviews of every tier. The three rows in the
+# window are real routing decisions. Results: code-review-agent, branch bench/model-tiers-pilot-local,
+# bugsinpy_bench/PILOT_REPORT.md and bugsinpy_bench/routing/triage_scores.json
+def walk_bar(label, prob, t, mark=None, hot=False):
+    """One probability bar in the walkthrough; it grows from zero at `t` seconds."""
+    m = f'<span class="cut" style="left:{mark}%"></span>' if mark is not None else ""
+    h = " hot" if hot else ""
+    return (f'<div class="bar{h}"><span class="k">{label}</span><span class="track">'
+            f'<span class="fill" style="width:{prob*100:.0f}%;--t:{t}s"></span>{m}</span>'
+            f'<span class="v step" style="--t:{t}s">{prob:.2f}</span></div>')
+
+
+def walk_rule(mark, text, t):
+    """One line of the decision rule: x (no), check (yes, this decides) or a dash (not reached)."""
+    cls = {"x": "no", "ok": "yes", "-": "skip"}[mark]
+    sym = {"x": "&times;", "ok": "&check;", "-": "&ndash;"}[mark]
+    return f'<p class="rl {cls} step" style="--t:{t}s"><span class="m">{sym}</span>{text}</p>'
+
+
+def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
+    """One routed PR, played as four steps: what Jev sees, its two answers, the rule, the tier."""
+    fl = "".join(f'<span>{a}</span><span>{r}</span><span>{f}</span>' for a, r, f in files)
+    dl = "".join(f'<span class="{"add" if l[0] == "+" else "del"}">{l}</span>' for l in diff)
+    tiers = "".join(f'<div class="tier{" on step" if n == tier else ""}"'
+                    + (' style="--t:4.6s"' if n == tier else "")
+                    + f'><b>{n}</b><span>{m}</span></div>'
+                    for n, m in (("Light", "Haiku 5.5"), ("Standard", "Sonnet 5.5"), ("Deep", "Opus 4.7 max")))
+    outs = "".join(f'<span class="{"yes" if ok else "no"}">{"&check;" if ok else "&times;"} {who}</span>'
+                   for ok, who in outcomes)
+    none, local, deep = depth
+    return f'''<div class="panel p-{key}">
+<div class="stage-col step" style="--t:0.1s"><p class="n">1 / what Jev sees</p>
+<p class="pr">{title}</p><div class="files">{fl}</div><pre class="diff">{dl}</pre></div>
+<div class="stage-col step" style="--t:1.2s"><p class="n">2 / one Jev call, two typed questions</p>
+<p class="ask">How deep a review does this need?</p>
+{walk_bar("none", none, 1.6)}{walk_bar("local", local, 1.8)}{walk_bar("deep", deep, 2.0, mark=15, hot=deep > 0.15)}
+<p class="ask">Auth, payments, data deletion or concurrency?</p>
+{walk_bar("yes", stakes, 2.5, mark=50, hot=stakes >= 0.5)}</div>
+<div class="stage-col step" style="--t:3.0s"><p class="n">3 / the rule, in order</p>
+{"".join(walk_rule(m, txt, 3.3 + 0.4 * i) for i, (m, txt) in enumerate(rules))}
+<div class="tiers">{tiers}</div>
+<p class="outs step" style="--t:5.2s"><span class="k">stored review results for this bug:</span>{outs}</p></div>
+</div>'''
+
+
+WALKS = [
+    ("a", "cookiecutter#4", "Opus", walk_panel(
+        "a", "&ldquo;stop project generation if pre hook script fails&rdquo;",
+        [("+5", "&minus;2", "cookiecutter/generate.py"), ("+5", "&minus;3", "cookiecutter/hooks.py")],
+        ["- run_hook('pre_gen_project', project_dir, context)",
+         "+ if run_hook('pre_gen_project', ...) != EXIT_SUCCESS:",
+         "+     logging.error(&quot;Stopping generation because ...&quot;)",
+         "+     return"],
+        (0.00, 0.79, 0.21), 0.03,
+        [("x", "high stakes 0.03 &ge; 0.50? no override"),
+         ("x", "P(local or deep) 1.00 &le; 0.15? Haiku not safe"),
+         ("x", "P(deep) 0.21 &le; 0.15? misses by 0.06")],
+        "Deep", [(True, "Opus 4.7 max, $0.59"), (True, "Sonnet 5.5, $0.04"), (False, "Haiku 5.5")])),
+    ("b", "thefuck#7", "Sonnet", walk_panel(
+        "b", "&ldquo;quick fix for #655&rdquo;",
+        [("+1", "0", "README.md"), ("+20", "0", "tests/rules/test_php_s.py"), ("+13", "0", "thefuck/rules/php_s.py")],
+        ["+ def match(command):",
+         "+     return 'php -s' in command.script",
+         "+ def get_new_command(command):",
+         "+     return replace_argument(command.script, '-s', '-S')"],
+        (0.00, 0.96, 0.04), 0.03,
+        [("x", "high stakes 0.03 &ge; 0.50? no override"),
+         ("x", "P(local or deep) 1.00 &le; 0.15? Haiku not safe"),
+         ("ok", "P(deep) 0.04 &le; 0.15? yes: Sonnet is safe")],
+        "Standard", [(True, "Sonnet 5.5, $0.05"), (False, "Opus 4.7 max, $0.94"), (False, "Haiku 5.5")])),
+    ("c", "black#1", "Opus", walk_panel(
+        "c", "&ldquo;don&rsquo;t run more than 61 workers on Windows&rdquo;",
+        [("+2", "0", "README.md"), ("+34", "&minus;16", "black.py")],
+        ["- executor = ProcessPoolExecutor(max_workers=os.cpu_count())",
+         "+ worker_count = os.cpu_count()",
+         "+ if sys.platform == &quot;win32&quot;:",
+         "+     worker_count = min(worker_count, 61)"],
+        (0.00, 0.70, 0.30), 0.90,
+        [("ok", "high stakes 0.90 &ge; 0.50? yes: straight to Opus"),
+         ("-", "P(local or deep): not checked"),
+         ("-", "P(deep) 0.30: not checked")],
+        "Deep", [(False, "Opus 4.7 max, $0.24"), (False, "Sonnet 5.5"), (False, "Haiku 5.5")])),
+]
+
+
+def walk():
+    """The routing walkthrough: one tab per PR. A tab is a radio button, so it needs no script, and
+    showing a panel starts its animation again: picking a PR replays the decision."""
+    tabs = "".join(f'<label class="tab"><input type="radio" name="walk" class="t-{k}"{" checked" if i == 0 else ""}>'
+                   f'<span class="chip">{pr}</span><span class="to">&rarr; {to}</span></label>'
+                   for i, (k, pr, to, _) in enumerate(WALKS))
+    return f'<div class="tabs">{tabs}</div>' + "".join(p for *_, p in WALKS)
+
+
+add("triage", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">One more decision / the same agent&rsquo;s budget</p>
+<h2>Which Model Should Review This PR?</h2>
+</div>
+<p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On 30 real bugs it sent 6 to Sonnet and 24 to Opus: 20 bugs found for $24.61, against 19 for $30.67 with Opus 4.7 on every PR.</p>
+</div>
+{win("review.route", walk(), cls="walk", i=1, tight=True)}''',
+    "One more decision in the same agent: which model reviews a pull request. Today every PR gets the most expensive reviewer. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest tier whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to the top tier regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the tier. Click a PR to replay it for that one. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents; Opus 4.7 at max effort had missed it for 94 cents. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across 30 bugs, 6 went to Sonnet and 24 to Opus. With Opus 4.7 max as the senior reviewer that is 20 bugs found for $24.61 against 19 for $30.67 without routing. The bigger lever turned out to be the model: Opus 5.5 at high effort alone found 22 for $4.77, and routing on top of it saves only another 13 percent. [Caveats if asked: 30 bugs, chosen by what Opus 4.7 found in May, so Opus is favoured by design. Two runs of the cheaper models differ by up to four bugs. Jev moved two borderline PRs between tiers on a second pass. Jev's own cost is not included.]",
+    foot_l="Source: BugsInPy pilot, 30 bugs, 26-27 Nov 2026", foot_r="Closer")
+
 add("wrap", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
 <div class="stage spread">
