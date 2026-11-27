@@ -451,9 +451,36 @@ def sec_limit_body():
     return sec_head("Two public projects / the limit", "Too Slow To Watch Every Flow",
                     "Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.") + "\n" + sec_limit_picture()
 
+def sec_stream_picture():
+    """NetworkSentinel's shape: plain local rules clear routine traffic, one odd flow drops to a side channel,
+    and there one Jev call feeds the alert rule of app/worker.py with the defaults of app/config.py (0.85, 3).
+    The road keeps moving: Jev sits beside the traffic, never in front of it."""
+    chain = [("node", "one Jev call"), ("node dash", "if suspicious &ge; 0.85"), ("node dash", "and severity &ge; 3"),
+             ("node dash", "and kind &ne; benign"), ("node hot", "ALERT")]
+    nodes = []
+    for i, (cls, text) in enumerate(chain):
+        t = f"{2.2 + 0.5 * i:.1f}s"
+        if i:
+            nodes.append(f'<p class="arrow sec-step" style="--t:{t}">&rarr;</p>')
+        nodes.append(f'<div class="{cls} sec-step" style="--t:{t}"><p class="sec-code">{text}</p></div>')
+    return f'''<div class="sec-pic">
+<div class="sec-stream">
+<div class="sec-stream-top">
+<div><p class="label">live traffic</p><p class="sec-sub">local rules, plain code, free</p></div>
+<p class="sec-sub">routine traffic passes, nothing is sent</p>
+</div>
+<div class="sec-road">{sec_dots(7, 5)}<span class="sec-gate"></span><span class="sec-fall"></span><span class="sec-odd"></span><span class="sec-sub sec-odd-label sec-step" style="--t:1.9s">one flow looks odd</span></div>
+</div>
+<div class="flow sec-chain">
+{"".join(nodes)}
+</div>
+<p class="note">else: saved, no alert</p>
+</div>'''
+
+
 def sec_stream_body():
     return sec_head("Two public projects / what NetworkSentinel built", "Jev Sits Beside The Traffic",
-                    "Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel.")
+                    "Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel.") + "\n" + sec_stream_picture()
 
 def sec_questions_body():
     return sec_head("Two public projects / the question structure", "Three Answers, One If",

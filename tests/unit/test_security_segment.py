@@ -145,3 +145,23 @@ def test_every_moving_part_stands_still_when_asked() -> None:
     for name in moving:
         assert f".{name}" in reduced.group(1), name
         assert f".jv-mini .{name}" in mini[0], name
+
+
+# --- sec-stream: the traffic stream and its side channel ---
+
+
+def test_the_side_channel_reads_as_the_real_alert_rule() -> None:
+    """NetworkSentinel alerts when all three hold, with its defaults of 0.85 and 3. Anything else is saved."""
+    text = slide("sec-stream")["text"]
+    chain = ["one Jev call", "if suspicious ≥ 0.85", "and severity ≥ 3", "and kind ≠ benign", "ALERT"]
+    positions = [text.index(step) for step in chain]
+    assert positions == sorted(positions)
+    assert "else: saved, no alert" in text
+
+
+def test_the_stream_is_never_drawn_as_blocked() -> None:
+    """Both sources put Jev beside the traffic. The road keeps its dots, and the chain hangs below it."""
+    body = html("sec-stream")
+    assert body.count('class="sec-dot"') >= 6
+    assert body.index("sec-road") < body.index('class="flow')
+    assert "nothing is sent" in slide("sec-stream")["text"]

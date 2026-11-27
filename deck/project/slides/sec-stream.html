@@ -4,6 +4,19 @@
 <h2>Jev Sits Beside The Traffic</h2>
 </div>
 <p class="lede">Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel.</p>
+<div class="sec-pic">
+<div class="sec-stream">
+<div class="sec-stream-top">
+<div><p class="label">live traffic</p><p class="sec-sub">local rules, plain code, free</p></div>
+<p class="sec-sub">routine traffic passes, nothing is sent</p>
+</div>
+<div class="sec-road"><span class="sec-dot" style="--dur:5s;--t:0s;left:7.14286%"></span><span class="sec-dot" style="--dur:5s;--t:-0.714286s;left:21.4286%"></span><span class="sec-dot" style="--dur:5s;--t:-1.42857s;left:35.7143%"></span><span class="sec-dot" style="--dur:5s;--t:-2.14286s;left:50%"></span><span class="sec-dot" style="--dur:5s;--t:-2.85714s;left:64.2857%"></span><span class="sec-dot" style="--dur:5s;--t:-3.57143s;left:78.5714%"></span><span class="sec-dot" style="--dur:5s;--t:-4.28571s;left:92.8571%"></span><span class="sec-gate"></span><span class="sec-fall"></span><span class="sec-odd"></span><span class="sec-sub sec-odd-label sec-step" style="--t:1.9s">one flow looks odd</span></div>
+</div>
+<div class="flow sec-chain">
+<div class="node sec-step" style="--t:2.2s"><p class="sec-code">one Jev call</p></div><p class="arrow sec-step" style="--t:2.7s">&rarr;</p><div class="node dash sec-step" style="--t:2.7s"><p class="sec-code">if suspicious &ge; 0.85</p></div><p class="arrow sec-step" style="--t:3.2s">&rarr;</p><div class="node dash sec-step" style="--t:3.2s"><p class="sec-code">and severity &ge; 3</p></div><p class="arrow sec-step" style="--t:3.7s">&rarr;</p><div class="node dash sec-step" style="--t:3.7s"><p class="sec-code">and kind &ne; benign</p></div><p class="arrow sec-step" style="--t:4.2s">&rarr;</p><div class="node hot sec-step" style="--t:4.2s"><p class="sec-code">ALERT</p></div>
+</div>
+<p class="note">else: saved, no alert</p>
+</div>
 <p class="foot"><span>Source: NetworkSentinel (MIT), app/worker.py and app/config.py</span><span>Putting it together</span></p>
 <aside>What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. Most traffic is routine, and plain local rules clear it for free before any model is asked. Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.</aside>
 </section>
