@@ -155,11 +155,53 @@ section.dark .arrow { color: var(--paper); }
 .thumb .p { font-family: var(--mono); font-size: 26px; line-height: 1; }
 .thumb.picked { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
 .thumb.picked .k { color: var(--ink); }
-#triage .route { border-top: 2px solid var(--ink); padding-top: 12px; }
-#triage .route summary { list-style: none; display: flex; align-items: center; gap: 16px; cursor: pointer; }
-#triage .route summary::-webkit-details-marker { display: none; }
-#triage .route summary .to { font-family: var(--mono); font-size: 26px; line-height: 1; }
-#triage .route summary:hover .chip, #triage .route summary:focus-visible .chip { background: var(--pink); color: var(--ink); }
-#triage .route[open] summary .chip { background: var(--pink-deep); color: var(--ink); }
-#triage .route-body { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 4px; }
-#triage .route-body .verdict { font-size: 24px; padding-top: 12px; }
+
+/* triage: the routing walkthrough. Tabs are radio buttons; showing a panel restarts its steps. */
+.tri-head { display: grid; grid-template-columns: 1.6fr 1fr; gap: 64px; align-items: end; }
+.tri-head h2 { font-size: 60px; white-space: nowrap; }
+.tri-head .lede { font-size: 28px; }
+.walk { flex: 1; min-height: 0; }
+.walk .win-body { padding: 20px 28px 24px; gap: 18px; }
+.walk .tabs { display: flex; gap: 40px; }
+.walk .tab { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.walk .tab input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.walk .tab .to { font-family: var(--mono); font-size: 22px; }
+.walk .tab:hover .chip, .walk .tab:focus-within .chip { background: var(--pink); color: var(--ink); }
+.walk .panel { display: none; grid-template-columns: 1.3fr 0.95fr 1.05fr; gap: 28px; font-family: var(--mono); font-size: 20px; line-height: 1.35; }
+.walk:has(.t-a:checked) .p-a, .walk:has(.t-b:checked) .p-b, .walk:has(.t-c:checked) .p-c { display: grid; }
+.walk:has(.t-a:checked) .t-a + .chip, .walk:has(.t-b:checked) .t-b + .chip, .walk:has(.t-c:checked) .t-c + .chip { background: var(--pink-deep); color: var(--ink); }
+.walk .stage-col { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--ink); padding-top: 10px; min-width: 0; }
+.walk .n { font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.walk .pr { font-family: var(--body); font-size: 23px; font-weight: 500; }
+.walk .files { display: grid; grid-template-columns: auto auto 1fr; column-gap: 12px; font-size: 17px; color: var(--ink-soft); }
+.walk .diff { margin: 0; background: var(--ink); color: var(--paper); padding: 10px 12px; font: 16px/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; display: flex; flex-direction: column; }
+.walk .diff .add { color: #9FE0B0; }
+.walk .diff .del { color: var(--pink); }
+.walk .ask { font-family: var(--body); font-size: 21px; }
+.walk .bar { display: grid; grid-template-columns: 70px 1fr 52px; gap: 12px; align-items: center; }
+.walk .bar .k { color: var(--ink-soft); }
+.walk .bar .track { position: relative; height: 18px; background: var(--wash); }
+.walk .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); transform-origin: left; animation: walk-grow 700ms ease-out both; animation-delay: var(--t); }
+.walk .bar.hot .fill { background: var(--pink-deep); }
+.walk .bar .cut { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 3px dashed var(--ink); }
+.walk .bar .v { text-align: right; }
+.walk .rl { display: flex; gap: 10px; font-size: 20px; line-height: 1.35; }
+.walk .rl .m { width: 18px; flex: none; font-weight: 600; }
+.walk .rl.no .m { color: var(--ink-soft); }
+.walk .rl.yes { font-weight: 600; }
+.walk .rl.yes .m { color: var(--pink-deep); }
+.walk .rl.skip { color: var(--mute); }
+.walk .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+.walk .tier { border: 2px solid var(--rule); padding: 6px 8px; display: flex; flex-direction: column; font-size: 15px; color: var(--ink-soft); }
+.walk .tier b { font-family: var(--body); font-size: 18px; color: var(--ink); }
+.walk .tier.on { border-color: var(--ink); background: var(--pink); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.walk .outs { display: flex; flex-wrap: wrap; column-gap: 14px; font-size: 17px; }
+.walk .outs .k { color: var(--ink-soft); width: 100%; }
+.walk .outs .yes { color: var(--ink); }
+.walk .outs .no { color: var(--ink-soft); }
+.walk .step { animation: walk-in 450ms ease-out both; animation-delay: var(--t); }
+.walk .tier.on.step { animation-name: walk-pick; }
+@keyframes walk-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes walk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes walk-pick { from { background: var(--paper); border-color: var(--rule); box-shadow: none; } to { background: var(--pink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } }
+@media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill { animation: none; } }
