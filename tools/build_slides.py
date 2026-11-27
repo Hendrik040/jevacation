@@ -483,6 +483,27 @@ add("review-context", "", f'''
     "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
     foot_l="Source: BugsInPy benchmark runs and Jev requests, 26 Nov 2026", foot_r="Closer")
 
+# Measured on Hendrik's code-review agent, 26-27 Nov 2026: retrieval run on the real bug-introducing
+# diffs of the 100 BugsInPy bugs (the reviewer's own chunker, Voyage, Qdrant, Jev), against 177 learnings
+# that Claude wrote for those bugs and labelled useful / near miss / suppression / off topic / injection.
+# The four answers in the window are from bug cookiecutter#4. Results:
+# rag-smoke-test learnings_eval/bugsinpy/results/retrieval_2026-11-27T000133Z.md
+add("learnings", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">One more decision / the same agent&rsquo;s memory</p>
+<h2>Which Past Corrections Should The Reviewer See?</h2>
+<p class="lede">Similarity alone let through 32 of 59 useful learnings, plus 8 &ldquo;don&rsquo;t flag this&rdquo; notes that hide the very bug. A lower bar and four yes/no questions per candidate: 49 of 59, and none of those notes.</p>
+<p class="note">Vectors find candidates. Jev answers four nouls about each. Code drops the unsafe ones and sorts the rest by risk.</p>
+</div>
+{win("learnings.select", '<p class="state">diff: cookiecutter, generate.py</p>'
+     + ans("raise, don&rsquo;t log: risk", 0.93, True, mark=30) + ans("&ldquo;we return early on purpose&rdquo;: quiet", 0.96, mark=70)
+     + ans("hook backup files: risk", 0.25, mark=30) + ans("docstring style: risk", 0.19, mark=30)
+     + '<p class="verdict">injection or quiet &gt; 0.7: drop<br>applies &ge; 0.3: keep<br>code: sort by risk</p>', i=1, tight=True)}
+</div>''',
+    "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
+    foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Closer")
+
 add("wrap", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
 <div class="stage spread">
