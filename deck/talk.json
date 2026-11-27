@@ -574,6 +574,28 @@
         }
       ]
     },
+    "triage": {
+      "topic": "routing each pull request to the cheapest reviewer model that Jev trusts with it",
+      "points": [
+        {
+          "id": "triage.two-questions",
+          "text": "Jev reads the diff and answers two questions in one request: how deep a review it needs, and whether it touches high-stakes code."
+        },
+        {
+          "id": "triage.cheapest-tier",
+          "text": "Code picks the cheapest model whose chance of needing a deeper review is at most 0.15, and high-stakes code always goes to the top model."
+        },
+        {
+          "id": "triage.result",
+          "text": "On 30 real bugs it sent 6 to Sonnet and 24 to Opus, and found one more bug for a fifth less money than Opus on every pull request."
+        },
+        {
+          "id": "triage.model",
+          "text": "The newer model was the bigger lever: Opus 5.5 alone found more bugs for a sixth of the cost.",
+          "must": false
+        }
+      ]
+    },
     "wrap": {
       "topic": "the wrap: the ask to name one decision before you leave, the repo, and then taking questions",
       "points": [

@@ -463,6 +463,43 @@ add("coderabbit", "", f'''
 </div>''',
     "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]", foot_r="Closer")
 
+# Measured on Hendrik's code-review agent, 26-27 Nov 2026: 30 BugsInPy bugs (10 Opus 4.7 found at low
+# effort, 10 it found only at high or max, 10 it never found), each routed once by shared/routing.py on
+# claude/jev-model-routing (3e69e01) and scored from stored reviews of every tier. The three rows in the
+# window are real routing decisions. Results: code-review-agent, branch bench/model-tiers-pilot-local,
+# bugsinpy_bench/PILOT_REPORT.md and bugsinpy_bench/routing/triage_scores.json
+def route_row(pr, title, tier, rows, verdict, open_=False):
+    """One routed PR in the triage window. A <details> row: a click opens it and closes the others."""
+    o = " open" if open_ else ""
+    return (f'<details class="route" name="route"{o}><summary><span class="chip">{pr}</span>'
+            f'<span class="to">&rarr; {tier}</span></summary>'
+            f'<div class="route-body"><p class="state">{title}</p>{"".join(rows)}'
+            f'<p class="verdict">{verdict}</p></div></details>')
+
+
+add("triage", "", f'''
+<div class="split">
+<div class="col">
+<p class="label">One more decision / the same agent&rsquo;s budget</p>
+<h2>Which Model Should Review This PR?</h2>
+<p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On 30 real bugs it sent 6 to Sonnet and 24 to Opus: 20 bugs found for $24.61, against 19 for $30.67 with Opus 4.7 on every PR.</p>
+<p class="note">Two questions in one request: how deep, and how high the stakes. Code takes the cheapest tier with P(needs deeper) &le; 0.15.</p>
+</div>
+{win("review.route", '<p class="q">Click a PR to see why it went where it did.</p>'
+     + route_row("thefuck#7", "&ldquo;quick fix for #655&rdquo;", "Sonnet 5.5",
+                 [ans("needs deep review", 0.04, mark=15), ans("high stakes", 0.03, mark=50)],
+                 "found the bug for $0.05<br>Opus 4.7 max missed it for $0.94", open_=True)
+     + route_row("keras#3", "&ldquo;Add clone_model&rdquo;", "Opus",
+                 [ans("needs deep review", 0.94, True, mark=15), ans("high stakes", 0.04, mark=50)],
+                 "0.94 deep is far over the 0.15 bar:<br>no cheaper tier is safe")
+     + route_row("black#1", "&ldquo;don&rsquo;t run more than 61 workers on Windows&rdquo;", "Opus",
+                 [ans("needs deep review", 0.30, mark=15), ans("high stakes", 0.90, True, mark=50)],
+                 "worker processes count as concurrency:<br>high stakes sends it to Opus anyway"),
+     i=1, tight=True)}
+</div>''',
+    "One more decision in the same agent: which model reviews a pull request. Today every PR gets the most expensive reviewer. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest tier whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to the top tier regardless. Click through the three rows. thefuck#7 is a small local fix: 0.04 for deep, so it went to Sonnet, which found the bug for five cents; Opus 4.7 at max effort had missed it for 94 cents. keras#3 adds clone_model to the library: Jev puts it at 0.94 deep, far over the bar, so Opus. black#1 changes how many worker processes run on Windows: only 0.30 deep, but 0.90 high-stakes because that is concurrency, so Opus anyway. Across 30 bugs, 6 went to Sonnet and 24 to Opus. With Opus 4.7 max as the senior reviewer that is 20 bugs found for $24.61 against 19 for $30.67 without routing. The bigger lever turned out to be the model: Opus 5.5 at high effort alone found 22 for $4.77, and routing on top of it saves only another 13 percent. [Caveats if asked: 30 bugs, chosen by what Opus 4.7 found in May, so Opus is favoured by design. Two runs of the cheaper models differ by up to four bugs. Jev moved two borderline PRs between tiers on a second pass. Jev's own cost is not included.]",
+    foot_l="Source: BugsInPy pilot, 30 bugs, 26-27 Nov 2026", foot_r="Closer")
+
 add("wrap", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
 <div class="stage spread">

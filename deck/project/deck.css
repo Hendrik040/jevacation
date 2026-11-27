@@ -155,3 +155,11 @@ section.dark .arrow { color: var(--paper); }
 .thumb .p { font-family: var(--mono); font-size: 26px; line-height: 1; }
 .thumb.picked { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
 .thumb.picked .k { color: var(--ink); }
+#triage .route { border-top: 2px solid var(--ink); padding-top: 12px; }
+#triage .route summary { list-style: none; display: flex; align-items: center; gap: 16px; cursor: pointer; }
+#triage .route summary::-webkit-details-marker { display: none; }
+#triage .route summary .to { font-family: var(--mono); font-size: 26px; line-height: 1; }
+#triage .route summary:hover .chip, #triage .route summary:focus-visible .chip { background: var(--pink); color: var(--ink); }
+#triage .route[open] summary .chip { background: var(--pink-deep); color: var(--ink); }
+#triage .route-body { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 4px; }
+#triage .route-body .verdict { font-size: 24px; padding-top: 12px; }
