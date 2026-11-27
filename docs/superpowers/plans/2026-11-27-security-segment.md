@@ -373,10 +373,12 @@ def test_every_moving_part_stands_still_when_asked():
     moving = {name for selector, body in blocks if "animation" in body and "none" not in body
               for name in re.findall(r"\.(sec-[a-z0-9-]+)", selector)}
     assert moving
-    still = [selector for selector, body in blocks if "animation: none" in body]
-    assert any("prefers-reduced-motion" in s for s in still) and any(".jv-mini" in s for s in still)
+    reduced = re.search(r"@media \(prefers-reduced-motion: reduce\) \{([^{}]+)\{\s*animation: none;", sec)
+    mini = [selector for selector, body in blocks if ".jv-mini" in selector and "animation: none" in body]
+    assert reduced and len(mini) == 1
     for name in moving:
-        assert all(name in s for s in still), name
+        assert f".{name}" in reduced.group(1), name
+        assert f".jv-mini .{name}" in mini[0], name
 ```
 
 - [ ] **Step 2: Run them.** Expected: FAIL, `'315 ms'` not in text.

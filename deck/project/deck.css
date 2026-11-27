@@ -205,3 +205,38 @@ section.dark .arrow { color: var(--paper); }
 @keyframes walk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes walk-pick { from { background: var(--paper); border-color: var(--rule); box-shadow: none; } to { background: var(--pink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } }
 @media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill { animation: none; } }
+
+/* The security segment: sec-limit, sec-stream, sec-questions and sec-middle. Motion is CSS only, because
+   the stage page restarts nothing else when a slide is shown. Every base style below is the final state
+   and the keyframes only say where it comes from, so a still of any of these slides reads complete. The
+   two rules at the end of this block hold everything still for reduced motion and in the stage tray's
+   small copies; a new animated class goes into both. */
+.sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
+.sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }
+.sec-dot { position: absolute; top: -9px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--ink); animation: sec-run var(--dur, 5s) linear infinite; animation-delay: var(--t, 0s); }
+@keyframes sec-run { from { left: 0%; } to { left: 100%; } }
+.sec-track { position: relative; height: 4px; background: var(--rule); }
+.sec-pin { position: absolute; top: -8px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--ink); }
+.sec-cut { position: absolute; top: -14px; bottom: -14px; width: 0; border-left: 3px dashed var(--pink-deep); }
+
+.sec-pic { display: flex; flex-direction: column; gap: 36px; }
+.sec-race { display: flex; flex-direction: column; gap: 32px; }
+.sec-lane { display: grid; grid-template-columns: 430px 190px 1fr 220px; align-items: center; column-gap: 28px; }
+.sec-who { display: flex; flex-direction: column; gap: 4px; }
+.sec-name { font-family: var(--mono); font-size: 26px; line-height: 1.2; }
+.sec-time { font-family: var(--display); font-size: 68px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.sec-sub { font-family: var(--mono); font-size: 20px; line-height: 1.3; color: var(--ink-soft); }
+.sec-queue { display: flex; flex-direction: row-reverse; flex-wrap: wrap-reverse; gap: 6px; }
+.sec-q { width: 12px; height: 12px; border-radius: 50%; background: var(--pink-deep); }
+.sec-lane.slow .sec-dot { background: var(--pink-deep); }
+.sec-end { font-family: var(--mono); font-size: 24px; line-height: 1.3; }
+.sec-cost { display: grid; grid-template-columns: 430px 1fr; align-items: center; column-gap: 28px; }
+.sec-bars { display: flex; flex-direction: column; gap: 10px; }
+.sec-cost-row { display: grid; grid-template-columns: 150px 1fr; align-items: center; }
+.sec-money { font-family: var(--mono); font-size: 28px; line-height: 1.2; }
+.sec-bar-track { height: 26px; }
+.sec-bar { height: 100%; background: var(--ink); transform-origin: left; animation: walk-grow 700ms ease-out both; animation-delay: var(--t, 0.6s); }
+.sec-bar.slow { background: var(--pink-deep); }
+
+@media (prefers-reduced-motion: reduce) { .sec-step, .sec-dot, .sec-bar { animation: none; } }
+.jv-mini .sec-step, .jv-mini .sec-dot, .jv-mini .sec-bar { animation: none !important; }

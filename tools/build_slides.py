@@ -407,9 +407,49 @@ def sec_head(label, title, lede):
 <p class="lede">{lede}</p>'''
 
 
+def sec_dots(n, dur):
+    """n dots that loop along a road in `dur` seconds, evenly spread. With motion off they rest at that spread."""
+    out = []
+    for i in range(n):
+        t = dur * i / n
+        out.append(f'<span class="sec-dot" style="--dur:{dur:g}s;--t:{"-" if t else ""}{t:g}s;left:{100 * (i + 0.5) / n:g}%"></span>')
+    return "".join(out)
+
+
+def sec_limit_picture():
+    """The race. Table 4: 315 ms against 2.42 s per decision (7.7 times), $74 against $1,651 per million (22 times).
+    Both lanes carry four dots and the slow ones take 7.7 times as long, so only the speed differs. The queue
+    is not a measurement and the slide says so."""
+    queue = "".join(f'<span class="sec-q sec-step" style="--t:{0.8 + 0.6 * i:.1f}s"></span>' for i in range(10))
+    return f'''<div class="sec-pic">
+<div class="sec-race">
+<div class="sec-lane">
+<div class="sec-who"><p class="sec-name">Jev</p><p class="sec-time">315 ms</p><p class="sec-sub">end to end, including the network</p></div>
+<div class="sec-queue"></div>
+<div class="sec-road">{sec_dots(4, 1.6)}</div>
+<p class="sec-end">keeps up</p>
+</div>
+<div class="sec-lane slow">
+<div class="sec-who"><p class="sec-name">Gemini 3.6 Flash</p><p class="sec-time">2.42 s</p><p class="sec-sub">same flows, same task</p></div>
+<div class="sec-queue">{queue}</div>
+<div class="sec-road">{sec_dots(4, 12.3)}</div>
+<p class="sec-end">falls behind</p>
+</div>
+</div>
+<div class="sec-cost">
+<p class="label">cost per million decisions</p>
+<div class="sec-bars">
+<div class="sec-cost-row"><p class="sec-money">$74</p><div class="sec-bar-track"><div class="sec-bar" style="width:4.5%"></div></div></div>
+<div class="sec-cost-row"><p class="sec-money">$1,651</p><div class="sec-bar-track"><div class="sec-bar slow" style="width:100%"></div></div></div>
+</div>
+</div>
+<p class="note">Accuracy is close. F1: Jev 0.856, Gemini 0.880. The gain is speed and price. The queue is an illustration.</p>
+</div>'''
+
+
 def sec_limit_body():
     return sec_head("Two public projects / the limit", "Too Slow To Watch Every Flow",
-                    "Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.")
+                    "Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.") + "\n" + sec_limit_picture()
 
 def sec_stream_body():
     return sec_head("Two public projects / what NetworkSentinel built", "Jev Sits Beside The Traffic",

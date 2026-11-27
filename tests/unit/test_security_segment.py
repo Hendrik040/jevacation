@@ -100,3 +100,48 @@ def test_the_slides_survive_the_stage_page() -> None:
 
 def test_the_four_parts_fit_the_time_they_were_given() -> None:
     assert sum(len(" ".join(part(sid)["say"]).split()) for sid in SEC) <= 320
+
+
+# --- sec-limit: the race between Jev and a language model ---
+
+
+def test_the_race_shows_the_papers_numbers() -> None:
+    text = slide("sec-limit")["text"]
+    for shown in ("315 ms", "2.42 s", "$74", "$1,651", "Jev 0.856", "Gemini 0.880",
+                  "end to end, including the network", "The queue is an illustration"):
+        assert shown in text, shown
+
+
+def test_the_slow_lane_is_as_much_slower_as_the_paper_measured() -> None:
+    """Table 4 gives 315 ms against 2.42 s, a ratio of 7.7. The dots move at that ratio."""
+    durations = sorted({float(d) for d in re.findall(r"--dur:([\d.]+)s", html("sec-limit"))})
+    assert len(durations) == 2
+    assert 7.6 <= durations[1] / durations[0] <= 7.8
+
+
+def test_the_two_lanes_carry_the_same_number_of_flows() -> None:
+    """Only the speed differs between the lanes. A lane with fewer dots would show a bigger gap than measured."""
+    lanes = html("sec-limit").split('class="sec-lane')[1:]
+    assert [lane.count('class="sec-dot"') for lane in lanes] == [4, 4]
+
+
+def test_the_cost_bars_are_to_scale() -> None:
+    widths = sorted(float(w) for w in re.findall(r'class="sec-bar[^"]*" style="width:([\d.]+)%', html("sec-limit")))
+    assert widths[-1] == 100.0
+    assert 4.3 <= widths[0] <= 4.7  # 74 / 1,651
+
+
+def test_every_moving_part_stands_still_when_asked() -> None:
+    """Reduced motion and the stage tray's small copies get the final state of every animation."""
+    css = (ROOT / "deck" / "project" / "deck.css").read_text()
+    sec = css[css.index(".sec-"):]
+    blocks = re.findall(r"([^{}]+)\{([^{}]*)\}", sec)
+    moving = {name for selector, body in blocks if "animation" in body and "none" not in body
+              for name in re.findall(r"\.(sec-[a-z0-9-]+)", selector)}
+    assert moving
+    reduced = re.search(r"@media \(prefers-reduced-motion: reduce\) \{([^{}]+)\{\s*animation: none;", sec)
+    mini = [selector for selector, body in blocks if ".jv-mini" in selector and "animation: none" in body]
+    assert reduced and len(mini) == 1
+    for name in moving:
+        assert f".{name}" in reduced.group(1), name
+        assert f".jv-mini .{name}" in mini[0], name
