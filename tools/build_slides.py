@@ -482,9 +482,60 @@ def sec_stream_body():
     return sec_head("Two public projects / what NetworkSentinel built", "Jev Sits Beside The Traffic",
                     "Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel.") + "\n" + sec_stream_picture()
 
+def sec_card(marker, kind, name, wording, value, below, t):
+    """One of NetworkSentinel's questions: its type, its id, its wording as written in app/worker.py, and an
+    illustrative answer. `marker` is the class that also marks this answer's variable in the rule."""
+    return (f'<div class="sec-card sec-step" style="--t:{t}">'
+            f'<div class="sec-card-top"><span class="chip {marker}">{kind}</span><span class="sec-id">{name}</span>'
+            f'<span class="sec-val">{value}</span></div>'
+            f'<p class="sec-quote">&ldquo;{wording}&rdquo;</p>{below}</div>')
+
+
+def sec_scale(pin, cut):
+    return f'<div class="sec-track"><span class="sec-cut" style="left:{cut}%"></span><span class="sec-pin" style="left:{pin}%"></span></div>'
+
+
+def sec_questions_picture():
+    """Left: JEV_QUESTIONS, quoted. Right: the alert rule, with ALERT_THRESHOLD_NOUL = 0.85 and
+    ALERT_MIN_SEVERITY = 3 from app/config.py written in. The real code is one expression that sets
+    should_alert; every judged flow is saved either way, so the if and else here are a simplified rendering
+    and the slide says so. The answer values are made up to show the shape, and the slide says that too."""
+    cards = (
+        sec_card("sec-q1", "yes / no &middot; Noul", "is_suspicious",
+                 "Does this network event indicate malicious behavior, exploit activity, unauthorized tunneling, or C2 beaconing?",
+                 "0.91", sec_scale(91, 85), "0.2s")
+        + sec_card("sec-q2", "pick one &middot; Choice", "threat_category",
+                   "Categorize the threat classification of this traffic.", "exploit_attempt 0.84",
+                   '<p class="sec-sub">reconnaissance 0.09 &middot; c2_beacon 0.04 &middot; dns_tunneling 0.02 &middot; benign 0.01</p>', "1.4s")
+        + sec_card("sec-q3", "scale 0&ndash;4 &middot; Score", "severity",
+                   "Rate the operational risk of this network anomaly.", "3.2 &middot; High", sec_scale(80, 75), "2.6s"))
+    sp = "&#160;" * 4
+    code = f'''<p><span class="c"># simplified from app/worker.py</span></p>
+<p><span class="k">if</span> (<span class="sec-q1">is_suspicious</span> &gt;= 0.85</p>
+<p>{sp}<span class="k">and</span> <span class="sec-q3">severity</span> &gt;= 3</p>
+<p>{sp}<span class="k">and</span> <span class="sec-q2">threat_category</span> != "benign"):</p>
+<p>{sp}alert()</p>
+<p><span class="k">else</span>:</p>
+<p>{sp}<span class="k">pass</span>&#160;&#160;<span class="c"># saved, no alert</span></p>
+<p><span class="c"># 0.85 is ALERT_THRESHOLD_NOUL</span></p>
+<p><span class="c"># 3 is ALERT_MIN_SEVERITY</span></p>'''
+    return f'''<div class="sec-pic">
+<div class="split sec-plug">
+<div class="col gap-s">{cards}</div>
+<div class="col gap-s">
+<div class="sec-step" style="--t:3.8s"><div class="win"><div class="win-bar"><span class="chip">alert rule</span></div>
+<div class="code">
+{code}
+</div></div></div>
+<p class="note sec-step" style="--t:4.6s">The model answered. This file decided. Answer values are illustrative.</p>
+</div>
+</div>
+</div>'''
+
+
 def sec_questions_body():
     return sec_head("Two public projects / the question structure", "Three Answers, One If",
-                    "Three questions of three types go out in one call. One if statement reads the answers.")
+                    "Three questions of three types, one call. One if statement reads the answers.") + "\n" + sec_questions_picture()
 
 def sec_middle_body():
     return sec_head("Two public projects / the gap", "One Cut, No Middle",

@@ -165,3 +165,37 @@ def test_the_stream_is_never_drawn_as_blocked() -> None:
     assert body.count('class="sec-dot"') >= 6
     assert body.index("sec-road") < body.index('class="flow')
     assert "nothing is sent" in slide("sec-stream")["text"]
+
+
+# --- sec-questions: three answers plug into one if ---
+
+WORDING = {
+    "is_suspicious": "Does this network event indicate malicious behavior, exploit activity, unauthorized tunneling, or C2 beaconing?",
+    "threat_category": "Categorize the threat classification of this traffic.",
+    "severity": "Rate the operational risk of this network anomaly.",
+}
+"""The `instructions` of JEV_QUESTIONS in NetworkSentinel's app/worker.py, character for character."""
+
+
+def test_the_cards_quote_networksentinel_word_for_word() -> None:
+    text = slide("sec-questions")["text"]
+    for name, wording in WORDING.items():
+        assert name in text and wording in text, name
+
+
+def test_each_answer_is_marked_like_its_variable_in_the_code() -> None:
+    """One marker per question, used exactly twice: on its card and on its variable in the rule."""
+    body = html("sec-questions")
+    code = body[body.index('class="code"'):]
+    for marker, name in (("sec-q1", "is_suspicious"), ("sec-q2", "threat_category"), ("sec-q3", "severity")):
+        assert body.count(marker) == 2, marker
+        assert re.search(rf'class="{marker}"[^>]*>{name}<', code), name
+
+
+def test_the_rule_carries_networksentinels_real_cuts() -> None:
+    """app/config.py: ALERT_THRESHOLD_NOUL = 0.85 and ALERT_MIN_SEVERITY = 3. The if is a simplified rendering."""
+    text = slide("sec-questions")["text"]
+    for shown in ("is_suspicious >= 0.85", "severity >= 3", 'threat_category != "benign"',
+                  "ALERT_THRESHOLD_NOUL", "ALERT_MIN_SEVERITY", "Answer values are illustrative",
+                  "simplified from app/worker.py"):
+        assert shown in text, shown
