@@ -537,9 +537,38 @@ def sec_questions_body():
     return sec_head("Two public projects / the question structure", "Three Answers, One If",
                     "Three questions of three types, one call. One if statement reads the answers.") + "\n" + sec_questions_picture()
 
+def sec_middle_picture():
+    """The alert rule of app/worker.py as a truth table, with the cuts of app/config.py (0.85 and 3). A judged
+    flow is saved whatever the answers are; only the first row sends an alert. The last row is the point: one
+    cut, so 0.84, 0.50 and 0.05 are treated alike."""
+    rows = [("0.85 or more", "3 or more", "not benign", "alert"),
+            ("0.85 or more", "below 3", "any", "saved, no alert"),
+            ("0.85 or more", "3 or more", "benign", "saved, no alert")]
+    cells = lambda row: "".join(f"<span>{cell}</span>" for cell in row)
+    plain_rows = "".join(f'<div class="sec-row">{cells(row)}</div>' for row in rows)
+    pins = "".join(f'<span class="sec-pin" style="left:{left}%"></span><span class="sec-pin-label" style="left:{left}%">{label}</span>'
+                   for left, label in ((5, "0.05 clearly fine"), (50, "0.50 cannot tell"), (84, "0.84 very likely")))
+    return f'''<div class="sec-pic">
+<div class="sec-table">
+<div class="sec-row sec-row-head">{cells(("suspicious", "severity", "kind", "what the code does"))}</div>
+{plain_rows}
+<div class="sec-row hot sec-step" style="--t:1.2s">{cells(("below 0.85", "any", "any", "saved, no alert"))}
+<div class="sec-range"><div class="sec-track"><span class="sec-cut" style="left:85%"></span><span class="sec-cut-label" style="left:85%">the cut, 0.85</span>{pins}</div></div>
+</div>
+</div>
+<div class="sec-change">
+<p class="label">What I would change</p>
+<div class="rules two">
+<div class="rule-label sec-step" style="--t:2.2s"><p class="claim">Give the middle its own outcome: a person, or a slower model.</p></div>
+<div class="rule-label sec-step" style="--t:2.8s"><p class="claim">Ask the four-way or as four yes/no questions in the same call, so code can tell which one fired.</p></div>
+</div>
+</div>
+</div>'''
+
+
 def sec_middle_body():
     return sec_head("Two public projects / the gap", "One Cut, No Middle",
-                    "Everything below the cut is treated the same, whether the model said clearly fine or very likely.")
+                    "Everything below the cut gets the same treatment, clearly fine or very likely.") + "\n" + sec_middle_picture()
 
 
 add("sec-limit", "", sec_limit_body(),

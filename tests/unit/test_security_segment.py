@@ -199,3 +199,37 @@ def test_the_rule_carries_networksentinels_real_cuts() -> None:
                   "ALERT_THRESHOLD_NOUL", "ALERT_MIN_SEVERITY", "Answer values are illustrative",
                   "simplified from app/worker.py"):
         assert shown in text, shown
+
+
+# --- sec-middle: the truth table of the alert rule ---
+
+ROWS = [
+    ("0.85 or more", "3 or more", "not benign", "alert"),
+    ("0.85 or more", "below 3", "any", "saved, no alert"),
+    ("0.85 or more", "3 or more", "benign", "saved, no alert"),
+    ("below 0.85", "any", "any", "saved, no alert"),
+]
+"""Every combination of the three answers and what NetworkSentinel's rule does with it. A judged flow
+is always saved; the alert is sent only when all three conditions hold."""
+
+
+def test_the_table_is_networksentinels_rule_row_by_row() -> None:
+    text = slide("sec-middle")["text"]
+    for row in ROWS:
+        assert " ".join(row) in text, row
+
+
+def test_only_the_row_below_the_cut_is_highlighted_and_it_shows_three_answers() -> None:
+    """The point of the slide: 0.84, 0.50 and 0.05 fall on the same side of one cut at 0.85."""
+    body = html("sec-middle")
+    assert body.count("sec-row hot") == 1
+    hot = body[body.index("sec-row hot"):]
+    for left, label in (("5%", "0.05 clearly fine"), ("50%", "0.50 cannot tell"), ("84%", "0.84 very likely")):
+        assert f'class="sec-pin" style="left:{left}"' in hot and label in hot, label
+    assert 'class="sec-cut" style="left:85%"' in hot
+
+
+def test_the_slide_says_what_hendrik_would_change() -> None:
+    text = slide("sec-middle")["text"]
+    assert "Give the middle its own outcome" in text
+    assert "four yes/no questions" in text

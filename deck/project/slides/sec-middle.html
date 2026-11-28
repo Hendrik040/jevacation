@@ -3,7 +3,23 @@
 <p class="label">Two public projects / the gap</p>
 <h2>One Cut, No Middle</h2>
 </div>
-<p class="lede">Everything below the cut is treated the same, whether the model said clearly fine or very likely.</p>
+<p class="lede">Everything below the cut gets the same treatment, clearly fine or very likely.</p>
+<div class="sec-pic">
+<div class="sec-table">
+<div class="sec-row sec-row-head"><span>suspicious</span><span>severity</span><span>kind</span><span>what the code does</span></div>
+<div class="sec-row"><span>0.85 or more</span><span>3 or more</span><span>not benign</span><span>alert</span></div><div class="sec-row"><span>0.85 or more</span><span>below 3</span><span>any</span><span>saved, no alert</span></div><div class="sec-row"><span>0.85 or more</span><span>3 or more</span><span>benign</span><span>saved, no alert</span></div>
+<div class="sec-row hot sec-step" style="--t:1.2s"><span>below 0.85</span><span>any</span><span>any</span><span>saved, no alert</span>
+<div class="sec-range"><div class="sec-track"><span class="sec-cut" style="left:85%"></span><span class="sec-cut-label" style="left:85%">the cut, 0.85</span><span class="sec-pin" style="left:5%"></span><span class="sec-pin-label" style="left:5%">0.05 clearly fine</span><span class="sec-pin" style="left:50%"></span><span class="sec-pin-label" style="left:50%">0.50 cannot tell</span><span class="sec-pin" style="left:84%"></span><span class="sec-pin-label" style="left:84%">0.84 very likely</span></div></div>
+</div>
+</div>
+<div class="sec-change">
+<p class="label">What I would change</p>
+<div class="rules two">
+<div class="rule-label sec-step" style="--t:2.2s"><p class="claim">Give the middle its own outcome: a person, or a slower model.</p></div>
+<div class="rule-label sec-step" style="--t:2.8s"><p class="claim">Ask the four-way or as four yes/no questions in the same call, so code can tell which one fired.</p></div>
+</div>
+</div>
+</div>
 <p class="foot"><span>Source: NetworkSentinel defaults: ALERT_THRESHOLD_NOUL = 0.85, ALERT_MIN_SEVERITY = 3</span><span>Putting it together</span></p>
 <aside>The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the 0.3 to 0.7 band on the demo slide. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.</aside>
 </section>

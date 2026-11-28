@@ -217,7 +217,7 @@
    "id": "sec-middle",
    "title": "One Cut, No Middle",
    "section": "Putting it together",
-   "text": "Two public projects / the gap One Cut, No Middle Everything below the cut is treated the same, whether the model said clearly fine or very likely.",
+   "text": "Two public projects / the gap One Cut, No Middle Everything below the cut gets the same treatment, clearly fine or very likely. suspicious severity kind what the code does 0.85 or more 3 or more not benign alert 0.85 or more below 3 any saved, no alert 0.85 or more 3 or more benign saved, no alert below 0.85 any any saved, no alert the cut, 0.85 0.05 clearly fine 0.50 cannot tell 0.84 very likely What I would change Give the middle its own outcome: a person, or a slower model. Ask the four-way or as four yes/no questions in the same call, so code can tell which one fired.",
    "notes": "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the 0.3 to 0.7 band on the demo slide. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
    "index": 26
   },
