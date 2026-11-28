@@ -220,7 +220,7 @@ This is built and tested against stand-ins only. It has not been run with a real
 ```
 SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.
 
-Rehearsal: 36 parts, 20 min 34 s of talk at 150 words a minute. Model: simulated.
+Rehearsal: 36 parts, 20 min 36 s of talk at 150 words a minute. Model: simulated.
 
     #   start  slide               lag  cause              ticks    wrong
     1    0:00  cover            +0.0 s  start                 53    0.0 s

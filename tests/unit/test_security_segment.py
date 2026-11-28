@@ -108,7 +108,7 @@ def test_the_four_parts_fit_the_time_they_were_given() -> None:
 def test_the_race_shows_the_papers_numbers() -> None:
     text = slide("sec-limit")["text"]
     for shown in ("315 ms", "2.42 s", "$74", "$1,651", "Jev 0.856", "Gemini 0.880",
-                  "end to end, including the network", "The queue is an illustration"):
+                  "end to end, including the network", "are an illustration"):
         assert shown in text, shown
 
 
@@ -233,3 +233,46 @@ def test_the_slide_says_what_hendrik_would_change() -> None:
     text = slide("sec-middle")["text"]
     assert "Give the middle its own outcome" in text
     assert "four yes/no questions" in text
+
+
+# --- what the review of the whole branch found ---
+
+
+def test_the_race_claims_only_what_was_measured() -> None:
+    """The paper timed single decisions offline. It did not measure a model keeping up with live traffic,
+    so the slide gives the two measured ratios and calls the moving picture an illustration."""
+    text = slide("sec-limit")["text"]
+    for claim in ("keeps up", "falls behind", "cannot keep up"):
+        assert claim not in text, claim
+    for shown in ("7.7 times as long", "22 times the price", "list price", "The lanes and the queue are an illustration"):
+        assert shown in text, shown
+
+
+def test_each_lane_moves_at_the_time_it_shows() -> None:
+    fast, slow = html("sec-limit").split('class="sec-lane')[1:]
+    assert "315 ms" in fast and "--dur:1.6s" in fast and "--dur:12.3s" not in fast
+    assert "2.42 s" in slow and "--dur:12.3s" in slow and "--dur:1.6s" not in slow
+
+
+def test_networksentinel_is_called_a_proof_of_concept_on_the_slide_and_out_loud() -> None:
+    """It follows a slide of measured numbers, and it has none of its own."""
+    assert "proof of concept" in slide("sec-stream")["text"]
+    must = [point["text"] for point in talk("sec-stream")["points"] if point.get("must", True)]
+    assert any("proof of concept" in text for text in must)
+    assert any("proof of concept" in sentence for sentence in part("sec-stream")["say"])
+
+
+def test_code_raises_the_alert_not_jev() -> None:
+    """The lesson of the segment: the model answers and code decides."""
+    for sid in SEC:
+        assert "raises alerts" not in spoken(sid), sid
+
+
+def test_the_illustration_label_does_not_wait_for_an_animation() -> None:
+    note = re.search(r'<p class="note[^"]*"[^>]*>[^<]*Answer values are illustrative', html("sec-questions"))
+    assert note and "sec-step" not in note.group(0)
+
+
+def test_the_notes_point_at_a_slide_that_shows_what_they_say() -> None:
+    """The 0.3 to 0.7 band is explained earlier in the talk; the demo slide shows no numbers."""
+    assert "on the demo slide" not in slide("sec-middle")["notes"]

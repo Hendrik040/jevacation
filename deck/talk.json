@@ -504,11 +504,11 @@
       "points": [
         {
           "id": "sec-stream.filter",
-          "text": "Most traffic is routine, and plain local rules clear it for free before any model is asked."
+          "text": "NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked."
         },
         {
           "id": "sec-stream.beside",
-          "text": "Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it."
+          "text": "Jev sits beside the stream as a side channel, so the traffic never waits for it."
         },
         {
           "id": "sec-stream.one-call",

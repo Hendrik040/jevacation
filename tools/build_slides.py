@@ -418,8 +418,8 @@ def sec_dots(n, dur):
 
 def sec_limit_picture():
     """The race. Table 4: 315 ms against 2.42 s per decision (7.7 times), $74 against $1,651 per million (22 times).
-    Both lanes carry four dots and the slow ones take 7.7 times as long, so only the speed differs. The queue
-    is not a measurement and the slide says so."""
+    Both lanes carry four dots and the slow ones take 7.7 times as long, so only the speed differs. The paper
+    timed single decisions offline, so the moving lanes and the queue are an illustration and the slide says so."""
     queue = "".join(f'<span class="sec-q sec-step" style="--t:{0.8 + 0.6 * i:.1f}s"></span>' for i in range(10))
     return f'''<div class="sec-pic">
 <div class="sec-race">
@@ -427,29 +427,29 @@ def sec_limit_picture():
 <div class="sec-who"><p class="sec-name">Jev</p><p class="sec-time">315 ms</p><p class="sec-sub">end to end, including the network</p></div>
 <div class="sec-queue"></div>
 <div class="sec-road">{sec_dots(4, 1.6)}</div>
-<p class="sec-end">keeps up</p>
+<p class="sec-end"></p>
 </div>
 <div class="sec-lane slow">
 <div class="sec-who"><p class="sec-name">Gemini 3.6 Flash</p><p class="sec-time">2.42 s</p><p class="sec-sub">same flows, same task</p></div>
 <div class="sec-queue">{queue}</div>
 <div class="sec-road">{sec_dots(4, 12.3)}</div>
-<p class="sec-end">falls behind</p>
+<p class="sec-end">7.7 times as long</p>
 </div>
 </div>
 <div class="sec-cost">
-<p class="label">cost per million decisions</p>
+<div class="sec-who"><p class="label">cost per million decisions</p><p class="sec-sub">list price</p></div>
 <div class="sec-bars">
-<div class="sec-cost-row"><p class="sec-money">$74</p><div class="sec-bar-track"><div class="sec-bar" style="width:4.5%"></div></div></div>
-<div class="sec-cost-row"><p class="sec-money">$1,651</p><div class="sec-bar-track"><div class="sec-bar slow" style="width:100%"></div></div></div>
+<div class="sec-cost-row"><p class="sec-money">$74</p><div class="sec-bar-track"><div class="sec-bar" style="width:4.5%"></div></div><p class="sec-end"></p></div>
+<div class="sec-cost-row"><p class="sec-money">$1,651</p><div class="sec-bar-track"><div class="sec-bar slow" style="width:100%"></div></div><p class="sec-end">22 times the price</p></div>
 </div>
 </div>
-<p class="note">Accuracy is close. F1: Jev 0.856, Gemini 0.880. The gain is speed and price. The queue is an illustration.</p>
+<p class="note">Accuracy (F1): Jev 0.856, Gemini 0.880. The lanes and the queue are an illustration.</p>
 </div>'''
 
 
 def sec_limit_body():
     return sec_head("Two public projects / the limit", "Too Slow To Watch Every Flow",
-                    "Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.") + "\n" + sec_limit_picture()
+                    "Coding agents ship faster than review can check, so some checks have to run live. What one decision takes and costs then matters.") + "\n" + sec_limit_picture()
 
 def sec_stream_picture():
     """NetworkSentinel's shape: plain local rules clear routine traffic, one odd flow drops to a side channel,
@@ -475,6 +475,7 @@ def sec_stream_picture():
 {"".join(nodes)}
 </div>
 <p class="note">else: saved, no alert</p>
+<p class="note">NetworkSentinel is a proof of concept. It reports no accuracy figures.</p>
 </div>'''
 
 
@@ -527,7 +528,7 @@ def sec_questions_picture():
 <div class="code">
 {code}
 </div></div></div>
-<p class="note sec-step" style="--t:4.6s">The model answered. This file decided. Answer values are illustrative.</p>
+<p class="note">The model answered. This file decided. Answer values are illustrative.</p>
 </div>
 </div>
 </div>'''
@@ -560,7 +561,7 @@ def sec_middle_picture():
 <p class="label">What I would change</p>
 <div class="rules two">
 <div class="rule-label sec-step" style="--t:2.2s"><p class="claim">Give the middle its own outcome: a person, or a slower model.</p></div>
-<div class="rule-label sec-step" style="--t:2.8s"><p class="claim">Ask the four-way or as four yes/no questions in the same call, so code can tell which one fired.</p></div>
+<div class="rule-label sec-step" style="--t:2.8s"><p class="claim">Ask the first question as four yes/no questions in the same call, so code can tell which one fired.</p></div>
 </div>
 </div>
 </div>'''
@@ -572,11 +573,11 @@ def sec_middle_body():
 
 
 add("sec-limit", "", sec_limit_body(),
-    "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the queue on the slide is an illustration of the measured time per decision, not a measurement.",
+    "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the lanes and the queue on the slide are an illustration of the measured time per decision: the paper timed single decisions offline, not live traffic.",
     foot_l="Source: Jev-IDS, arXiv:2610.01079v1, Tables 2 and 4 (k=1, NSL-KDD)", foot_r=SEC_FOOT)
 
 add("sec-stream", "", sec_stream_body(),
-    "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. Most traffic is routine, and plain local rules clear it for free before any model is asked. Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
+    "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
     foot_l="Source: NetworkSentinel (MIT), app/worker.py and app/config.py", foot_r=SEC_FOOT)
 
 add("sec-questions", "", sec_questions_body(),
@@ -584,7 +585,7 @@ add("sec-questions", "", sec_questions_body(),
     foot_l="Source: NetworkSentinel (MIT), app/worker.py and app/config.py", foot_r=SEC_FOOT)
 
 add("sec-middle", "", sec_middle_body(),
-    "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the 0.3 to 0.7 band on the demo slide. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
+    "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the unsettled middle from earlier in the talk, 0.3 to 0.7. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
     foot_l="Source: NetworkSentinel defaults: ALERT_THRESHOLD_NOUL = 0.85, ALERT_MIN_SEVERITY = 3", foot_r=SEC_FOOT)
 
 add("demo", "dark", f'''

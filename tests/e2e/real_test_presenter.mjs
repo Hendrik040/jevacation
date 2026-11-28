@@ -98,8 +98,8 @@ test("arrow keys, Home and End change the slide at once, the director follows, a
     assert.equal((await stageState(page)).slide, "wrap");
     await waitHealth(director, (h) => h.on_screen === "wrap", 15000, "the director on the last slide");
     await page.keyboard.press("ArrowLeft");
-    assert.equal((await stageState(page)).slide, "coderabbit");
-    await waitHealth(director, (h) => h.on_screen === "coderabbit");
+    assert.equal((await stageState(page)).slide, "triage");
+    await waitHealth(director, (h) => h.on_screen === "triage");
     await page.keyboard.press("Home");
     assert.equal((await stageState(page)).slide, "cover");
     await waitHealth(director, (h) => h.on_screen === "cover");

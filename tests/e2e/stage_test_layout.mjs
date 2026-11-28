@@ -29,7 +29,10 @@ function goTo(page, id) {
     const stage = window.__stage;
     stage.press("Home");
     for (let i = 0; i < 40 && stage.state.slide !== target; i += 1) stage.press("ArrowRight");
-    for (const animation of document.getElementById(target).getAnimations({ subtree: true })) animation.finish();
+    // A looping animation has no end to jump to: finish() throws on it. The dots of the security slides loop.
+    for (const animation of document.getElementById(target).getAnimations({ subtree: true })) {
+      if (Number.isFinite(animation.effect.getComputedTiming().endTime)) animation.finish();
+    }
     return stage.state.slide;
   }, id);
 }

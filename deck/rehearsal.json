@@ -273,8 +273,8 @@
       "slide": "sec-stream",
       "say": [
         "So what did NetworkSentinel build?",
-        "Most traffic is routine, and plain local rules clear it for free before any model is asked.",
-        "Jev sits beside the stream as a side channel and raises alerts, so the traffic never waits for it.",
+        "NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked.",
+        "Jev sits beside the stream as a side channel, so the traffic never waits for it.",
         "For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record."
       ]
     },

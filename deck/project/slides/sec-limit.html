@@ -3,31 +3,31 @@
 <p class="label">Two public projects / the limit</p>
 <h2>Too Slow To Watch Every Flow</h2>
 </div>
-<p class="lede">Coding agents ship faster than review can check. Some checks have to run live, on every flow. A language model cannot keep up.</p>
+<p class="lede">Coding agents ship faster than review can check, so some checks have to run live. What one decision takes and costs then matters.</p>
 <div class="sec-pic">
 <div class="sec-race">
 <div class="sec-lane">
 <div class="sec-who"><p class="sec-name">Jev</p><p class="sec-time">315 ms</p><p class="sec-sub">end to end, including the network</p></div>
 <div class="sec-queue"></div>
 <div class="sec-road"><span class="sec-dot" style="--dur:1.6s;--t:0s;left:12.5%"></span><span class="sec-dot" style="--dur:1.6s;--t:-0.4s;left:37.5%"></span><span class="sec-dot" style="--dur:1.6s;--t:-0.8s;left:62.5%"></span><span class="sec-dot" style="--dur:1.6s;--t:-1.2s;left:87.5%"></span></div>
-<p class="sec-end">keeps up</p>
+<p class="sec-end"></p>
 </div>
 <div class="sec-lane slow">
 <div class="sec-who"><p class="sec-name">Gemini 3.6 Flash</p><p class="sec-time">2.42 s</p><p class="sec-sub">same flows, same task</p></div>
 <div class="sec-queue"><span class="sec-q sec-step" style="--t:0.8s"></span><span class="sec-q sec-step" style="--t:1.4s"></span><span class="sec-q sec-step" style="--t:2.0s"></span><span class="sec-q sec-step" style="--t:2.6s"></span><span class="sec-q sec-step" style="--t:3.2s"></span><span class="sec-q sec-step" style="--t:3.8s"></span><span class="sec-q sec-step" style="--t:4.4s"></span><span class="sec-q sec-step" style="--t:5.0s"></span><span class="sec-q sec-step" style="--t:5.6s"></span><span class="sec-q sec-step" style="--t:6.2s"></span></div>
 <div class="sec-road"><span class="sec-dot" style="--dur:12.3s;--t:0s;left:12.5%"></span><span class="sec-dot" style="--dur:12.3s;--t:-3.075s;left:37.5%"></span><span class="sec-dot" style="--dur:12.3s;--t:-6.15s;left:62.5%"></span><span class="sec-dot" style="--dur:12.3s;--t:-9.225s;left:87.5%"></span></div>
-<p class="sec-end">falls behind</p>
+<p class="sec-end">7.7 times as long</p>
 </div>
 </div>
 <div class="sec-cost">
-<p class="label">cost per million decisions</p>
+<div class="sec-who"><p class="label">cost per million decisions</p><p class="sec-sub">list price</p></div>
 <div class="sec-bars">
-<div class="sec-cost-row"><p class="sec-money">$74</p><div class="sec-bar-track"><div class="sec-bar" style="width:4.5%"></div></div></div>
-<div class="sec-cost-row"><p class="sec-money">$1,651</p><div class="sec-bar-track"><div class="sec-bar slow" style="width:100%"></div></div></div>
+<div class="sec-cost-row"><p class="sec-money">$74</p><div class="sec-bar-track"><div class="sec-bar" style="width:4.5%"></div></div><p class="sec-end"></p></div>
+<div class="sec-cost-row"><p class="sec-money">$1,651</p><div class="sec-bar-track"><div class="sec-bar slow" style="width:100%"></div></div><p class="sec-end">22 times the price</p></div>
 </div>
 </div>
-<p class="note">Accuracy is close. F1: Jev 0.856, Gemini 0.880. The gain is speed and price. The queue is an illustration.</p>
+<p class="note">Accuracy (F1): Jev 0.856, Gemini 0.880. The lanes and the queue are an illustration.</p>
 </div>
 <p class="foot"><span>Source: Jev-IDS, arXiv:2610.01079v1, Tables 2 and 4 (k=1, NSL-KDD)</span><span>Putting it together</span></p>
-<aside>This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the queue on the slide is an illustration of the measured time per decision, not a measurement.</aside>
+<aside>This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the lanes and the queue on the slide are an illustration of the measured time per decision: the paper timed single decisions offline, not live traffic.</aside>
 </section>
