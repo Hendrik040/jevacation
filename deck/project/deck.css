@@ -273,9 +273,9 @@ section.dark .arrow { color: var(--paper); }
 .sec-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; align-items: center; padding: 12px 24px; border-bottom: 2px solid var(--rule); font-family: var(--mono); font-size: 24px; line-height: 1.3; }
 .sec-row-head { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 3px solid var(--ink); }
 .sec-row.hot { margin-top: 10px; background: var(--pink); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); padding-bottom: 50px; }
-.sec-range { grid-column: 1 / -1; margin: 26px 120px 0; }
+.sec-range { grid-column: 1 / -1; margin: 44px 120px 0; }
 .sec-pin-label { position: absolute; top: 18px; transform: translateX(-50%); font-size: 18px; white-space: nowrap; }
-.sec-cut-label { position: absolute; top: -40px; margin-left: 12px; font-size: 18px; white-space: nowrap; }
+.sec-cut-label { position: absolute; top: -34px; margin-left: 10px; font-size: 18px; line-height: 1.3; white-space: nowrap; }
 .sec-row.hot .sec-track { background: var(--ink); }
 .sec-row.hot .sec-cut { border-left-color: var(--ink); }
 .sec-change { display: flex; flex-direction: column; gap: 16px; }
