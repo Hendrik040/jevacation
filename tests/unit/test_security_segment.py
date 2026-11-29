@@ -276,3 +276,72 @@ def test_the_illustration_label_does_not_wait_for_an_animation() -> None:
 def test_the_notes_point_at_a_slide_that_shows_what_they_say() -> None:
     """The 0.3 to 0.7 band is explained earlier in the talk; the demo slide shows no numbers."""
     assert "on the demo slide" not in slide("sec-middle")["notes"]
+
+
+# --- placement, not only presence ---
+
+
+def only(number: str, text: str) -> bool:
+    """True when `number` stands in `text` on its own, not inside a longer number (74, not 174 or 0.74)."""
+    return re.search(rf"(?<![\d.,]){re.escape(number)}(?!\d|[.,]\d)", text) is not None
+
+
+def footer(sid: str) -> str:
+    return re.search(r'<p class="foot">(.*?)</p>', html(sid), re.S).group(1)
+
+
+def test_the_papers_numbers_stand_alone_wherever_they_are_said() -> None:
+    for number in ("315", "2.42", "74", "1,651"):
+        assert only(number, slide("sec-limit")["text"]), number
+        assert only(number, slide("sec-limit")["notes"]), number
+        assert any(only(number, point["text"]) for point in talk("sec-limit")["points"]), number
+        assert any(only(number, sentence) for sentence in part("sec-limit")["say"]), number
+    for number in ("0.856", "0.880"):
+        assert only(number, slide("sec-limit")["text"]) and only(number, slide("sec-limit")["notes"]), number
+
+
+def test_each_cost_bar_carries_its_own_price() -> None:
+    """$74 is the short bar and $1,651 the full one. Swapped bars would show Jev as the expensive one."""
+    rows = html("sec-limit").split('class="sec-cost-row"')[1:]
+    assert len(rows) == 2
+    assert "$74" in rows[0] and 'style="width:4.5%"' in rows[0]
+    assert "$1,651" in rows[1] and 'style="width:100%"' in rows[1]
+
+
+def test_each_card_carries_its_own_marker_and_question() -> None:
+    cards = html("sec-questions").split('class="sec-card sec-step"')[1:]
+    assert len(cards) == 3
+    cards[2] = cards[2][: cards[2].index('class="code"')]
+    for card, (marker, name) in zip(cards, (("sec-q1", "is_suspicious"), ("sec-q2", "threat_category"), ("sec-q3", "severity"))):
+        assert f'class="chip {marker}"' in card and f">{name}<" in card and WORDING[name] in card, name
+
+
+def test_the_cuts_and_the_examples_agree_between_slide_talking_points_and_script() -> None:
+    """0.85 and 3 are NetworkSentinel's defaults, 0.84 and 0.05 the two answers the gap is shown with,
+    and 0.782 to 0.856 the paper's gain from one labelled example per category."""
+    for sid, numbers in (("sec-questions", ("0.85", "3")), ("sec-middle", ("0.85", "0.84", "0.05"))):
+        points = " ".join(point["text"] for point in talk(sid)["points"])
+        script = " ".join(part(sid)["say"])
+        for number in numbers:
+            assert only(number, slide(sid)["text"]), (sid, number)
+            assert only(number, points) and only(number, script), (sid, number)
+    examples = next(point["text"] for point in talk("sec-questions")["points"] if point["id"] == "sec-questions.examples")
+    for number in ("0.782", "0.856"):
+        assert only(number, examples) and only(number, slide("sec-questions")["notes"]), number
+
+
+def test_the_table_rows_are_whole_cells_in_order() -> None:
+    body = html("sec-middle")
+    for row in ROWS:
+        assert "".join(f"<span>{cell}</span>" for cell in row) in body, row
+
+
+def test_nothing_from_the_abstract_is_in_a_topic_or_a_footer() -> None:
+    for sid in SEC:
+        for where in (talk(sid)["topic"], footer(sid)):
+            assert not [word for word in FORBIDDEN if word in where], (sid, where)
+
+
+def test_only_guards_against_a_number_inside_another() -> None:
+    assert only("74", "cost 74 dollars") and only("74", "$74") and only("3", "with 0.85 and 3, so")
+    assert not only("74", "174 dollars") and not only("74", "0.74") and not only("3", "3.2 of 4") and not only("74", "1,274")
