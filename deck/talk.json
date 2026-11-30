@@ -119,15 +119,15 @@
       ]
     },
     "map": {
-      "topic": "the route of the talk as a funnel that starts wide and ends on one thing",
+      "topic": "the route with six stops and one destination, from why it matters to your one decision",
       "points": [
         {
-          "id": "map.funnel",
-          "text": "The talk is a funnel that starts with a wide idea and ends on a single action for the audience."
+          "id": "map.stops",
+          "text": "The route has six stops, from why it matters through the paradigm, seven examples, one chain live and the warnings to one real story."
         },
         {
-          "id": "map.stops",
-          "text": "The route goes from the paradigm through seven quick examples, one live chain and the warnings to one real story.",
+          "id": "map.goal",
+          "text": "The route ends on one destination, your one decision.",
           "must": false
         }
       ]
@@ -266,6 +266,15 @@
         }
       ]
     },
+    "route-3": {
+      "topic": "you are here at stop three: seven examples with one idea each",
+      "points": [
+        {
+          "id": "route-3.here",
+          "text": "We are at stop three of six, seven examples with one idea each."
+        }
+      ]
+    },
     "ex-sorting": {
       "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [
@@ -391,6 +400,15 @@
           "id": "ex-breakdown.cure",
           "text": "Breaking a task down like this is the cure for the bottleneck.",
           "must": false
+        }
+      ]
+    },
+    "route-4": {
+      "topic": "you are here at stop four: one chain running live, with security and the demo",
+      "points": [
+        {
+          "id": "route-4.here",
+          "text": "We are at stop four of six, one chain running live with security and the demo."
         }
       ]
     },
@@ -579,6 +597,15 @@
         }
       ]
     },
+    "route-5": {
+      "topic": "you are here at stop five: the warnings about where not to use it",
+      "points": [
+        {
+          "id": "route-5.here",
+          "text": "We are at stop five of six, the warnings about where not to use it."
+        }
+      ]
+    },
     "not-for": {
       "topic": "where Jev is the wrong tool, such as writing prose, recalling facts, maths, counting and dates",
       "points": [
@@ -634,6 +661,15 @@
           "id": "measure.dashboard",
           "text": "Because every answer is typed, each of these measures is a number you can put on a dashboard.",
           "must": false
+        }
+      ]
+    },
+    "route-6": {
+      "topic": "you are here at stop six: the last stop is a story, one real story",
+      "points": [
+        {
+          "id": "route-6.here",
+          "text": "We are at the last stop, one real story, before your one decision."
         }
       ]
     },

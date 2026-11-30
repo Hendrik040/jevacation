@@ -53,7 +53,7 @@ The key stays in the director. The page in the browser never sees it.
 
 **What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. While a talking point of the slide is still open, the most recent words said on that slide (at most 220) go too, because only those questions read them. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
 
-**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 42 questions and about 4,300 input tokens, and in Q&A mode 71 questions and about 5,400. While someone speaks, the director asks at most every 0.4 seconds (`tick.floor_s` in `settings.toml`), so 45 minutes of speech without a single pause are 6,750 requests: about $1.22 in talk mode and about $1.53 in Q&A mode (`check` prints the amounts to the cent for the deck as it is). Silence sends nothing, so a real session costs less. A larger `tick.floor_s` is cheaper and follows more slowly: at 1.0 the same 45 minutes are about $0.49. The token counts are estimates until `measure` has been run, which prints the same table from the token counts and latencies the API reported.
+**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 46 questions and about 4,700 input tokens, and in Q&A mode 75 questions and about 5,800. While someone speaks, the director asks at most every 0.4 seconds (`tick.floor_s` in `settings.toml`), so 45 minutes of speech without a single pause are 6,750 requests: about $1.33 in talk mode and about $1.64 in Q&A mode (`check` prints the amounts to the cent for the deck as it is). Silence sends nothing, so a real session costs less. A larger `tick.floor_s` is cheaper and follows more slowly: at 1.0 the same 45 minutes are about $0.53. The token counts are estimates until `measure` has been run, which prints the same table from the token counts and latencies the API reported.
 
 ## How one tick works
 
@@ -238,14 +238,14 @@ This is built and tested against stand-ins only. It has not been run with a real
 ```
 SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.
 
-Rehearsal: 36 parts, 20 min 36 s of talk at 150 words a minute. Model: simulated.
+Rehearsal: 40 parts, 20 min 59 s of talk at 150 words a minute. Model: simulated.
 
     #   start  slide               lag  cause              ticks    wrong
-    1    0:00  cover            +0.0 s  start                 53    0.0 s
-    2    0:24  hook             +8.2 s  rule:next_started    107    0.0 s
-    3    1:08  why              +7.0 s  rule:finished         87    0.0 s
+    1    0:00  cover            +0.0 s  start                 44    0.0 s
+    2    0:20  hook             +8.2 s  rule:next_started    107    0.0 s
+    3    1:04  why              +7.4 s  rule:finished         87    0.0 s
     ...
-Followed by rule: 35 of 35 transitions.
+Followed by rule: 39 of 39 transitions.
 No slide was missed.
 No change by rule went to a slide that was neither being spoken nor next.
 Lag of the slides a rule reached: median +5.0 s, worst +14.2 s.
@@ -283,7 +283,7 @@ No test calls TypeSafe. The stand-ins for the API read request bodies the way th
 
 | Path | What it is |
 | --- | --- |
-| `deck/project/` | The slide deck as a Claude Slides artifact: `deck.json`, `deck.css`, `slides/*.html` (36 slides with speaker notes) |
+| `deck/project/` | The slide deck as a Claude Slides artifact: `deck.json`, `deck.css`, `slides/*.html` (40 slides with speaker notes) |
 | `deck/talk.json` | What the director listens for: the topic and the talking points of every slide, the vocabulary, and fixes for misheard words |
 | `deck/blocks.json` | The prepared blocks, headlines and layouts that composed slides are made of |
 | `deck/rehearsal.json` | The written run-through and the audience questions |

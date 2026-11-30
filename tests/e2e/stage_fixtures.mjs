@@ -3,7 +3,7 @@
  *
  * They are built by the REAL protocol module (director/protocol.py), called once through the
  * project's Python, so a test can never drift from the contract by hand-writing a message.
- * The deck is the repository's real outline (36 slides) with a few talking points added, and the
+ * The deck is the repository's real outline (40 slides) with a few talking points added, and the
  * small block library from tests/helpers.py for the composed slide.
  */
 import { execFileSync } from "node:child_process";

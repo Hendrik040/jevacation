@@ -138,22 +138,84 @@ add("you", "", f'''
 <p class="lede">Both of you leave with the same thing: one decision in your own software to hand to Jev.</p>''',
     "Name both groups so each knows the talk is for them. Engineers who read the docs: I will not re-read the reference to you. Newcomers: no prior knowledge needed, every idea comes with a small picture.", foot_r="Opening")
 
-steps = [("What this is", "why a decision model matters", 100),
-         ("The paradigm", "typed answers, not prose", 88),
-         ("Seven thought examples", "one idea each", 76),
-         ("One chain, live", "route, gate, pick", 64),
-         ("Warnings", "", 52),
-         ("One real story", "", 41)]
-bars = "".join(f'<div class="fb in" style="--i:{i};width:{w}%"><span class="t">{t}</span><span class="d">{d}</span></div>'
-               for i, (t, d, w) in enumerate(steps))
-bars += '<div class="fb end in" style="--i:6;width:30%"><span class="t">Your one decision</span></div>'
-add("map", "", f'''
+# The route of the talk: an 8-bit road that climbs in three steps from the bottom left to the goal at the
+# top right, with two stops on each step. The same map opens every part of the talk, with the stop the
+# talk is arriving at lit pink and the road drawn in ink up to it. Everything is in slide pixels.
+STOPS = [  # (title, hint, x, y): the stop's tile sits on the road at (x, y), its label above it
+    ("Why it matters", "speed, price, typed", 160, 830),
+    ("The paradigm", "typed answers, not prose", 450, 830),
+    ("Seven examples", "one idea each", 740, 630),
+    ("One chain, live", "chain, security, demo", 1000, 630),
+    ("Warnings", "when not to use it", 1290, 430),
+    ("One real story", "CodeRabbit", 1540, 430),
+]
+ROAD = [(0, 830), (600, 830), (600, 630), (1160, 630), (1160, 430), (1700, 430)]  # corners, left to right
+GOAL = (1752, 430)
+SUN = (1800, 430)  # the middle of the sun, which rises behind the goal
+
+
+def stepped_half_circle(cx, cy, r, step=16):
+    """The upper half of a circle as a CSS polygon in steps of `step` pixels, like a sprite."""
+    rows = []
+    for dy in range(0, r + 1, step):
+        half = int(round((r * r - dy * dy) ** 0.5 / step)) * step
+        if half:
+            rows.append((dy, half))
+    left = [f"{cx - half}px {cy - dy}px, {cx - half}px {cy - dy - step}px" for dy, half in rows]
+    right = [f"{cx + half}px {cy - dy - step}px, {cx + half}px {cy - dy}px" for dy, half in reversed(rows)]
+    return ", ".join(left + right)
+
+
+def road_length_to(x, y):
+    """How far along ROAD the point (x, y) lies, in pixels. The point must be on the road."""
+    done = 0
+    for (ax, ay), (bx, by) in zip(ROAD, ROAD[1:]):
+        if min(ax, bx) <= x <= max(ax, bx) and min(ay, by) <= y <= max(ay, by):
+            return done + abs(x - ax) + abs(y - ay)
+        done += abs(bx - ax) + abs(by - ay)
+    raise ValueError(f"({x}, {y}) is not on the road")
+
+
+def route_map(here):
+    """The map with stop `here` (1 to 6) lit. Stops before it are passed, stops after it still ahead.
+    The ink part of the road grows from the stop before to this one when the slide comes up."""
+    path = "M " + " L ".join(f"{x} {y}" for x, y in ROAD)
+    hill = ", ".join(f"{x}px {y}px" for x, y in [(0, 1080), *ROAD, (1920, 430), (1920, 1080)])
+    reached = road_length_to(*STOPS[here - 1][2:])
+    grown = reached - (road_length_to(*STOPS[here - 2][2:]) if here > 1 else 0)
+    art = (f'<div class="route-glow" style="clip-path:polygon({stepped_half_circle(*SUN, 190)})"></div>'
+           f'<div class="route-sun" style="clip-path:polygon({stepped_half_circle(*SUN, 130)})"></div>'
+           f'<div class="route-hill" style="clip-path:polygon({hill})"></div>'
+           '<svg class="route-art" viewBox="0 0 1920 1080" aria-hidden="true">'
+           f'<path class="route-road" d="{path}"/>'
+           f'<path class="route-ink in" d="{path}" style="stroke-dasharray:{reached} 99999;--grow:{grown}px"/>'
+           f'<path class="route-lane" d="{path}"/>'
+           '</svg>')
+    tiles = []
+    for n, (title, hint, x, y) in enumerate(STOPS, start=1):
+        state = "passed" if n < here else "here" if n == here else "ahead"
+        pin = '<span class="route-pin">you are here</span>' if n == here else ""
+        tiles.append(f'<div class="route-stop {state} in" style="left:{x}px;top:{y}px;--i:{n}">'
+                     f'<div class="route-label">{pin}<span class="chip">{title}</span><span class="route-hint">{hint}</span></div>'
+                     f'<span class="route-tile">{n}</span></div>')
+    goal = (f'<div class="route-goal in" style="left:{GOAL[0]}px;top:{GOAL[1]}px;--i:7">'
+            '<span class="route-flag"></span><span class="route-goal-name">Your one decision</span></div>')
+    return f'<div class="route">{art}{"".join(tiles)}{goal}</div>'
+
+
+def route(sid, here, title, notes, foot_r):
+    """A slide with the map and stop `here` lit, opening that part of the talk."""
+    add(sid, "", f'''
 <div class="head">
-<p class="label">The route</p>
-<h2>We Start Wide And End On One Thing</h2>
+<p class="label">{"The route" if here == 2 else f"Stop {here} of 6"}</p>
+<h2>{title}</h2>
 </div>
-<div class="funnel">{bars}</div>''',
-    "The talk is a funnel. Wide idea first, then the concept, then quick examples to build intuition, then one chain live, then what to watch out for, then one real story, then a single action for you.", foot_r="Opening")
+{route_map(here)}''', notes, foot_r=foot_r)
+
+
+route("map", 2, "Six Stops, One Destination",
+      "The route of the talk as a road. We have done stop one, why it matters. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "Opening")
 
 # ---------------------------------------------------------------- paradigm
 section("The paradigm")
@@ -272,6 +334,9 @@ add("split", "", f'''
 
 # ---------------------------------------------------------------- examples
 section("Thought examples")
+route("route-3", 3, "Seven Examples, One Idea Each",
+      "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
+      "Thought examples")
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
         "Pattern: Score per item, sort in code. Mine: krackedtools.dev",
@@ -323,6 +388,9 @@ example("ex-breakdown", 7, "Breaking it down", "One Fuzzy Question Becomes Four 
 
 # ---------------------------------------------------------------- together
 section("Putting it together")
+route("route-4", 4, "One Chain, Running Live",
+      "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
+      "Putting it together")
 add("chain", "", f'''
 <div class="head">
 <p class="label">Putting it together</p>
@@ -604,6 +672,9 @@ add("demo", "dark", f'''
 
 # ---------------------------------------------------------------- warnings
 section("Warnings")
+route("route-5", 5, "Where Not To Use It",
+      "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
+      "Warnings")
 def rows(items):
     return '<div class="rows">' + "".join(
         f'<div class="row in" style="--i:{i}"><p class="n">{i+1}</p><h3>{h}</h3><div><p>{p}</p><p class="fix">{f}</p></div></div>'
@@ -646,6 +717,9 @@ add("measure", "", '''
 
 # ---------------------------------------------------------------- closer
 section("Closer")
+route("route-6", 6, "The Last Stop Is A Story",
+      "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
+      "Closer")
 add("coderabbit", "", f'''
 <div class="split">
 <div class="col">

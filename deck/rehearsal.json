@@ -49,12 +49,11 @@
     {
       "slide": "map",
       "say": [
-        "Here's the route for today.",
-        "The talk is a funnel: we start wide and we end on one thing.",
-        "First the wide idea, why a decision model matters. Then the paradigm, typed answers instead of prose.",
-        "After that come seven quick thought examples, one idea each, and one chain that runs live.",
-        "Then the warnings, then one real story.",
-        "And it all narrows down to a single action for you."
+        "Here's the route for today: six stops on one road.",
+        "We've done the first stop, why it matters, and next comes the paradigm.",
+        "Then seven examples, one idea each, and one chain running live.",
+        "Then the warnings, and one real story.",
+        "And the road ends on one destination: your one decision."
       ]
     },
     {
@@ -137,6 +136,14 @@
       ]
     },
     {
+      "slide": "route-3",
+      "say": [
+        "You are here: stop three on the route.",
+        "Seven examples, one idea each.",
+        "Each is small on purpose."
+      ]
+    },
+    {
       "slide": "ex-sorting",
       "say": [
         "Thought example one is sorting.",
@@ -212,6 +219,14 @@
         "One request, four answers, and your rules in code combine them.",
         "Each small question can be tested and debugged alone. So when one of the four is wrong, you know which one, and you fix it without touching the others.",
         "Remember the bottleneck from earlier, thinking in prompts? This is the cure."
+      ]
+    },
+    {
+      "slide": "route-4",
+      "say": [
+        "You are here: stop four on the route.",
+        "One chain running live, with security and the demo.",
+        "Here it comes together."
       ]
     },
     {
@@ -306,6 +321,14 @@
       "pause_s": 2.0
     },
     {
+      "slide": "route-5",
+      "say": [
+        "You are here: stop five on the route.",
+        "The warnings: where not to use it.",
+        "Then we're nearly done."
+      ]
+    },
+    {
       "slide": "not-for",
       "say": [
         "Now the warnings. Where is Jev the wrong tool?",
@@ -335,6 +358,14 @@
         "How fast is it? Latency per call, measured from your own server, not from the brochure.",
         "And how much? Cost per call and per user action. Then compare that with what the rule or the human cost.",
         "Because every answer is typed, each of these is simply a number you can put on a dashboard."
+      ]
+    },
+    {
+      "slide": "route-6",
+      "say": [
+        "You are here: the last stop on the route.",
+        "One real story.",
+        "After it, your one decision."
       ]
     },
     {
@@ -416,27 +447,43 @@
     {
       "ask": "How much text fits in one request to Jev, and does asking many questions in one request save money or save time?",
       "expect_slide": null,
-      "expect_blocks": ["request-limit", "batch-cheaper", "batch-faster"]
+      "expect_blocks": [
+        "request-limit",
+        "batch-cheaper",
+        "batch-faster"
+      ]
     },
     {
       "ask": "Can Jev take audio or video as input, and can Jev write text?",
       "expect_slide": null,
-      "expect_blocks": ["audio", "no-text"]
+      "expect_blocks": [
+        "audio",
+        "no-text"
+      ]
     },
     {
       "ask": "Can Jev's probabilities be trusted, and does the same question get the same answer every time?",
       "expect_slide": null,
-      "expect_blocks": ["calibration", "stability"]
+      "expect_blocks": [
+        "calibration",
+        "stability"
+      ]
     },
     {
       "ask": "Does the order of the options change a Choice, and how exactly does a question to Jev have to be worded?",
       "expect_slide": null,
-      "expect_blocks": ["first-option", "wording"]
+      "expect_blocks": [
+        "first-option",
+        "wording"
+      ]
     },
     {
       "ask": "Which programming languages or SDKs work with Jev, and where in a product should we try Jev first?",
       "expect_slide": null,
-      "expect_blocks": ["sdk", "find-decision"]
+      "expect_blocks": [
+        "sdk",
+        "find-decision"
+      ]
     },
     {
       "ask": "Is there coffee after this session, and which room is the next speaker in?",

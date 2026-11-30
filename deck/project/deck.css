@@ -118,12 +118,38 @@ section.dark .win { box-shadow: 10px 10px 0 var(--pink); }
 .stat .num { font-family: var(--display); font-weight: 500; font-size: 128px; line-height: 0.95; letter-spacing: -0.04em; }
 .stat .what { font-size: 28px; line-height: 1.35; color: var(--ink-soft); }
 
-/* funnel */
-.funnel { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.fb { height: 70px; box-sizing: border-box; background: var(--ink); color: var(--paper); display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; padding: 0 28px; }
-.fb .t { font-family: var(--pixel); font-size: 38px; line-height: 1; white-space: nowrap; }
-.fb .d { font-family: var(--mono); font-size: 24px; line-height: 1; white-space: nowrap; color: var(--mute); }
-.fb.end { background: var(--pink); color: var(--ink); border: 3px solid var(--ink); justify-content: center; }
+/* the route: an 8-bit road up a dithered pink hill to the goal (tools/build_slides.py route_map).
+   Everything sits in slide pixels inside one 1920 by 1080 box. */
+.route { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+.route-hill, .route-sun, .route-glow { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.route-hill { background: repeating-conic-gradient(var(--pink) 0 25%, transparent 0 50%) 0 0 / 8px 8px; opacity: 0.45; }
+.route-glow { background: repeating-conic-gradient(var(--pink) 0 25%, transparent 0 50%) 0 0 / 8px 8px; }
+.route-sun { background: var(--pink); }
+.route-art { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; shape-rendering: crispEdges; }
+.route-road, .route-ink, .route-lane { fill: none; stroke-linejoin: miter; stroke-linecap: butt; }
+.route-road { stroke: var(--mute); stroke-width: 40px; }
+.route-ink { stroke: var(--ink); stroke-width: 40px; }
+.route-ink.in { animation: road-grow 1100ms steps(22) 300ms both; }
+@keyframes road-grow { from { stroke-dashoffset: var(--grow); } to { stroke-dashoffset: 0; } }
+.route-lane { stroke: var(--paper); stroke-width: 4px; stroke-dasharray: 20 20; }
+.route-stop { position: absolute; width: 0; height: 0; }
+.route-tile { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: var(--pixel); font-size: 48px; line-height: 1; background: var(--ink); color: var(--paper); border: 4px solid var(--ink); }
+.route-label { position: absolute; left: 0; bottom: 56px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; white-space: nowrap; }
+.route-label .chip { align-self: center; }
+.route-hint { width: 260px; white-space: normal; text-align: center; font-family: var(--mono); font-size: 22px; line-height: 1.2; color: var(--ink-soft); }
+.route-stop.here .route-tile { background: var(--pink); color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+.route-stop.here .chip { background: var(--pink); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.route-stop.ahead .route-tile { background: var(--paper); color: var(--mute); border-color: var(--mute); }
+.route-stop.ahead .chip { background: var(--paper); color: var(--ink-soft); box-shadow: inset 0 0 0 3px var(--mute); }
+.route-stop.ahead .route-hint { color: var(--mute); }
+.route-pin { position: relative; font-family: var(--mono); font-size: 20px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; background: var(--ink); color: var(--pink); padding: 7px 12px; margin-bottom: 8px; }
+.route-pin::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--ink); }
+.route-goal { position: absolute; width: 0; height: 0; }
+.route-flag { position: absolute; left: -4px; top: -176px; width: 8px; height: 176px; background: var(--ink); }
+/* a checkered finish flag, 16 pixel squares */
+.route-flag::after { content: ""; position: absolute; left: 8px; top: 0; width: 96px; height: 64px; box-sizing: border-box; border: 4px solid var(--ink); background: repeating-conic-gradient(var(--ink) 0 25%, var(--paper) 0 50%) 0 0 / 32px 32px; }
+.route-goal-name { position: absolute; left: 0; top: 40px; transform: translateX(-50%); white-space: nowrap; font-family: var(--pixel); font-size: 40px; line-height: 1; background: var(--ink); color: var(--pink); padding: 6px 14px 8px; }
+@media (prefers-reduced-motion: reduce) { .route-ink.in { animation: none; } }
 
 /* flow */
 .flow { display: flex; flex-direction: row; align-items: center; gap: 20px; }
