@@ -40,6 +40,7 @@ export const HELP_KEYS = [
   ["m", "Microphone on or off"],
   ["/", "Type a line instead of saying it"],
   ["f", "Full screen on or off. Holding Escape also leaves it"],
+  ["a", "Open the audience window (slides only) for the second screen"],
   ["?", "Show or hide this card"],
 ];
 

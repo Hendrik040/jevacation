@@ -19,6 +19,7 @@ import { createTray, parseSection } from "./ui-tray.js";
 import { createLiveWindows } from "./ui-live.js";
 import { connect, socketUrl } from "./ui-socket.js";
 import { createSpeech, speechOptions } from "./ui-speech.js";
+import { AUDIENCE_URL, audienceAllows, isAudience } from "./ui-audience.js";
 
 /** The size every slide is designed at. */
 const FRAME_W = 1920;
@@ -38,6 +39,8 @@ const frame = document.getElementById("jv-frame");
 const slidesBox = document.getElementById("jv-slides");
 const host = document.getElementById("jv-ui");
 const speechSetup = speechOptions(window.location.search);
+/** True in the audience window (`?audience`): only the slide is drawn, see ui-audience.js. */
+const audience = isAudience(window.location.search);
 
 /**
  * An id for this load of the page: at most 64 letters, digits and dashes. It goes out in every hello.
@@ -90,8 +93,9 @@ const state = {
   manual: false,
   detail: "",
   errors: 0,
-  overlay: true,
-  tray: true,
+  audience,
+  overlay: !audience,
+  tray: !audience,
   help: false,
   typing: false,
   typeNote: "",
@@ -121,7 +125,10 @@ const state = {
 const done = new Set();
 
 const ui = createInterface(host, {
-  listen: () => speech.start(),
+  // The audience window never listens: the presenter's page does.
+  listen: () => {
+    if (!audience) speech.start();
+  },
 });
 const tray = createTray(ui.trayBox, host, {
   goto: (id) => navigate("goto", id),
@@ -655,6 +662,8 @@ function typingHasFocus() {
  * While the typing box has the keyboard only Enter (send) and Escape (close) are keys of the page.
  */
 function press(key) {
+  // The audience window takes the slide keys and full screen, nothing that changes the talk.
+  if (audience && !audienceAllows(key)) return false;
   if (typingHasFocus()) {
     if (key === "Enter") {
       sendTyped();
@@ -727,13 +736,18 @@ function press(key) {
       state.help = !state.help;
       render();
       return true;
+    case "a":
+      // The slide-only window for the second screen, as a window of its own that can be dragged
+      // there. A key press is the user gesture that lets the page open it.
+      window.open(AUDIENCE_URL, "jev-audience", "popup,width=1280,height=720");
+      return true;
     default:
       return false;
   }
 }
 
 /** The keys that switch something on or off. Holding one down must not flip it back and forth. */
-const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape", "x"]);
+const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape", "x", "a"]);
 
 function onKeyDown(event) {
   // Combinations belong to the browser (Ctrl+R, Alt+Left ...).
@@ -812,10 +826,11 @@ function view() {
     slide: state.slide,
     done,
     holdLeft: secondsLeft(state.holdUntil),
-    typing: state.typing,
+    // The audience window draws no box and no message: the presenter's page shows them.
+    typing: audience ? false : state.typing,
     typeNote: state.typeNote,
-    help: state.help,
-    fatal: fatalMessage(),
+    help: audience ? false : state.help,
+    fatal: audience ? null : fatalMessage(),
   };
 }
 

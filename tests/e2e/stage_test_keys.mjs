@@ -198,7 +198,7 @@ test("o hides and shows the overlay, t the tray, ? the help card, f full screen,
     await page.keyboard.press("?");
     assert.equal(await hidden(".help"), false);
     const help = await inUi(page, (root) => [...root.querySelectorAll(".help dt")].map((dt) => `${dt.textContent} = ${dt.nextElementSibling.textContent}`));
-    assert.equal(help.length, 14);
+    assert.equal(help.length, 15);
     for (const word of ["PageDown", "PageUp", "Home / End", "Space", "q =", "o =", "t =", "Enter or c", "Escape", "x =", "m =", "/ =", "f =", "? ="]) {
       assert.ok(help.some((line) => line.includes(word)), `the help card must list ${word}`);
     }
