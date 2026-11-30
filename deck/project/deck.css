@@ -102,9 +102,11 @@ section.dark .win { box-shadow: 10px 10px 0 var(--pink); }
 .stage.spread { justify-content: space-between; }
 .blob { position: absolute; right: 48px; bottom: 120px; width: 480px; height: 360px; image-rendering: pixelated; opacity: 0.9; }
 /* The speaker on stage, cut out and dithered like .blob (brand-kit/make-portrait-talk.py), standing on the
-   bottom edge in the right corner. Shown at its own size: the dots are never resampled. The name sits
+   bottom edge in the right corner. Shown at its own size, so at full size the dots are never resampled.
+   Drawn smoothly, not pixelated: a shrunk slide (the review page, a 1280 by 720 projector) would
+   otherwise keep only some of the one-pixel dots and turn the body black or plaid. The name sits
    under the outstretched arm, against the body, above the stage's bottom band (y 939). */
-.portrait { position: absolute; right: 40px; bottom: 0; width: 820px; height: 625px; image-rendering: pixelated; }
+.portrait { position: absolute; right: 40px; bottom: 0; width: 820px; height: 625px; image-rendering: auto; }
 .byline { position: absolute; right: 448px; top: 846px; text-align: right; }
 .byline .name { font-family: var(--display); font-size: 36px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
 .byline .label { margin-top: 6px; font-size: 20px; }
