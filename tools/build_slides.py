@@ -91,7 +91,6 @@ add("cover", "pink", f'''
 <div class="stage" style="justify-content:center">
 <div class="crop" style="width:1210px">
 <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
-<p class="label">jev.talk / Hendrik / [date]</p>
 <h1 style="font-size:150px">Judgment As A Primitive</h1>
 <p class="lede">Ideas, Patterns, and Inspiration for building with Jev</p>
 </div>
