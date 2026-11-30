@@ -81,3 +81,34 @@ test("newNote builds the add payload and drops undefined fields", () => {
   assert.deepEqual(note, { slide: "cover", kind: "pin", slide_title: "Cover", at: { x: 1, y: 2 }, comment: "c" });
   assert.equal("under" in note, false);
 });
+
+// --- final review: no note may be lost by leaving the box or by a long scribble
+
+import { capStroke, keepOnLeave, unsavedWork } from "../../stage/review-core.js";
+
+test("capStroke keeps a stroke at or under the server's 5000 points, ends included", () => {
+  const scribble = Array.from({ length: 40000 }, (_, i) => [(i * 37) % 1900, (i * 53) % 1070]);
+  const kept = capStroke(scribble);
+  assert.ok(kept.length <= 5000 && kept.length >= 2, String(kept.length));
+  assert.deepEqual(kept[0], [0, 0]);
+  assert.deepEqual(kept[kept.length - 1], scribble[scribble.length - 1]);
+  const short = [[0, 0], [10, 0], [20, 0]];
+  assert.deepEqual(capStroke(short), thin(short));
+});
+
+test("keepOnLeave saves a drawing always, and a pin or text change only when something was typed", () => {
+  assert.equal(keepOnLeave({ kind: "stroke" }, ""), true);
+  assert.equal(keepOnLeave({ kind: "pin" }, "  "), false);
+  assert.equal(keepOnLeave({ kind: "pin" }, "a comment"), true);
+  assert.equal(keepOnLeave({ kind: "text", target: { text_now: "Old" } }, "Old"), false);
+  assert.equal(keepOnLeave({ kind: "text", target: { text_now: "Old" } }, "New"), true);
+  assert.equal(keepOnLeave(null, "x"), false);
+});
+
+test("unsavedWork is true while a note is not on disk or is being typed", () => {
+  assert.equal(unsavedWork([], null, ""), false);
+  assert.equal(unsavedWork([{}], null, ""), true);
+  assert.equal(unsavedWork([], { kind: "stroke" }, ""), true);
+  assert.equal(unsavedWork([], { kind: "pin" }, "typed"), true);
+  assert.equal(unsavedWork([], { kind: "pin" }, ""), false);
+});

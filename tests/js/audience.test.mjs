@@ -31,3 +31,37 @@ test("the presenter opens the audience window at /?audience", () => {
   assert.equal(AUDIENCE_URL, "/?audience");
   assert.equal(isAudience(new URL(AUDIENCE_URL, "http://localhost").search), true);
 });
+
+// --- final review: a second `a` must not reload the projector window
+
+import { openAudience } from "../../stage/ui-audience.js";
+
+function fakeOpen(existing) {
+  const calls = [];
+  const open = (url, name, features) => {
+    calls.push([url, name, features]);
+    return existing;
+  };
+  return { open, calls };
+}
+
+test("a second press focuses the audience window that is open, without loading it again", () => {
+  let focused = 0;
+  const win = { closed: false, location: { search: "?audience", href: "http://localhost:8765/?audience" }, focus: () => (focused += 1) };
+  const { open, calls } = fakeOpen(win);
+  assert.equal(openAudience(open), win);
+  assert.equal(win.location.href, "http://localhost:8765/?audience", "the window must not be sent anywhere");
+  assert.equal(focused, 1);
+  assert.deepEqual(calls, [["", "jev-audience", "popup,width=1280,height=720"]], "only an empty url looks the window up");
+});
+
+test("the first press loads the audience page into the new, empty window", () => {
+  const win = { closed: false, location: { search: "", href: "about:blank" }, focus() {} };
+  const { open } = fakeOpen(win);
+  openAudience(open);
+  assert.equal(win.location.href, AUDIENCE_URL);
+});
+
+test("a blocked window is reported as null", () => {
+  assert.equal(openAudience(fakeOpen(null).open), null);
+});

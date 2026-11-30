@@ -14,7 +14,7 @@
  * The slide is drawn in an iframe of this origin with the deck's own stylesheet, so this page's
  * styles and the deck's never meet. Every coordinate is in the 1920 by 1080 slide frame.
  */
-import { FRAME, boxOf, clip, cssPath, newNote, overlaps, slideCounts, thin, toFrame } from "./review-core.js";
+import { FRAME, boxOf, capStroke, clip, cssPath, keepOnLeave, newNote, overlaps, slideCounts, toFrame, unsavedWork } from "./review-core.js";
 import { parseSection } from "./ui-tray.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -197,7 +197,7 @@ function sectionOf(id) {
 
 /** Show a slide (or a removed slide's notes) and read the notes again. */
 async function show(id) {
-  closeEditor();
+  leaveEditor();
   state.slide = id;
   state.hover = null;
   const section = sectionOf(id);
@@ -303,7 +303,7 @@ function pointOf(event) {
 
 function setTool(tool) {
   if (!TOOLS.includes(tool)) return;
-  closeEditor();
+  leaveEditor();
   state.tool = tool;
   state.hover = null;
   render();
@@ -315,10 +315,9 @@ ui.ink.addEventListener("pointerdown", (event) => {
   // Without this the mouse-down that follows moves the focus to the body, away from the box
   // that opens for typing the note.
   event.preventDefault();
-  if (state.pending) {
-    closeEditor();
-    return;
-  }
+  // A note still in the box is saved (or dropped when nothing was typed), and this press goes on
+  // to start the next one: drawing several strokes in a row loses none of them.
+  if (state.pending) leaveEditor();
   const point = pointOf(event);
   if (state.tool === "pin") {
     openEditor({ kind: "pin", at: point, under: underPoint(point) }, event, "Comment");
@@ -355,7 +354,7 @@ ui.ink.addEventListener("pointermove", (event) => {
 
 function endStroke(event) {
   if (!state.drawing) return;
-  const points = thin(state.drawing);
+  const points = capStroke(state.drawing);
   state.drawing = null;
   const box = boxOf(points);
   openEditor({ kind: "stroke", points, box, under: underBox(box) }, event, "Comment on this drawing (optional)");
@@ -383,6 +382,12 @@ function openEditor(pending, event, label, text = "") {
   render();
   ui.editorText.focus();
   ui.editorText.select();
+}
+
+/** Leave the box by doing something else: keep the note when it is worth keeping, else drop it. */
+function leaveEditor() {
+  if (keepOnLeave(state.pending, ui.editorText.value)) saveEditor();
+  else closeEditor();
 }
 
 function closeEditor() {
@@ -656,6 +661,12 @@ ui.showDone.addEventListener("change", () => {
   render();
 });
 window.addEventListener("resize", fit);
+// Closing or reloading the page would lose a note that is not on disk yet: the browser asks first.
+window.addEventListener("beforeunload", (event) => {
+  if (!unsavedWork(state.unsaved, state.pending, ui.editorText.value)) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 window.addEventListener("focus", fetchNotes);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") fetchNotes();

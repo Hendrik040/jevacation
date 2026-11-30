@@ -90,3 +90,35 @@ export function newNote(kind, slide, fields) {
   }
   return note;
 }
+
+/** The most points the server keeps for one stroke (director/review.py MAX_POINTS). */
+export const MAX_STROKE_POINTS = 5000;
+
+/** `thin` with a gap that doubles until the stroke fits the server's limit. Both ends always stay. */
+export function capStroke(points, max = MAX_STROKE_POINTS) {
+  let gap = 4;
+  let kept = thin(points, gap);
+  while (kept.length > max) {
+    gap *= 2;
+    kept = thin(points, gap);
+  }
+  return kept;
+}
+
+/**
+ * Whether a note being typed is saved, rather than dropped, when the presenter clicks elsewhere,
+ * changes the slide or picks another tool. A drawing is the note itself, so it is always kept;
+ * a pin or a text change only when something was typed. Escape and Cancel still drop it.
+ */
+export function keepOnLeave(pending, text) {
+  if (!pending) return false;
+  const typed = String(text ?? "").trim();
+  if (pending.kind === "stroke") return true;
+  if (pending.kind === "text") return Boolean(typed) && typed !== pending.target?.text_now;
+  return Boolean(typed);
+}
+
+/** True while a note is not on disk yet, or is being typed: closing the page would lose it. */
+export function unsavedWork(unsaved, pending, text) {
+  return unsaved.length > 0 || (pending ? pending.kind === "stroke" || Boolean(String(text ?? "").trim()) : false);
+}

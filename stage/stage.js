@@ -19,7 +19,7 @@ import { createTray, parseSection } from "./ui-tray.js";
 import { createLiveWindows } from "./ui-live.js";
 import { connect, socketUrl } from "./ui-socket.js";
 import { createSpeech, speechOptions } from "./ui-speech.js";
-import { AUDIENCE_URL, audienceAllows, isAudience } from "./ui-audience.js";
+import { audienceAllows, isAudience, openAudience } from "./ui-audience.js";
 
 /** The size every slide is designed at. */
 const FRAME_W = 1920;
@@ -738,8 +738,9 @@ function press(key) {
       return true;
     case "a":
       // The slide-only window for the second screen, as a window of its own that can be dragged
-      // there. A key press is the user gesture that lets the page open it.
-      window.open(AUDIENCE_URL, "jev-audience", "popup,width=1280,height=720");
+      // there. A key press is the user gesture that lets the page open it. Pressed again, it only
+      // brings that window forward: loading it again would drop the projector out of full screen.
+      openAudience((...args) => window.open(...args));
       return true;
     default:
       return false;
