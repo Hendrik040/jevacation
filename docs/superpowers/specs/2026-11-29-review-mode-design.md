@@ -185,7 +185,7 @@ part of phase 1; today's stage page is the presenter screen.
   changed.
 - The page's pure logic (hit-testing an element under a point, stroke bounding box, building a
   note) in modules that Node can test without a browser.
-- Browser tests (`tests/e2e`) for the page and for `p` are written but only run once Hendrik
+- Browser tests (`tests/e2e`) for the page and for the audience window are written but only run once Hendrik
   allows the Chromium download; until then the page is checked by hand in the browser pane.
 
 ## Left to the builder
