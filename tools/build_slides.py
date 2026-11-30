@@ -14,11 +14,11 @@ SL = os.path.join(ROOT, "project", "slides")
 SKY = "/_blob/24acbfb62050a8124d27e4433d57a2e9"
 BLOB = "/_blob/9f2471d23ebdb825eac726824566f1b9"
 RAMP = "/_blob/238ce26d548ec39bafcd420feff6aa76"
-PORTRAIT = "/_blob/cb0c45f24197b7a17d504f0f574d3b16"
+PORTRAIT = "/_blob/b6bc01b8344d2898fe9449bfc138c20d"
 
 # Where the published deck's image ids live in this repository, relative to the deck folder.
 ASSETS = {SKY: "assets/sky-wash.jpg", BLOB: "assets/dither-blob.png", RAMP: "assets/dither-ramp.png",
-          PORTRAIT: "assets/portrait-hendrik.png"}
+          PORTRAIT: "assets/portrait-hendrik-talk.png"}
 
 slides = []  # (id, html)
 outline = []  # one entry per slide, for deck/slides.json
@@ -92,7 +92,7 @@ add("cover", "pink", f'''
 <img class="portrait" src="{PORTRAIT}" alt="Hendrik">
 <div class="byline"><p class="name">Hendrik Krack</p><p class="label">Developer Advocate</p></div>
 <div class="stage" style="justify-content:center">
-<div class="crop" style="width:1120px">
+<div class="crop" style="width:1080px; margin-top:-240px">
 <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
 <h1 style="font-size:150px">Judgment As A Primitive</h1>
 <p class="lede">Ideas, Patterns, and Inspiration for building with Jev</p>

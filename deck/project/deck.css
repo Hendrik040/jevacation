@@ -101,9 +101,11 @@ section.dark .win { box-shadow: 10px 10px 0 var(--pink); }
 .stage { position: relative; display: flex; flex-direction: column; gap: 48px; flex: 1; }
 .stage.spread { justify-content: space-between; }
 .blob { position: absolute; right: 48px; bottom: 120px; width: 480px; height: 360px; image-rendering: pixelated; opacity: 0.9; }
-/* The speaker, cut out and dithered like .blob (brand-kit/make-portrait.py). Shown at its own size: the dots are never resampled. */
-.portrait { position: absolute; right: 80px; top: 196px; width: 600px; height: 602px; image-rendering: pixelated; }
-.byline { position: absolute; right: 80px; top: 806px; width: 600px; text-align: center; }
+/* The speaker on stage, cut out and dithered like .blob (brand-kit/make-portrait-talk.py), standing on the
+   bottom edge in the right corner. Shown at its own size: the dots are never resampled. The name sits
+   above the outstretched arm's shoulder. */
+.portrait { position: absolute; right: 40px; bottom: 0; width: 820px; height: 625px; image-rendering: pixelated; }
+.byline { position: absolute; right: 410px; top: 596px; text-align: right; }
 .byline .name { font-family: var(--display); font-size: 44px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
 .byline .label { margin-top: 8px; }
 .ramp { position: absolute; left: 0; bottom: 0; width: 1920px; height: 200px; image-rendering: pixelated; opacity: 0.5; }
