@@ -37,7 +37,7 @@ def plain(markup):
     return re.sub(r"\s+", " ", html_lib.unescape(text)).strip()
 
 
-def add(sid, cls, body, notes, foot_l="Find Your One Decision", foot_r=""):
+def add(sid, cls, body, notes, foot_l="Judgment As A Primitive", foot_r=""):
     c = f' class="{cls}"' if cls else ""
     foot = f'<p class="foot"><span>{foot_l}</span><span>{foot_r}</span></p>\n' if foot_l or foot_r else ""
     slides.append((sid, f'<section id="{sid}"{c}>\n{body.strip()}\n{foot}<aside>{notes.strip()}</aside>\n</section>\n'))
@@ -86,16 +86,16 @@ def example(sid, n, name, title, lede, pattern, window, notes):
 
 # ---------------------------------------------------------------- opening
 section("Opening")
-add("cover", "sky", f'''
-<img class="bg" src="{SKY}" alt="">
-<div class="stage spread">
-<span class="chip">jev.talk</span>
-<h1>Find Your<br>One Decision</h1>
-<div class="duo">
-<div class="rule-label"><p class="label">Building with Jev</p><p class="claim">What I learned wiring TypeSafe's System One model into real software, and where people get stuck.</p></div>
-<div class="rule-label"><p class="label">Hendrik / [date]</p><p class="claim">25 minutes of talk, then your questions.</p></div>
+add("cover", "pink", f'''
+<img class="blob" src="{BLOB}" alt="">
+<div class="stage" style="justify-content:center">
+<div class="crop" style="width:1210px">
+<i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+<p class="label">jev.talk / Hendrik / [date]</p>
+<h1 style="font-size:150px">Judgment As A Primitive</h1>
+<p class="lede">Ideas, Patterns, and Inspiration for building with Jev</p>
 </div>
-</div>''', "Title slide. Say the title out loud twice: it is the line the room should leave with. Then go straight to the hook.", foot_l="")
+</div>''', "Title slide. Say the title, then who you are: what you learned wiring TypeSafe's System One model into real software, and where people get stuck. About 25 minutes of talk, then questions. Then go straight to the hook.", foot_l="")
 
 add("hook", "pink", f'''
 <div class="split wide-left">
@@ -834,6 +834,7 @@ if os.path.exists(index_path):
     with open(index_path, encoding="utf-8") as f:
         index = json.load(f)
     index["order"] = order
+    index["title"] = "Judgment As A Primitive"
     with open(index_path, "w", encoding="utf-8") as f:
         json.dump(index, f, separators=(",", ":"))
 for name in sorted(os.listdir(SL)):

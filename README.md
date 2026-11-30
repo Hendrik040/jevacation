@@ -1,6 +1,6 @@
 # jevacation
 
-**Find Your One Decision** is a talk about building with Jev, TypeSafe AI's System One decision model. This repository holds the slides and the program that shows them: a deck that listens to the presenter the whole time and lets Jev pick the slide.
+**Judgment as a Primitive** is a talk about building with Jev, TypeSafe AI's System One decision model. This repository holds the slides and the program that shows them: a deck that listens to the presenter the whole time and lets Jev pick the slide.
 
 ![The stage page while a run-through is spoken to it. A yellow badge says the answers are simulated.](docs/stage-simulated.png)
 

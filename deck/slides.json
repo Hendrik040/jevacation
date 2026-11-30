@@ -7,10 +7,10 @@
  "slides": [
   {
    "id": "cover",
-   "title": "Find Your One Decision",
+   "title": "Judgment As A Primitive",
    "section": "Opening",
-   "text": "jev.talk Find Your One Decision Building with Jev What I learned wiring TypeSafe's System One model into real software, and where people get stuck. Hendrik / [date] 25 minutes of talk, then your questions.",
-   "notes": "Title slide. Say the title out loud twice: it is the line the room should leave with. Then go straight to the hook.",
+   "text": "jev.talk / Hendrik / [date] Judgment As A Primitive Ideas, Patterns, and Inspiration for building with Jev",
+   "notes": "Title slide. Say the title, then who you are: what you learned wiring TypeSafe's System One model into real software, and where people get stuck. About 25 minutes of talk, then questions. Then go straight to the hook.",
    "index": 0
   },
   {
