@@ -300,11 +300,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
         deck_dir=Path(args.deck),
         deck_payload=payload,
         host=args.host,
-        notes_path=Path("review/notes.json"),
+        notes_path=Path(args.notes),
     )
 
     shown_host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0", "::") else args.host
     print(f"Stage page:  http://{shown_host}:{args.port}/")
+    print(f"Audience:    http://{shown_host}:{args.port}/?audience  (slides only, for the second screen)")
+    print(f"Review page: http://{shown_host}:{args.port}/review  (notes go to {args.notes})")
     print(f"Deck:        {len(deck.slides)} slides, {sum(len(s.points) for s in deck.slides)} talking points, {len(deck.blocks)} blocks")
     if client.simulated:
         if args.simulate:
@@ -439,6 +441,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--simulate", action="store_true", help="never call Jev; use the simulated client")
     serve.add_argument("--record", default=None, help="where to write the recording (default: recordings/<time>.jsonl)")
     serve.add_argument("--no-record", action="store_true", help="do not write a recording")
+    serve.add_argument(
+        "--notes",
+        default="review/notes.json",
+        help="where the review page (/review) keeps its notes (default: review/notes.json)",
+    )
     serve.set_defaults(run=cmd_serve)
 
     check = sub.add_parser("check", help="validate the deck and the settings")

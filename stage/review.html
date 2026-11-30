@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review</title>
+<!--
+  The review page: page through the real slides, pin comments, draw on them, ask for a text
+  change or comment on a slide as a whole. Every note is saved at once to review/notes.json
+  through /api/review/notes (director/review.py), where Claude reads it and answers.
+
+  The slide is drawn in an iframe of this origin, so the deck's global selectors (section, h1,
+  p ...) never reach this page's own toolbar and notes. The drawing layer is an SVG over it, in
+  the same 1920 by 1080 coordinates. This page never opens the director's WebSocket.
+-->
+<link rel="stylesheet" href="/stage/review.css">
+</head>
+<body>
+<header class="bar">
+  <button type="button" id="prev" title="Previous slide (←)">‹</button>
+  <select id="slide-list" aria-label="Slide"></select>
+  <span id="slide-count" class="count"></span>
+  <button type="button" id="next" title="Next slide (→)">›</button>
+  <span class="gap"></span>
+  <div class="tools" role="radiogroup" aria-label="Tool">
+    <button type="button" data-tool="pin" title="Pin a comment on a spot (1)">1 Pin</button>
+    <button type="button" data-tool="pen" title="Draw by hand (2)">2 Pen</button>
+    <button type="button" data-tool="text" title="Ask for a text change (3)">3 Text</button>
+    <button type="button" data-tool="slide" title="Comment on the whole slide (4)">4 Slide note</button>
+  </div>
+  <label class="show-done"><input type="checkbox" id="show-done"> Show done</label>
+</header>
+<main>
+  <div id="stage" class="stage">
+    <div id="frame" class="frame">
+      <iframe id="slide" title="Slide" tabindex="-1"></iframe>
+      <svg id="ink" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+      <p id="gone" class="gone" hidden>This slide is no longer in the deck. Its notes are on the right.</p>
+    </div>
+    <div id="editor" class="editor" hidden>
+      <label id="editor-label" for="editor-text"></label>
+      <textarea id="editor-text" rows="3"></textarea>
+      <input id="editor-why" type="text" placeholder="Why (optional)" hidden>
+      <div class="editor-buttons">
+        <button type="button" id="editor-save">Save</button>
+        <button type="button" id="editor-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <div id="banner" class="banner" hidden></div>
+    <h2 id="notes-title">Notes</h2>
+    <ol id="notes-list"></ol>
+    <form id="slide-note" class="slide-note">
+      <label for="slide-note-text">Note on the whole slide</label>
+      <textarea id="slide-note-text" rows="3" placeholder="Anything about this slide…"></textarea>
+      <button type="submit">Add note</button>
+    </form>
+    <p class="hint">Saved to review/notes.json. Arrows change the slide, 1 to 4 pick a tool, Escape cancels.</p>
+  </aside>
+</main>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="/stage/review.js"></script>
+</body>
+</html>
