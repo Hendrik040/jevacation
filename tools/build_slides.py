@@ -248,7 +248,7 @@ add("you", "", f'''
 # top right, with two stops on each step. The same map opens every part of the talk, with the stop the
 # talk is arriving at lit pink and the road drawn in ink up to it. Everything is in slide pixels.
 STOPS = [  # (title, hint, x, y): the stop's tile sits on the road at (x, y), its label above it
-    ("Why it matters", "speed, price, typed", 160, 830),
+    ("Why Jev", "money in, automation missing", 160, 830),
     ("The paradigm", "typed answers, not prose", 450, 830),
     ("Seven examples", "one idea each", 740, 630),
     ("One chain, live", "chain, security, demo", 1000, 630),
@@ -320,7 +320,7 @@ def route(sid, here, title, notes, foot_r):
 
 
 route("map", 2, "Six Stops, One Destination",
-      "The route of the talk as a road. We have done stop one, why it matters. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
       "Opening")
 
 # ---------------------------------------------------------------- paradigm

@@ -58,8 +58,8 @@
    "id": "map",
    "title": "Six Stops, One Destination",
    "section": "Opening",
-   "text": "The route Six Stops, One Destination Why it matters speed, price, typed 1 you are here The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "The route of the talk as a road. We have done stop one, why it matters. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+   "text": "The route Six Stops, One Destination Why Jev money in, automation missing 1 you are here The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "notes": "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
    "index": 6
   },
   {
@@ -122,7 +122,7 @@
    "id": "route-3",
    "title": "Seven Examples, One Idea Each",
    "section": "Thought examples",
-   "text": "Stop 3 of 6 Seven Examples, One Idea Each Why it matters speed, price, typed 1 The paradigm typed answers, not prose 2 you are here Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 3 of 6 Seven Examples, One Idea Each Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 you are here Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
    "index": 14
   },
@@ -186,7 +186,7 @@
    "id": "route-4",
    "title": "One Chain, Running Live",
    "section": "Putting it together",
-   "text": "Stop 4 of 6 One Chain, Running Live Why it matters speed, price, typed 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
    "index": 22
   },
@@ -266,7 +266,7 @@
    "id": "route-5",
    "title": "Where Not To Use It",
    "section": "Warnings",
-   "text": "Stop 5 of 6 Where Not To Use It Why it matters speed, price, typed 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
    "index": 32
   },
@@ -298,7 +298,7 @@
    "id": "route-6",
    "title": "The Last Stop Is A Story",
    "section": "Closer",
-   "text": "Stop 6 of 6 The Last Stop Is A Story Why it matters speed, price, typed 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
    "index": 36
   },
