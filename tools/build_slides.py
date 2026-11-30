@@ -145,6 +145,10 @@ def money_chart():
         out.append(f'<text class="chart-axis" x="{xs[i]:.0f}" y="590" text-anchor="middle">{year}</text>')
     i20 = YEARS.index(2020)
     out.append(f'<text class="chart-note" x="{xs[i20] + 18:.0f}" y="{gy(GDP_PCT["World"][i20]) + 8:.0f}">COVID</text>')
+    # ChatGPT launched on 30 November 2022: a dashed line through both panels, labelled at the bottom.
+    xc = xs[YEARS.index(2022)] + (xs[1] - xs[0]) * 334 / 365
+    out.append(f'<line class="chart-event in" x1="{xc:.0f}" x2="{xc:.0f}" y1="40" y2="560" style="--i:12"/>'
+               f'<text class="chart-event-label in" x="{xc + 12:.0f}" y="556" style="--i:12">ChatGPT launches, Nov 2022</text>')
     series = [("World", "w", FUNDING_B, fy, lambda v: f"${v / 1000:.2f}T", 0),
               ("United States", "us", FUNDING_B, fy, lambda v: f"${v:.0f}B", 1),
               ("World", "w", GDP_PCT, gy, lambda v: f"{v:.1f}%", 2),
@@ -196,7 +200,7 @@ add("money", "", f'''
 <h2>A Trillion Dollars In. Growth Flat.</h2>
 </div>
 {money_chart()}''',
-    "Start with the money. Since 2013 private investors have put more than a trillion dollars into AI companies, almost 700 billion of it in the US, and last year alone was the biggest jump. Now look underneath: GDP growth, the US and the world, sits where it always sat, around two to three percent. The one big swing is COVID, not AI. So the money arrived, and the growth has not, yet. Something is still missing. Careful with the claim: this is private funding only, so the Big Tech data-centre spending is not even in it; the real number is far bigger. And GDP is slow: electricity took decades to show up in productivity, because factories had to be rebuilt around it first. Say 'not yet', not 'never'.",
+    "Start with the money. Since 2013 private investors have put more than a trillion dollars into AI companies, almost 700 billion of it in the US, and last year alone was the biggest jump. Now look underneath: GDP growth, the US and the world, sits where it always sat, around two to three percent. The one big swing is COVID, not AI. The dashed line is the launch of ChatGPT, November 2022: the start of the boom everyone means when they say AI. Most of the money came after it. So the money arrived, and the growth has not, yet. Something is still missing. Careful with the claim: this is private funding only, so the Big Tech data-centre spending is not even in it; the real number is far bigger. And GDP is slow: electricity took decades to show up in productivity, because factories had to be rebuilt around it first. Say 'not yet', not 'never'.",
     foot_l="Sources: World Bank WDI; Quid via Stanford AI Index 2026 (private funding, 2021 dollars)", foot_r="Opening")
 
 add("automation", "", f'''

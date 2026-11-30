@@ -195,6 +195,8 @@ section.dark .arrow { color: var(--paper); }
 .chart-line.us { stroke: var(--pink-deep); }
 .chart-line.in { animation: chart-draw 1200ms steps(24) both; animation-delay: calc(var(--i, 0) * 120ms); }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chart-event { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 10 8; }
+.chart-event-label { font-size: 20px; fill: var(--ink); }
 .chart-dot.w, .chart-bar.w, .chart-key.w { fill: var(--ink); }
 .chart-dot.us, .chart-bar.us, .chart-key.us { fill: var(--pink-deep); }
 .chart-bar.in { transform-box: fill-box; transform-origin: left center; animation: chart-grow 700ms steps(14) both; animation-delay: calc(var(--i, 0) * 120ms); }
