@@ -112,9 +112,115 @@ add("hook", "pink", f'''
      + '<p class="verdict">rule fired: next &ge; 0.7 on 2 ticks &rarr; show "hook"</p>', i=1, live="answers")}
 </div>''', "Say this up front so the room watches for it during the whole talk. No button, no clicker: the deck listens all the time. The window on the right is an illustration of the live overlay; the numbers are made up for the slide. How it works comes back later, on the slide after speculative fan-out. [Only keep this slide once the voice demo is running. Until then, say the deck WILL be driven this way, or cut it.]", foot_r="Opening")
 
+# The economic case, drawn from ../economic-evidence/chart-data.csv and automation/automation-data.csv
+# (values rounded for drawing; the CSVs name every source and method).
+YEARS = list(range(2013, 2026))
+FUNDING_B = {  # cumulative private AI funding since 2013, billions of constant 2021 US dollars (Quid via Stanford AI Index 2026)
+    "World": [6.0, 17.0, 32.2, 51.6, 80.0, 126.5, 188.2, 265.4, 410.8, 515.4, 608.2, 739.1, 1029.2],
+    "United States": [4.2, 12.2, 22.8, 34.3, 49.8, 72.5, 106.5, 152.8, 239.7, 296.3, 360.7, 455.3, 695.9],
+}
+GDP_PCT = {  # annual real GDP growth, percent (World Bank WDI, November 2026 vintage)
+    "World": [2.89, 3.17, 3.13, 2.79, 3.45, 3.29, 2.68, -2.89, 6.49, 3.44, 2.86, 2.90, 2.92],
+    "United States": [2.12, 2.52, 2.95, 1.82, 2.46, 2.97, 2.58, -2.08, 6.15, 2.52, 2.93, 2.79, 2.16],
+}
+
+
+def money_chart():
+    """Funding on top, GDP growth below, one shared year axis. Lines draw in; World is ink, the US pink."""
+    x0, x1 = 120, 1300
+    xs = [x0 + (x1 - x0) * i / (len(YEARS) - 1) for i in range(len(YEARS))]
+    fy = lambda v: 300 - v / 1100 * 250           # $0 at y 300, $1.1T at y 50
+    gy = lambda v: 470 - v / 7 * 100              # growth 0% at y 470; -3% at 513, 7% at 370
+    out = ['<svg class="chart money-chart" viewBox="0 0 1664 600" role="img" '
+           'aria-label="Cumulative private AI funding rose from 6 billion to over 1 trillion dollars while GDP growth stayed near 2 to 3 percent">']
+    out.append('<text class="chart-title" x="0" y="20">Cumulative private AI funding since 2013</text>')
+    for v, t in [(0, "$0"), (500, "$500B"), (1000, "$1T")]:
+        out.append(f'<line class="chart-grid" x1="{x0}" x2="{x1}" y1="{fy(v):.0f}" y2="{fy(v):.0f}"/>'
+                   f'<text class="chart-axis" x="{x0 - 20}" y="{fy(v) + 7:.0f}" text-anchor="end">{t}</text>')
+    out.append('<text class="chart-title" x="0" y="356">Annual real GDP growth</text>')
+    for v, t in [(-3, "-3%"), (0, "0%"), (3, "3%"), (6, "6%")]:
+        out.append(f'<line class="chart-grid{" zero" if v == 0 else ""}" x1="{x0}" x2="{x1}" y1="{gy(v):.0f}" y2="{gy(v):.0f}"/>'
+                   f'<text class="chart-axis" x="{x0 - 20}" y="{gy(v) + 7:.0f}" text-anchor="end">{t}</text>')
+    for i, year in enumerate(YEARS):
+        out.append(f'<text class="chart-axis" x="{xs[i]:.0f}" y="590" text-anchor="middle">{year}</text>')
+    i20 = YEARS.index(2020)
+    out.append(f'<text class="chart-note" x="{xs[i20] + 18:.0f}" y="{gy(GDP_PCT["World"][i20]) + 8:.0f}">COVID</text>')
+    series = [("World", "w", FUNDING_B, fy, lambda v: f"${v / 1000:.2f}T", 0),
+              ("United States", "us", FUNDING_B, fy, lambda v: f"${v:.0f}B", 1),
+              ("World", "w", GDP_PCT, gy, lambda v: f"{v:.1f}%", 2),
+              ("United States", "us", GDP_PCT, gy, lambda v: f"{v:.1f}%", 3)]
+    for name, cls, data, y, fmt, n in series:
+        pts = " L ".join(f"{x:.0f} {y(v):.0f}" for x, v in zip(xs, data[name]))
+        out.append(f'<path class="chart-line {cls} in" pathLength="1" d="M {pts}" style="--i:{n * 3}"/>')
+        end = data[name][-1]
+        out.append(f'<rect class="chart-dot {cls} in" x="{xs[-1] - 9:.0f}" y="{y(end) - 9:.0f}" width="18" height="18" style="--i:{n * 3 + 8}"/>')
+    # end labels, pushed apart where the two lines end close together
+    labels = [("World", "w", f"${FUNDING_B['World'][-1] / 1000:.2f}T", fy(FUNDING_B["World"][-1])),
+              ("US", "us", f"${FUNDING_B['United States'][-1]:.0f}B", fy(FUNDING_B["United States"][-1])),
+              ("World", "w", f"{GDP_PCT['World'][-1]:.1f}%", gy(GDP_PCT["World"][-1]) - 16),
+              ("US", "us", f"{GDP_PCT['United States'][-1]:.1f}%", gy(GDP_PCT["United States"][-1]) + 22)]
+    for n, (name, cls, val, ly) in enumerate(labels):
+        out.append(f'<text class="chart-end {cls} in" x="{x1 + 36}" y="{ly + 10:.0f}" style="--i:{n * 3 + 9}">'
+                   f'<tspan class="v">{val}</tspan><tspan dx="16">{name}</tspan></text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+# How people used Claude in May 2026 (Anthropic Economic Index, June 2026 release), percent of sampled interactions.
+USE = [("Handed off: do this for me", 82.8, 31.4), ("Learning, iterating or checking", 5.5, 50.0)]
+
+
+def use_chart():
+    """Two pairs of bars: on the API code acts on the answer, in chat a person reads it."""
+    w = 600 / 100  # 600 px for 100%
+    out = ['<svg class="chart use-chart" viewBox="0 0 860 420" role="img" '
+           'aria-label="On the API 83 percent of tasks are handed off; in chat half of conversations are learning, iterating or checking">']
+    for g, (what, api, chat) in enumerate(USE):
+        top = g * 170
+        out.append(f'<text class="chart-title" x="0" y="{top + 24}">{what}</text>')
+        for b, (cls, v) in enumerate([("w", api), ("us", chat)]):
+            y = top + 44 + b * 56
+            out.append(f'<rect class="chart-bar {cls} in" x="0" y="{y}" width="{v * w:.0f}" height="44" style="--i:{g * 2 + b + 2}"/>'
+                       f'<text class="chart-end {cls} in" x="{v * w + 16:.0f}" y="{y + 33}" style="--i:{g * 2 + b + 4}"><tspan class="v">{v:.1f}%</tspan></text>')
+    out.append('<rect class="chart-key w" x="0" y="372" width="24" height="24"/>'
+               '<text class="chart-axis" x="36" y="392">API: code acts on the answer</text>'
+               '<rect class="chart-key us" x="440" y="372" width="24" height="24"/>'
+               '<text class="chart-axis" x="476" y="392">Chat: a person reads it</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+add("money", "", f'''
+<div class="head">
+<p class="label">Why Jev</p>
+<h2>A Trillion Dollars In. Growth Flat.</h2>
+</div>
+{money_chart()}''',
+    "Start with the money. Since 2013 private investors have put more than a trillion dollars into AI companies, almost 700 billion of it in the US, and last year alone was the biggest jump. Now look underneath: GDP growth, the US and the world, sits where it always sat, around two to three percent. The one big swing is COVID, not AI. So the money arrived, and the growth has not, yet. Something is still missing. Careful with the claim: this is private funding only, so the Big Tech data-centre spending is not even in it; the real number is far bigger. And GDP is slow: electricity took decades to show up in productivity, because factories had to be rebuilt around it first. Say 'not yet', not 'never'.",
+    foot_l="Sources: World Bank WDI; Quid via Stanford AI Index 2026 (private funding, 2021 dollars)", foot_r="Opening")
+
+add("automation", "", f'''
+<div class="head">
+<p class="label">Why Jev</p>
+<h2>Where Is All The Automation?</h2>
+</div>
+<div class="auto-grid">
+<div class="col">
+<p class="label">How people used Claude, May 2026</p>
+{use_chart()}
+</div>
+<div class="auto-stats">
+<div class="stat in" style="--i:6"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
+<div class="stat in" style="--i:7"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
+</div>
+</div>
+<p class="lede">Automation already runs on code. AI is barely inside it: too slow, too costly and too wordy to sit at every step.</p>''',
+    "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists: chat keeps a person in every loop. In chat, half of all conversations are a person learning, iterating or checking the answer. On the API, where code calls the model, 83 percent is a task handed off. That is the difference between assist and automate. And assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI, and few new workflows have an LLM step: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the Anthropic data does not see what happened after the answer; the hours are workers' own estimates.",
+    foot_l="Sources: Anthropic Economic Index (Jun 2026); Bick, Blandin & Deming (2026); n8n AI Index, week 45", foot_r="Opening")
+
 add("why", "", '''
 <div class="head">
-<p class="label">Why you should care</p>
+<p class="label">Why Jev</p>
 <h2>A Decision Cheap Enough To Make On Every Event</h2>
 </div>
 <div class="stats">

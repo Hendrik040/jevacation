@@ -85,14 +85,14 @@ def _guard_message(report: RehearsalReport, what: str) -> str:
 
 def test_the_script_covers_every_slide_once_in_deck_order(deck: Deck, script: dict[str, Any]) -> None:
     assert [part["slide"] for part in script["parts"]] == [slide.id for slide in deck.slides]
-    assert len(script["parts"]) == 40
+    assert len(script["parts"]) == 42
 
 
 def test_the_script_has_the_shape_the_task_asks_for(deck: Deck, script: dict[str, Any]) -> None:
     raw = json.loads(SCRIPT.read_text(encoding="utf-8"))
     assert set(raw) == {"wpm", "parts", "qa"} and raw["wpm"] == 150
     minutes = script_duration_s(script) / 60
-    assert 12 <= minutes <= 21
+    assert 12 <= minutes <= 23
     for part in script["parts"]:
         assert 3 <= len(part["say"]) <= 7, part["slide"]
         assert all("[" not in sentence and "]" not in sentence for sentence in part["say"]), part["slide"]
@@ -162,7 +162,7 @@ def test_regression_guard_the_simulated_run_follows_the_whole_talk(run: tuple[Re
         f"worst {report.worst_lag_s:+.1f} s; {report.ticks} requests; "
         f"audience questions as expected: {sum(1 for result in report.qa if result.ok)} of {len(report.qa)}."
     )
-    assert report.followed == report.transitions == 39, _guard_message(
+    assert report.followed == report.transitions == 41, _guard_message(
         report, "Not every transition was followed by rule."
     )
     assert report.missed == (), _guard_message(report, f"Slides were missed: {', '.join(report.missed)}.")

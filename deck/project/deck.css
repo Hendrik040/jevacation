@@ -180,6 +180,34 @@ section.dark .arrow { color: var(--paper); }
 .in { animation: rise 500ms ease-out both; animation-delay: calc(var(--i, 0) * 120ms); }
 .flow .win { flex: 1; align-self: stretch; }
 .stats.words .num { font-size: 100px; white-space: nowrap; }
+
+/* Charts drawn as inline SVG in slide pixels (tools/build_slides.py: money_chart, use_chart). World or
+   API is ink, the US or chat is pink. Lines draw in and bars grow in steps, like the road on the map. */
+.chart { display: block; height: auto; overflow: visible; }
+.money-chart { width: 1664px; }
+.chart text { font-family: var(--mono); }
+.chart-title { font-size: 22px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink); }
+.chart-axis, .chart-note { font-size: 20px; fill: var(--ink-soft); }
+.chart-grid { stroke: var(--rule); stroke-width: 2; }
+.chart-grid.zero { stroke: var(--mute); }
+.chart-line { fill: none; stroke-width: 6; stroke-dasharray: 1; }
+.chart-line.w { stroke: var(--ink); }
+.chart-line.us { stroke: var(--pink-deep); }
+.chart-line.in { animation: chart-draw 1200ms steps(24) both; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.chart-dot.w, .chart-bar.w, .chart-key.w { fill: var(--ink); }
+.chart-dot.us, .chart-bar.us, .chart-key.us { fill: var(--pink-deep); }
+.chart-bar.in { transform-box: fill-box; transform-origin: left center; animation: chart-grow 700ms steps(14) both; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes chart-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.chart-end { font-size: 22px; fill: var(--ink); }
+.chart-end .v { font-family: var(--display); font-weight: 500; font-size: 40px; letter-spacing: -0.02em; }
+.chart-end.us { fill: var(--pink-deep); }
+.auto-grid { display: grid; grid-template-columns: 760px 1fr; gap: 96px; align-items: start; }
+.auto-grid .col { gap: 24px; }
+.use-chart { width: 760px; }
+.auto-stats { display: flex; flex-direction: column; gap: 48px; }
+.auto-stats .num { font-size: 104px; }
+@media (prefers-reduced-motion: reduce) { .chart-line.in, .chart-bar.in { animation: none; } }
 .ans .track { margin-top: 8px; }
 
 /* tray of ready options: the leaders, already rendered */

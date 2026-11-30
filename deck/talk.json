@@ -78,6 +78,50 @@
         }
       ]
     },
+    "money": {
+      "topic": "private AI funding passing a trillion dollars while GDP growth in the US and the world stayed flat",
+      "points": [
+        {
+          "id": "money.trillion",
+          "text": "Private AI funding since 2013 has passed a trillion dollars worldwide, about 700 billion of it in the United States."
+        },
+        {
+          "id": "money.flat-growth",
+          "text": "Real GDP growth in the US and the world stayed around two to three percent; the only big swing was COVID."
+        },
+        {
+          "id": "money.not-yet",
+          "text": "The money arrived but the growth has not yet, so something is still missing."
+        },
+        {
+          "id": "money.caveat",
+          "text": "The funding counts private investment only, so Big Tech spending is not even included.",
+          "must": false
+        }
+      ]
+    },
+    "automation": {
+      "topic": "the missing automation: chat keeps a person in every loop, and few new workflows have an LLM step",
+      "points": [
+        {
+          "id": "automation.assist",
+          "text": "In chat, half of conversations are a person learning, iterating or checking, while on the API most tasks are handed off to code."
+        },
+        {
+          "id": "automation.hours",
+          "text": "Workers say AI saved them about two percent of their work hours, because a person still reads every answer."
+        },
+        {
+          "id": "automation.n8n",
+          "text": "Only about six percent of new n8n workflows contain an LLM step, while most contain a code step."
+        },
+        {
+          "id": "automation.missing",
+          "text": "AI is too slow, too costly and too wordy to sit at every step of automated code.",
+          "must": false
+        }
+      ]
+    },
     "why": {
       "topic": "why to care: the speed and price that make a decision cheap enough to run on every event",
       "points": [

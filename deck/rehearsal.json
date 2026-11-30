@@ -25,9 +25,31 @@
       "pause_s": 1.5
     },
     {
+      "slide": "money",
+      "say": [
+        "So why does Jev exist? Start with the money.",
+        "Since 2013, private investors have put more than a trillion dollars into AI companies, about seven hundred billion of it in the US.",
+        "Now look underneath: GDP growth, in the US and the world, sits where it always sat, around two to three percent.",
+        "The one big swing is COVID, not AI.",
+        "And this is private funding only. The Big Tech data-centre spending isn't even in it.",
+        "So the money arrived, and the growth hasn't. Not yet. Something is still missing."
+      ]
+    },
+    {
+      "slide": "automation",
+      "say": [
+        "Diogo Almeida, TypeSafe's CEO, asks it as a question: where is all the automation?",
+        "Most AI today assists. In chat, half of all conversations are a person learning, iterating, or checking the answer.",
+        "On the API, where code calls the model, more than eighty percent is a task handed off.",
+        "And assisting has a ceiling. Workers say AI saved them about two percent of their hours, because a person still reads every answer.",
+        "Meanwhile the automation that does exist barely uses AI: only six percent of new n8n workflows have an LLM step.",
+        "Automation already runs on code. A chat model is too slow, too costly and too wordy to sit at every step."
+      ]
+    },
+    {
       "slide": "why",
       "say": [
-        "So why should you care? Two reasons: speed and price.",
+        "That is the missing piece, and why Jev exists: judgment fast and cheap enough to live inside code. Two numbers: speed and price.",
         "Most calls come back in about 100 milliseconds, according to TypeSafe.",
         "And it costs about four cents per million input tokens, and output tokens are free. The output is an answer, not text.",
         "Those are vendor numbers, not my own measurements. I'll show you what I measured in the demo later.",

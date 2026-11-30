@@ -308,9 +308,10 @@ async def test_deck_follows_the_real_run_through_by_rule(tmp_path: Path) -> None
         await rig.close()
     assert run.code == 0, run.text
     assert on_screen == "why", run.text
-    assert [(s["slide"], s["cause"]) for s in shows] == [("hook", "rule"), ("why", "rule")], run.text
+    assert [(s["slide"], s["cause"]) for s in shows] == [
+        ("hook", "rule"), ("money", "rule"), ("automation", "rule"), ("why", "rule")], run.text
     assert any(line.startswith('  >> now on "hook": by rule') for line in run.out), run.text
-    assert "Came up by rule: 2 of 2 slides that had to come up." in run.out
+    assert "Came up by rule: 4 of 4 slides that had to come up." in run.out
     assert any(line.startswith("Lag after the first word of the part: median +") for line in run.out)
 
 
@@ -340,7 +341,7 @@ async def test_from_goes_to_the_first_slide_of_the_range_when_the_director_is_el
         await rig.close()
     assert run.code == 0, run.text
     assert [(k["action"], k["slide"]) for k in keys] == [("goto", "why")]
-    assert any('The director shows "cover", neither "hook" (the part before the range) nor "why"' in line
+    assert any('The director shows "cover", neither "automation" (the part before the range) nor "why"' in line
                for line in run.out)
     script = json.loads((DECK / "rehearsal.json").read_text(encoding="utf-8"))
     wanted = [s for part in script["parts"] if part["slide"] in ("why", "you") for s in part["say"]]

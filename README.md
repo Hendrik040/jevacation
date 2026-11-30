@@ -39,7 +39,7 @@ python3 -m venv .venv
 .venv/bin/python -m director speak --to why        # in a second terminal: says the first three parts to that page
 ```
 
-The last command needs no microphone. It says the written run-through to the running director at speaking pace, the way a speech recognizer would deliver it, and prints it like a teleprompter while the deck on the page follows. Without `--to` it speaks the whole talk, which takes about 21 minutes.
+The last command needs no microphone. It says the written run-through to the running director at speaking pace, the way a speech recognizer would deliver it, and prints it like a teleprompter while the deck on the page follows. Without `--to` it speaks the whole talk, which takes about 22 minutes.
 
 On the page, `m` turns the microphone on (Chrome asks for permission once) and `?` lists every key. Without a key the answers come from `SimulatedJev`, which matches words. The page, the terminal, the recording and the rehearsal report all say so, and its numbers are never shown as Jev's. It follows best when you say the words that are on the slides.
 
@@ -233,12 +233,12 @@ This is built and tested against stand-ins only. It has not been run with a real
 
 ## Rehearse, record, replay
 
-`deck/rehearsal.json` is a written run-through of the whole talk, with twelve questions from an audience. `rehearse` speaks it to the director at 150 words a minute on a virtual clock, so 21 minutes of talk take about two seconds with the simulated client.
+`deck/rehearsal.json` is a written run-through of the whole talk, with twelve questions from an audience. `rehearse` speaks it to the director at 150 words a minute on a virtual clock, so 22 minutes of talk take about two seconds with the simulated client.
 
 ```
 SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.
 
-Rehearsal: 40 parts, 20 min 59 s of talk at 150 words a minute. Model: simulated.
+Rehearsal: 42 parts, 22 min 28 s of talk at 150 words a minute. Model: simulated.
 
     #   start  slide               lag  cause              ticks    wrong
     1    0:00  cover            +0.0 s  start                 44    0.0 s
