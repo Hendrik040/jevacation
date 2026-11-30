@@ -469,6 +469,67 @@ add("what-jev", "", f'''
     "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
     foot_l="Wiring idea: Allie Laabs, \"Don't Call It a Decision Model\", TypeSafe blog", foot_r="What Jev is")
 
+# Jev against a traditional LLM. Error rates read off the two charts in Diogo Almeida's post "Introducing
+# System One Models & Jev" (TypeSafe blog, Sep 15, 2026); the post takes the LLM rates from OpenRouter and
+# says Jev's 0% is not measured: schema matching is guaranteed. Times are the post's end-to-end ranges.
+JSON_ERR = [("luna", 0.58), ("terra", 0.58), ("sol", 0.83), ("astra", 1.43), ("gemini 3.1 pro", 1.94),
+            ("gemini 3.8 flash", 3.15), ("opus 5", 5.73), ("fable 5.1", 8.25), ("sonnet 5", 13.2), ("haiku 4.5", 45.5)]
+TOOL_ERR = [("opus 5", 0.67), ("fable 5.1", 1.38), ("haiku 4.5", 1.76), ("sonnet 5", 2.07), ("gemini 3.8 flash", 2.15),
+            ("gemini 3.1 pro", 3.17), ("terra", 5.5), ("luna", 7.67), ("astra", 16.6), ("sol", 17.0)]
+
+
+def versus_strips():
+    """Three rows: every LLM as an ink square on its own scale, Jev in pink."""
+    x0, x1 = 420, 1440
+    out = ['<svg class="chart versus" viewBox="0 0 1664 236" role="img" aria-label="Ten frontier LLMs break 0.6 to 45.5 percent '
+           'of structured outputs and 0.7 to 17 percent of tool calls and answer in 3 to 329 seconds; Jev 0 percent by construction, 0.07 to 0.5 seconds">']
+    rows = [("Broken JSON", "structured output errors", JSON_ERR, 50, "%"),
+            ("Bad tool calls", "tool-call errors", TOOL_ERR, 20, "%")]
+    for r, (name, sub, data, top, unit) in enumerate(rows):
+        y = 24 + r * 84
+        sx = lambda v: x0 + (x1 - x0) * v / top
+        out.append(f'<text class="chart-title" x="0" y="{y}">{name}</text><text class="chart-axis" x="0" y="{y + 28}">{sub}</text>'
+                   f'<line class="chart-grid" x1="{x0}" x2="{x1}" y1="{y}" y2="{y}"/>'
+                   f'<text class="chart-axis" x="{x0}" y="{y + 36}" text-anchor="middle">0%</text>'
+                   f'<text class="chart-axis" x="{x1}" y="{y + 36}" text-anchor="middle">{top}%</text>')
+        for k, (model, v) in enumerate(data):
+            out.append(f'<rect class="chart-dot w in" x="{sx(v) - 8:.0f}" y="{y - 8}" width="16" height="16" style="--i:{r * 4 + k // 3 + 2}"><title>{model} {v}%</title></rect>')
+        lo, hi = data[0], data[-1]
+        out.append(f'<text class="chart-axis" x="{sx(hi[1]):.0f}" y="{y - 18}" text-anchor="end">{hi[0]} {hi[1]:g}%</text>')
+        out.append(f'<rect class="chart-dot us in" x="{x0 - 8}" y="{y - 8}" width="16" height="16" style="--i:{r * 4 + 6}"/>'
+                   f'<text class="chart-end us in" x="{x1 + 60}" y="{y + 10}" style="--i:{r * 4 + 6}"><tspan class="v">0%</tspan><tspan dx="14">Jev</tspan></text>')
+    # answer time on a log scale, 0.05 s to 500 s
+    import math
+    y = 204
+    sx = lambda s: x0 + (x1 - x0) * (math.log10(s) + 1.3) / (math.log10(500) + 1.3)
+    out.append(f'<text class="chart-title" x="0" y="{y}">Answer time</text><text class="chart-axis" x="0" y="{y + 28}">end to end, log scale</text>'
+               f'<line class="chart-grid" x1="{x0}" x2="{x1}" y1="{y}" y2="{y}"/>')
+    for s, t in [(0.1, "0.1 s"), (1, "1 s"), (10, "10 s"), (100, "100 s")]:
+        out.append(f'<text class="chart-axis" x="{sx(s):.0f}" y="{y + 36}" text-anchor="middle">{t}</text>')
+    out.append(f'<rect class="chart-bar w in" x="{sx(3):.0f}" y="{y - 10}" width="{sx(329) - sx(3):.0f}" height="20" style="--i:9"/>'
+               f'<text class="chart-axis" x="{sx(329):.0f}" y="{y - 20}" text-anchor="end">LLMs 3 to 329 s</text>'
+               f'<rect class="chart-bar us in" x="{sx(0.07):.0f}" y="{y - 10}" width="{sx(0.5) - sx(0.07):.0f}" height="20" style="--i:10"/>'
+               f'<text class="chart-end us in" x="{x1 + 60}" y="{y + 10}" style="--i:10"><tspan class="v">0.1 s</tspan><tspan dx="14">Jev</tspan></text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+TOKENS = "Looking at this message, I would say it seems fairly urgent, and most likely about".split()
+llm_tokens = "".join(f'<span class="tok in" style="--i:{k + 2}">{t}</span>' for k, t in enumerate(TOKENS))
+
+add("versus", "", f'''
+<div class="head">
+<p class="label">Jev vs a traditional LLM</p>
+<h2>Built To Answer, Not To Write</h2>
+</div>
+<div class="duo versus-duo">
+{win("llm.generate", f'<p class="toks">{llm_tokens}<span class="tok cursor">&#9608;</span></p><p class="verdict">one token at a time, then parse and retry</p>', tight=True)}
+{win("jev.answer", '<div class="at-once in" style="--i:6">' + ans("urgent", 0.94) + ans("team: billing", 0.88, True) + '</div><p class="verdict">one pass, all at once, only your types</p>', tight=True)}
+</div>
+{versus_strips()}''',
+    "Why Jev and not just a cheaper LLM? Look at how each one answers. An LLM writes: one token at a time, each waiting for the last, and only then can your code parse it, validate it and retry when it breaks. Jev answers every question in one pass, and the answer can only be one of the types you defined. The rows are from TypeSafe's launch post. Across ten frontier models, between 0.6 and 45 percent of structured outputs break the schema, and between 0.7 and 17 percent of tool calls are wrong. For a chat that is an annoyance; three layers deep in an automated chain it is a deal-breaker. Jev's zero is by construction, not measured: it cannot answer outside the schema. That does not mean every judgment is right, only that the type always is. Speed: frontier models take seconds to minutes end to end, Jev 70 to 500 milliseconds. Be fair if asked: the LLM numbers come from OpenRouter, which the post itself says is biased; these are vendor numbers.",
+    foot_l="Source: TypeSafe blog, \"Introducing System One Models & Jev\"; vendor numbers", foot_r="What Jev is")
+
 add("paradigm", "", f'''
 <div class="head">
 <p class="label">The paradigm</p>

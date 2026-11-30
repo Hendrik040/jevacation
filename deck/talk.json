@@ -198,6 +198,28 @@
         }
       ]
     },
+    "versus": {
+      "topic": "Jev vs a traditional LLM: one token at a time, broken JSON, bad tool calls and answer time",
+      "points": [
+        {
+          "id": "versus.tokens",
+          "text": "An LLM writes one token at a time, and code has to parse, validate and retry its reply."
+        },
+        {
+          "id": "versus.one-pass",
+          "text": "Jev answers every question in one pass, only in the types you defined."
+        },
+        {
+          "id": "versus.errors",
+          "text": "Across ten frontier models, up to 45 percent of structured outputs break the schema and up to 17 percent of tool calls are wrong, while Jev's zero is by construction."
+        },
+        {
+          "id": "versus.time",
+          "text": "Frontier models take seconds to minutes end to end, Jev 70 to 500 milliseconds.",
+          "must": false
+        }
+      ]
+    },
     "paradigm": {
       "topic": "the paradigm: an LLM writes a string you have to parse, Jev gives a value code can branch on",
       "points": [

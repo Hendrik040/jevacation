@@ -381,3 +381,15 @@ section.dark .arrow { color: var(--paper); }
 
 @media (prefers-reduced-motion: reduce) { .sec-step, .sec-dot, .sec-bar, .sec-odd { animation: none; } }
 .jv-mini .sec-step, .jv-mini .sec-dot, .jv-mini .sec-bar, .jv-mini .sec-odd { animation: none !important; }
+
+/* Jev vs a traditional LLM (tools/build_slides.py: versus). The LLM window types its reply token by
+   token; the Jev window shows every answer at once. The rows below reuse the chart styles. */
+.versus { width: 1664px; }
+.toks { font-family: var(--mono); font-size: 24px; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 0 11px; min-height: 72px; }
+.versus-duo .win-body { gap: 12px; }
+.tok.in { animation: tok-in 1ms steps(1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+@keyframes tok-in { from { opacity: 0; } to { opacity: 1; } }
+.tok.cursor { animation: tok-blink 1s steps(1) infinite; color: var(--pink-deep); }
+@keyframes tok-blink { 50% { opacity: 0; } }
+.at-once.in { animation: tok-in 1ms steps(1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+@media (prefers-reduced-motion: reduce) { .tok.in, .at-once.in, .tok.cursor { animation: none; } }

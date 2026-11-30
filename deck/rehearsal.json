@@ -89,6 +89,15 @@
       ]
     },
     {
+      "slide": "versus",
+      "say": [
+        "Why not just a cheaper LLM? Look at how each one answers.",
+        "An LLM writes one token at a time; only then can your code parse it and retry.",
+        "Jev answers every question in one pass, and only in the types you defined.",
+        "Across ten frontier models, up to 45 percent of structured outputs break, and up to 17 percent of tool calls. Jev's zero is by construction, and it answers in milliseconds."
+      ]
+    },
+    {
       "slide": "paradigm",
       "say": [
         "So, the paradigm. Hand the same input to two kinds of model.",
