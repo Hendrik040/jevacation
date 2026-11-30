@@ -170,6 +170,7 @@ Every `python -m director` command takes `--deck` and `--settings`. The benchmar
 | m | Microphone on or off |
 | / | Type a line instead of saying it. PageDown and PageUp still change the slide while the box is open, so a clicker keeps working |
 | f | Full screen on or off. Holding Escape also leaves it |
+| a | Open the audience window (slides only) for the second screen |
 | ? | Show or hide the list of keys |
 
 The slide keys act on the page directly, so they keep working when the director or the network is down. While the director is away the page says so, and dims the last answers, because they are about a moment that has passed. Reloading the page in the middle of a talk is safe: the director sends the slide, the mode and the last tick again and goes on listening. That holds while a composed slide is up too: the page draws it again over the deck slide it was shown on, and the slide keys move from there. A slide change that arrives while the page is still loading the deck is kept and applied as soon as the slides are drawn. A page that loses its connection in the middle of a sentence goes on with that sentence when it is back, so nothing is heard twice. Speaker notes are cut out before anything is served, because the room sees this page.
@@ -188,6 +189,23 @@ Speech-to-text has two engines behind one adapter (`stage/stt/`):
 
 - `http://localhost:8765/` uses Chrome's built-in recognition. The deck's vocabulary is handed to it as phrases to expect, and `deck/talk.json` lists fixes for words it mishears, such as "Jeff" for Jev.
 - `http://localhost:8765/?stt=whisper` uses a local [WhisperLiveKit](https://github.com/QuentinFuxa/WhisperLiveKit) server at `ws://localhost:8000/asr`, started with `wlk --model base.en --language en --pcm-input --port 8000`. That server is a separate install, described under "Which speech engine" below. `?whisper=ws://host:port/asr` points the page at another address.
+
+### Two screens
+
+On two screens, the projector shows the audience window and the laptop keeps the stage page. Press `a` on the stage page (or open `http://localhost:8765/?audience`), drag the new window to the projector and press `f` there. The audience window draws only the slide: no bands, badges, boxes or messages, and it never turns the microphone on. The director sends every slide change to every open page, so both windows show the same slide, and a composed slide reaches the projector when it is accepted on the laptop. In the audience window only the slide keys and `f` work, so a clicker moves the talk whichever window has the focus. Pause, Q&A, the composed slide, typing and the microphone stay on the laptop, with every warning.
+
+### Reviewing the deck
+
+`http://localhost:8765/review` shows the slides one at a time, as they are on disk now (rebuild the slides, reload the page), with four tools:
+
+| Tool | Key | What it leaves |
+| --- | --- | --- |
+| Pin | 1 | A comment on a spot. It records the text under the spot. |
+| Pen | 2 | A drawing, with a comment if you like. It records the texts it covers. |
+| Text | 3 | "This text becomes that": click a piece of text and type what it should say. |
+| Slide note | 4 | A comment on the slide as a whole. |
+
+Every note is saved at once to `review/notes.json` (`serve --notes FILE` puts it elsewhere), with the slide, the spot in the 1920 by 1080 frame and the text under it, so a change request lands on the right thing even after the layout moved. The slides are never written: Claude reads the file, changes `tools/build_slides.py` or the deck's other sources, marks the note `done` with a one-line `reply`, and the page shows that the next time it gets the focus. A note that could not be saved stays on the page with a Retry. The review page never opens the director's WebSocket, so it cannot move the talk.
 
 ### Which speech engine
 
@@ -257,7 +275,7 @@ Recordings hold what was said, so the `recordings/` folder is git-ignored.
 cd tests/e2e && npm install && npx playwright install chromium && npm test   # browser tests, about two minutes
 ```
 
-The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay, the rehearsal, the benchmark and the command line. The browser tests come in three kinds. Most drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. Eighteen (`real_test_*.mjs`) start the real director with the simulated client and drive it the way a presenter's page would: speech at speaking pace, keys while speech is flowing, a reload in the middle of a talk, a connection lost in the middle of a sentence, a director that stops and comes back. Twelve test the benchmark page, one of them against the real benchmark server. They run on [Playwright](https://playwright.dev) with Chromium: `npm install` brings Playwright, and `npx playwright install chromium` downloads the browser it drives, once.
+The Python tests cover the window, the questions, the rules (as tables, and as properties checked against a second, independent reading of the rules), the loop on a virtual clock, the server over real sockets, the recorder, the replay, the rehearsal, the benchmark, the review page's notes and the command line. `tests/integration/test_js.py` also runs the page logic in `tests/js/` with Node, when Node is installed. The browser tests come in three kinds. Most drive the real stage page in Chromium against a mock director, and the two speech adapters against a fake recognizer and a stand-in for the WhisperLiveKit server. Nineteen (`real_test_*.mjs`) start the real director with the simulated client and drive it the way a presenter's page would: speech at speaking pace, keys while speech is flowing, a reload in the middle of a talk, a connection lost in the middle of a sentence, a director that stops and comes back, and the review page saving its notes. Twelve test the benchmark page, one of them against the real benchmark server. They run on [Playwright](https://playwright.dev) with Chromium: `npm install` brings Playwright, and `npx playwright install chromium` downloads the browser it drives, once.
 
 No test calls TypeSafe. The stand-ins for the API read request bodies the way the server would, including the compression the SDK applies to larger bodies.
 
@@ -286,11 +304,12 @@ The two picture scripts use the Playwright that the browser tests install, which
 
 | Path | What it is |
 | --- | --- |
-| `director/` | The local server: `window.py`, `questions.py`, `rules.py`, `loop.py`, `server.py`, `jev.py`, `composer.py`, `recorder.py`, `replay.py`, `rehearse.py`, `speak.py`, `measure.py` |
+| `director/` | The local server: `window.py`, `questions.py`, `rules.py`, `loop.py`, `server.py`, `jev.py`, `composer.py`, `recorder.py`, `replay.py`, `rehearse.py`, `speak.py`, `measure.py`, and `review.py` for the review page's notes |
 | `director/bench/` | The speech-to-text benchmark: its server, a Whisper client, the Chrome launcher and the scoring |
-| `stage/` | The page the room sees: the slide, the overlay, the tray, and the speech-to-text adapters in `stage/stt/`. `bench.html` is the benchmark page |
-| `tests/` | `unit/` and `integration/` in Python, `e2e/` in the browser |
+| `stage/` | The page the room sees: the slide, the overlay, the tray, and the speech-to-text adapters in `stage/stt/`. `bench.html` is the benchmark page, `review.html` the review page, `ui-audience.js` the audience window |
+| `tests/` | `unit/` and `integration/` in Python, `e2e/` in the browser, `js/` for the page logic that Node tests without a browser |
 | `settings.toml` | Every threshold and timer |
+| `review/notes.json` | The notes left on the review page (made on first use) |
 | `brand-kit/` | Visual tokens and components inspired by TypeSafe's public site |
 | `tools/` | The slide generator and the screenshot scripts |
 
