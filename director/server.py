@@ -16,15 +16,18 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import json
 import logging
 from collections import OrderedDict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from aiohttp import WSMsgType, web
 
-from . import protocol
+from . import protocol, review
+from .deck import DeckError, deck_page
 from .loop import Director
 
 log = logging.getLogger("director.server")
@@ -193,9 +196,18 @@ def local_guard(host: str) -> Any:
 
 
 def build_app(
-    director: Director, *, stage_dir: Path, deck_dir: Path, deck_payload: dict[str, Any], host: str
+    director: Director,
+    *,
+    stage_dir: Path,
+    deck_dir: Path,
+    deck_payload: dict[str, Any],
+    host: str,
+    notes_path: Path = Path("review/notes.json"),
 ) -> web.Application:
-    """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned."""
+    """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned.
+
+    `notes_path` is the file the review page (/review) keeps its notes in; see director/review.py.
+    """
     hub = Hub()
     director.send = hub.broadcast
     connections = itertools.count(1)
@@ -322,6 +334,62 @@ def build_app(
         finally:
             await director.aclose()
 
+    # ---------------------------------------------------------------- the review page
+
+    notes_lock = asyncio.Lock()
+
+    def now() -> str:
+        return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    async def review_page(request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(stage_dir / "review.html")
+
+    async def review_deck(request: web.Request) -> web.Response:
+        # Read now, not at start: the review page shows the slides as they are on disk after a rebuild.
+        try:
+            return web.json_response(await asyncio.to_thread(deck_page, deck_dir))
+        except DeckError as error:
+            return web.json_response({"error": str(error)}, status=500)
+
+    async def review_notes(request: web.Request) -> web.Response:
+        try:
+            return web.json_response(await asyncio.to_thread(review.load, notes_path))
+        except review.ReviewError as error:
+            return web.json_response({"error": str(error)}, status=500)
+
+    async def review_change(request: web.Request) -> web.Response:
+        if not same_origin(request):
+            raise web.HTTPForbidden(text="Notes are only accepted from the review page itself.")
+        if request.content_type != "application/json":
+            raise web.HTTPUnsupportedMediaType(text="Send the operation as application/json.")
+        # Read with our own limit: a long stroke is bigger than the app-wide client_max_size.
+        limit = review.MAX_REQUEST_BYTES
+        if (request.content_length or 0) > limit:
+            raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=request.content_length or 0)
+        body = b""
+        while len(body) <= limit:
+            chunk = await request.content.read(limit + 1 - len(body))
+            if not chunk:
+                break
+            body += chunk
+        if len(body) > limit:
+            raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=len(body))
+        try:
+            op = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return web.json_response({"error": "The operation is not valid JSON."}, status=400)
+        async with notes_lock:
+            try:
+                doc = await asyncio.to_thread(review.load, notes_path)
+            except review.ReviewError as error:
+                return web.json_response({"error": str(error)}, status=500)
+            try:
+                doc, note = review.apply(doc, op, now())
+                await asyncio.to_thread(review.save, notes_path, doc)
+            except review.ReviewError as error:
+                return web.json_response({"error": str(error)}, status=400)
+        return web.json_response({"note": note, "notes": doc})
+
     app = web.Application(middlewares=[local_guard(host)], client_max_size=MAX_MESSAGE_BYTES)
     app[DIRECTOR] = director
     app[HUB] = hub
@@ -329,6 +397,10 @@ def build_app(
     app.router.add_get("/api/deck", api_deck)
     app.router.add_get("/api/health", api_health)
     app.router.add_get("/ws", websocket)
+    app.router.add_get("/review", review_page)
+    app.router.add_get("/api/review/deck", review_deck)
+    app.router.add_get("/api/review/notes", review_notes)
+    app.router.add_post("/api/review/notes", review_change)
     app.router.add_static("/stage/", stage_dir, show_index=False, follow_symlinks=False)
     app.router.add_static("/deck/", deck_dir, show_index=False, follow_symlinks=False)
     app.on_startup.append(start_loop)

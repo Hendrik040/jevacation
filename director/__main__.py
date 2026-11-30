@@ -294,7 +294,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
         model=director.model,
         started_wall=started.isoformat(timespec="seconds"),
     )
-    app = build_app(director, stage_dir=stage_dir, deck_dir=Path(args.deck), deck_payload=payload, host=args.host)
+    app = build_app(
+        director,
+        stage_dir=stage_dir,
+        deck_dir=Path(args.deck),
+        deck_payload=payload,
+        host=args.host,
+        notes_path=Path("review/notes.json"),
+    )
 
     shown_host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0", "::") else args.host
     print(f"Stage page:  http://{shown_host}:{args.port}/")
