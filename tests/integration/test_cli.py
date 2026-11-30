@@ -104,7 +104,7 @@ def test_help_of_each_command(command: str) -> None:
     assert f"usage: python -m director {command}" in done.out
     assert "--deck" in done.out and "--settings" in done.out
     if command == "serve":
-        for option in ("--port", "--host", "--simulate", "--record", "--no-record", "--stage"):
+        for option in ("--port", "--host", "--simulate", "--record", "--no-record", "--stage", "--notes"):
             assert option in done.out
     if command == "replay":
         assert "recording" in done.out
@@ -1439,3 +1439,30 @@ def test_replay_of_a_file_that_is_not_a_recording_does_not_show_a_traceback(tmp_
         assert "nothing to replay" in done.out or "No tick was replayed" in done.out, done.out
     else:
         assert "Cannot replay" in done.err
+
+
+def test_serve_keeps_review_notes_where_notes_says(tmp_path: Path) -> None:
+    import urllib.request
+
+    notes = tmp_path / "elsewhere" / "notes.json"
+    real = REPO / "review" / "notes.json"
+    before = real.read_bytes() if real.exists() else None
+    port = free_port()
+    with Serve(["--simulate", "--no-record", "--notes", str(notes)], port=port, work_dir=tmp_path) as serve:
+        serve.wait_ready()
+        pin = {"slide": "cover", "kind": "pin", "at": {"x": 1, "y": 2}, "comment": "here"}
+        request = urllib.request.Request(
+            f"{serve.base}/api/review/notes",
+            data=json.dumps({"op": "add", "note": pin}).encode(),
+            headers={"Content-Type": "application/json", "Origin": serve.base},
+            method="POST",
+        )
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(request, timeout=5.0) as response:
+            assert response.status == 200
+        out = serve.out
+        assert f"Review page: http://localhost:{port}/review  (notes go to {notes})" in out
+        assert f"Audience:    http://localhost:{port}/?audience" in out
+        serve.interrupt()
+    assert json.loads(notes.read_text(encoding="utf-8"))["notes"][0]["comment"] == "here"
+    assert (real.read_bytes() if real.exists() else None) == before

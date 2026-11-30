@@ -179,6 +179,7 @@ async def start_rig(
     deck: Deck | None = None,
     deck_payload: dict[str, Any] | None = None,
     shutdown_timeout: float = 2.0,
+    notes_path: Path | None = None,
 ) -> Rig:
     """Build the app with `director.server.build_app` and start it on a free port of this computer.
 
@@ -195,6 +196,7 @@ async def start_rig(
         deck_dir=site.deck_dir,
         deck_payload=DECK_PAYLOAD if deck_payload is None else deck_payload,
         host=host,
+        notes_path=notes_path if notes_path is not None else root / "review" / "notes.json",
     )
     server = TestServer(app, host="127.0.0.1", port=0)
     await server.start_server(shutdown_timeout=shutdown_timeout)

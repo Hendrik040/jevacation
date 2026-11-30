@@ -1,0 +1,107 @@
+/* The review page's own styles. The slide itself is styled by the deck, inside its iframe. */
+
+:root {
+  --pink: #F386A1;
+  --pink-deep: #E8608A;
+  --ink: #1E1E1E;
+  --ink-soft: #3D3D3D;
+  --paper: #FEFEFE;
+  --rule: #DEDEDE;
+  --mute: #9A9A9A;
+  --warn: #FFC83D;
+  --mono: 'Fragment Mono', 'Courier New', monospace;
+  --body: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+}
+
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  display: grid;
+  grid-template-rows: 52px 1fr;
+  background: #111;
+  color: var(--paper);
+  font: 15px/1.4 var(--body);
+  overflow: hidden;
+}
+
+button, select, textarea, input { font: inherit; color: inherit; }
+button {
+  background: #2A2A2A; border: 1px solid #444; border-radius: 4px; padding: 5px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--pink); }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--pink); outline-offset: 1px; }
+
+/* ------------------------------------------------------------------ the toolbar */
+.bar {
+  display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  background: #161616; border-bottom: 3px solid var(--pink);
+}
+.bar select { background: #2A2A2A; border: 1px solid #444; border-radius: 4px; padding: 5px 8px; max-width: 420px; }
+.count { font-family: var(--mono); color: var(--mute); min-width: 52px; }
+.gap { flex: 1; }
+.tools { display: flex; gap: 4px; }
+.tools button[aria-checked="true"] { background: var(--pink); border-color: var(--pink); color: var(--ink); font-weight: 600; }
+.show-done { display: flex; gap: 6px; align-items: center; color: var(--mute); margin-left: 10px; }
+
+/* ------------------------------------------------------------------ the slide */
+main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+.stage { position: relative; overflow: hidden; background: #000; }
+.frame {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0;
+  transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--scale, 1));
+}
+.frame iframe { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; background: #000; pointer-events: none; }
+.frame svg { position: absolute; inset: 0; width: 1920px; height: 1080px; cursor: crosshair; touch-action: none; }
+body[data-tool="slide"] .frame svg { cursor: default; }
+body[data-tool="text"] .frame svg { cursor: text; }
+.gone {
+  position: absolute; left: 160px; top: 460px; width: 1600px; text-align: center;
+  font: 48px/1.3 var(--body); color: var(--mute);
+}
+
+/* The marks on the slide, in frame pixels (they are scaled with it). */
+#ink .pin circle { fill: var(--pink-deep); stroke: var(--paper); stroke-width: 4; }
+#ink .num { fill: var(--paper); font: 600 26px var(--body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+#ink .stroke polyline { fill: none; stroke: var(--pink-deep); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+#ink .stroke circle, #ink .text circle { fill: var(--pink-deep); stroke: var(--paper); stroke-width: 4; }
+#ink .text rect { fill: rgba(243, 134, 161, 0.12); stroke: var(--pink-deep); stroke-width: 4; stroke-dasharray: 14 8; }
+#ink .done { opacity: 0.35; }
+#ink .hot polyline, #ink .hot rect, #ink .hot circle { stroke: var(--warn); }
+#ink .hover { fill: none; stroke: var(--pink); stroke-width: 3; stroke-dasharray: 8 6; pointer-events: none; }
+#ink .drawing { fill: none; stroke: var(--pink-deep); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ------------------------------------------------------------------ the box for typing a note */
+.editor {
+  position: absolute; width: 380px; padding: 12px; z-index: 2;
+  background: #1C1C1C; border: 2px solid var(--pink); border-radius: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+.editor label { display: block; font-family: var(--mono); font-size: 13px; color: var(--mute); margin-bottom: 6px; }
+.editor textarea, .editor input, .slide-note textarea {
+  width: 100%; background: #0E0E0E; border: 1px solid #444; border-radius: 4px; padding: 6px 8px; resize: vertical;
+}
+.editor input { margin-top: 6px; }
+.editor-buttons { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+#editor-save { background: var(--pink); color: var(--ink); border-color: var(--pink); font-weight: 600; }
+
+/* ------------------------------------------------------------------ the notes column */
+.notes { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: #161616; border-left: 1px solid #2C2C2C; overflow-y: auto; }
+.notes h2 { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--pink); }
+.banner { background: #3A2A00; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; padding: 8px 10px; }
+#notes-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#notes-list li { background: #1F1F1F; border: 1px solid #2E2E2E; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+#notes-list li:hover, #notes-list li.hot { border-color: var(--pink); }
+#notes-list li.done { opacity: 0.55; }
+#notes-list li.unsaved { border-color: var(--warn); }
+.note-head { display: flex; gap: 8px; align-items: baseline; font: 12px var(--mono); color: var(--mute); }
+.note-head .n { color: var(--pink); font-weight: 600; }
+.note-head .grow { flex: 1; }
+.note-body { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-body .from { color: var(--mute); text-decoration: line-through; }
+.note-reply { margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--pink); color: #DADADA; white-space: pre-wrap; }
+.note-actions { display: flex; gap: 6px; margin-top: 6px; }
+.note-actions button { padding: 2px 8px; font-size: 13px; }
+.slide-note { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+.slide-note label { font: 12px var(--mono); color: var(--mute); }
+.slide-note button { align-self: flex-end; }
+.hint { font-size: 12px; color: var(--mute); }

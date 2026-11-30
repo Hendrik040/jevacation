@@ -179,7 +179,7 @@ export class Director {
  * the hello message carries the settings, so `proveMine` can show that the director answering on the
  * port is this process and not one left over from an earlier run.
  */
-export async function startDirector({ settings = {}, port = null, timeoutMs = 30000 } = {}) {
+export async function startDirector({ settings = {}, port = null, timeoutMs = 30000, extraArgs = [] } = {}) {
   const nonce = `jev-latest-e2e-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
   const settingsFile = writeSettings(mergeSettings(settings, { jev: { model: nonce } }));
   const chosen = port ?? (await freePort());
@@ -188,7 +188,7 @@ export async function startDirector({ settings = {}, port = null, timeoutMs = 30
   delete env.TYPESAFE_API_KEY;
   const child = spawn(
     PYTHON,
-    ["-u", "-m", "director", "serve", "--simulate", "--no-record", "--port", String(chosen), "--settings", settingsFile],
+    ["-u", "-m", "director", "serve", "--simulate", "--no-record", "--port", String(chosen), "--settings", settingsFile, ...extraArgs],
     { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] },
   );
   const director = new Director(child, chosen, settingsFile, nonce);
