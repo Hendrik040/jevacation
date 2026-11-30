@@ -14,7 +14,7 @@ SL = os.path.join(ROOT, "project", "slides")
 SKY = "/_blob/24acbfb62050a8124d27e4433d57a2e9"
 BLOB = "/_blob/9f2471d23ebdb825eac726824566f1b9"
 RAMP = "/_blob/238ce26d548ec39bafcd420feff6aa76"
-PORTRAIT = "/_blob/b6bc01b8344d2898fe9449bfc138c20d"
+PORTRAIT = "/_blob/a164c523d1e971957fe88396d9320ae1"
 
 # Where the published deck's image ids live in this repository, relative to the deck folder.
 ASSETS = {SKY: "assets/sky-wash.jpg", BLOB: "assets/dither-blob.png", RAMP: "assets/dither-ramp.png",

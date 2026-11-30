@@ -16,6 +16,18 @@ preview = sys.argv[4] if len(sys.argv) > 4 else None
 
 photo = Image.open(src).convert("RGB")
 W0, H0 = photo.size
+
+# The T-shirt print (a logo in a circle on the chest) is painted out: inside the circle every pixel that
+# is not skin becomes the shirt's black, so the hand holding the microphone stays.
+LOGO = (1150, 967, 168)           # centre x, centre y, radius, photo px
+pa = np.asarray(photo).astype(float)
+yy, xx = np.mgrid[0:H0, 0:W0]
+in_logo = (xx - LOGO[0]) ** 2 + (yy - LOGO[1]) ** 2 < LOGO[2] ** 2
+pl = 0.299 * pa[..., 0] + 0.587 * pa[..., 1] + 0.114 * pa[..., 2]
+skin = ((pa[..., 0] - pa[..., 2]) > 30) & ((pa.max(-1) - pa.min(-1)) / np.maximum(pl, 1) > 0.28)
+paint = in_logo & ~skin
+pa[paint] = (4, 3, 3)
+photo = Image.fromarray(pa.astype(np.uint8))
 CROP = (140, 290, 1560, H0)       # outstretched hand to the far shoulder, hair to the bottom edge
 TV_RIGHT = 252                    # x of the TV frame's right edge in the photo
 # Everything under the outstretched arm and left of the body is curtain, wall plates and a cable. The
@@ -70,7 +82,7 @@ def blur_cut(mask, r, cut=128):
 # close small gaps (bracelet, watch edge), smooth, keep the body connected to the shirt, fill holes
 m = Image.fromarray((person * 255).astype(np.uint8))
 m = m.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))
-person = blur_cut(np.asarray(m) > 0, 2.0)
+person = blur_cut(np.asarray(m) > 0, 3.5)
 seed = np.zeros_like(person); seed[int(ch * 0.85), int(cw * 0.75)] = True   # the shirt, low right
 person = grow(seed, person)
 edge = np.zeros_like(person); edge[0, :] = True; edge[:, 0] = True; edge[:, -1] = True
@@ -86,7 +98,7 @@ lo, hi = 35.0, np.percentile(inside, 99.5)
 dark = (1 - ((L - lo) / (hi - lo)).clip(0, 1)) ** 1.35
 dark = np.minimum(dark, 0.80)                     # leave some pink in the black shirt, like the blob's core
 rim = 1 - np.asarray(Image.fromarray((person * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(10))).astype(float) / 255
-dark = np.maximum(dark, 0.14 + 0.5 * rim).clip(0, 1)
+dark = np.maximum(dark, 0.12).clip(0, 1)   # a light floor; no extra ring at the edge (it read as noise)
 
 bayer = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
 thr = np.tile(bayer, (ch // 4 + 1, cw // 4 + 1))[:ch, :cw]

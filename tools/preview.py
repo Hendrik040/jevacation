@@ -2,7 +2,7 @@ import json,os
 root='deck/project'
 order=json.load(open('order.json'))
 css=open(root+'/deck.css').read()
-m={'/_blob/24acbfb62050a8124d27e4433d57a2e9':'deck/assets/sky-wash.jpg','/_blob/9f2471d23ebdb825eac726824566f1b9':'deck/assets/dither-blob.png','/_blob/238ce26d548ec39bafcd420feff6aa76':'deck/assets/dither-ramp.png','/_blob/b6bc01b8344d2898fe9449bfc138c20d':'deck/assets/portrait-hendrik-talk.png'}
+m={'/_blob/24acbfb62050a8124d27e4433d57a2e9':'deck/assets/sky-wash.jpg','/_blob/9f2471d23ebdb825eac726824566f1b9':'deck/assets/dither-blob.png','/_blob/238ce26d548ec39bafcd420feff6aa76':'deck/assets/dither-ramp.png','/_blob/a164c523d1e971957fe88396d9320ae1':'deck/assets/portrait-hendrik-talk.png'}
 body=''
 for s in order:
     h=open(f'{root}/slides/{s}.html').read()

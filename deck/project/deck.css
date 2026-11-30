@@ -103,11 +103,11 @@ section.dark .win { box-shadow: 10px 10px 0 var(--pink); }
 .blob { position: absolute; right: 48px; bottom: 120px; width: 480px; height: 360px; image-rendering: pixelated; opacity: 0.9; }
 /* The speaker on stage, cut out and dithered like .blob (brand-kit/make-portrait-talk.py), standing on the
    bottom edge in the right corner. Shown at its own size: the dots are never resampled. The name sits
-   above the outstretched arm's shoulder. */
+   under the outstretched arm, against the body, above the stage's bottom band (y 939). */
 .portrait { position: absolute; right: 40px; bottom: 0; width: 820px; height: 625px; image-rendering: pixelated; }
-.byline { position: absolute; right: 410px; top: 596px; text-align: right; }
-.byline .name { font-family: var(--display); font-size: 44px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
-.byline .label { margin-top: 8px; }
+.byline { position: absolute; right: 448px; top: 846px; text-align: right; }
+.byline .name { font-family: var(--display); font-size: 36px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.byline .label { margin-top: 6px; font-size: 20px; }
 .ramp { position: absolute; left: 0; bottom: 0; width: 1920px; height: 200px; image-rendering: pixelated; opacity: 0.5; }
 
 /* big numbers */
