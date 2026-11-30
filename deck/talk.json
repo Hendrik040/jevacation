@@ -167,12 +167,34 @@
       "points": [
         {
           "id": "map.stops",
-          "text": "The route has six stops, from why Jev through the paradigm, seven examples, one chain live and the warnings to one real story."
+          "text": "The route has six stops, from why Jev through what Jev is, seven examples, one chain live and the warnings to one real story."
         },
         {
           "id": "map.goal",
           "text": "The route ends on one destination, your one decision.",
           "must": false
+        }
+      ]
+    },
+    "what-jev": {
+      "topic": "what Jev is: one pink judgment chip inside the wiring of this deck's slide change, with plain logic around it",
+      "points": [
+        {
+          "id": "what-jev.wiring",
+          "text": "Opened up, the deck's slide change is wiring: Jev answers whether the speaker has started on the next slide, and code checks the threshold and the time on screen."
+        },
+        {
+          "id": "what-jev.judgments",
+          "text": "Jev makes judgments, code makes decisions."
+        },
+        {
+          "id": "what-jev.system-one",
+          "text": "Jev is a System One model that answers small, fuzzy questions with a probability.",
+          "must": false
+        },
+        {
+          "id": "what-jev.built-for",
+          "text": "It is built for the questions inside automation that code cannot answer exactly, not for the whole decision or for writing text."
         }
       ]
     },
@@ -212,6 +234,24 @@
         {
           "id": "primitives.one-request",
           "text": "Many questions can ride in one request, and each is answered on its own, in parallel, against the same state.",
+          "must": false
+        }
+      ]
+    },
+    "parts": {
+      "topic": "the parts bin: six ways to wire a chip, a gate, switch, sorter, splitter, chain and fan-out",
+      "points": [
+        {
+          "id": "parts.six",
+          "text": "There are six ways to wire a judgment chip into code: a gate, a switch, a sorter, a splitter, a chain and fan-out."
+        },
+        {
+          "id": "parts.colours",
+          "text": "Pink is always Jev and ink is always your code."
+        },
+        {
+          "id": "parts.examples",
+          "text": "Every example that follows is one of these parts.",
           "must": false
         }
       ]

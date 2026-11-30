@@ -171,7 +171,7 @@ test("Space pauses the director: speech leads to no ticks; Space again resumes i
       assert.equal((await stageState(page)).paused, false);
       await waitHealth(director, (h) => h.paused === false, 10000, "the director to resume");
       assert.equal(await uiVisible(page, ".pill.paused"), false);
-      await speaker.sentence("Jev decides. It gives you a value your code can branch on, urgent at 0.94.");
+      await speaker.sentence("Jev judges. It gives you a value your code can branch on, urgent at 0.94.");
       await waitTick(page, pageTicks, 15000);
       assert.ok((await director.health()).ticks > ticksBefore);
     } finally {

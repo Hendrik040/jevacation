@@ -53,7 +53,7 @@ The key stays in the director. The page in the browser never sees it.
 
 **What goes to TypeSafe on a tick:** the words of the last 12 seconds (at most 60), the title and topic of the slide on screen, and the questions, which carry the topics and talking points from `deck/talk.json`. While a talking point of the slide is still open, the most recent words said on that slide (at most 220) go too, because only those questions read them. The director sends no audio anywhere. Chrome's built-in recognition does need an internet connection unless its on-device language pack is installed.
 
-**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 46 questions and about 4,700 input tokens, and in Q&A mode 75 questions and about 5,800. While someone speaks, the director asks at most every 0.4 seconds (`tick.floor_s` in `settings.toml`), so 45 minutes of speech without a single pause are 6,750 requests: about $1.33 in talk mode and about $1.64 in Q&A mode (`check` prints the amounts to the cent for the deck as it is). Silence sends nothing, so a real session costs less. A larger `tick.floor_s` is cheaper and follows more slowly: at 1.0 the same 45 minutes are about $0.53. The token counts are estimates until `measure` has been run, which prints the same table from the token counts and latencies the API reported.
+**What it costs:** `check` prints an estimate from TypeSafe's published price of $0.042 per million input tokens. On this deck one tick in talk mode is 51 questions and about 5,200 input tokens, and in Q&A mode 79 questions and about 6,200. While someone speaks, the director asks at most every 0.4 seconds (`tick.floor_s` in `settings.toml`), so 45 minutes of speech without a single pause are 6,750 requests: about $1.47 in talk mode and about $1.75 in Q&A mode (`check` prints the amounts to the cent for the deck as it is). Silence sends nothing, so a real session costs less. A larger `tick.floor_s` is cheaper and follows more slowly: at 1.0 the same 45 minutes are about $0.59. The token counts are estimates until `measure` has been run, which prints the same table from the token counts and latencies the API reported.
 
 ## How one tick works
 
@@ -233,7 +233,7 @@ This is built and tested against stand-ins only. It has not been run with a real
 
 ## Rehearse, record, replay
 
-`deck/rehearsal.json` is a written run-through of the whole talk, with twelve questions from an audience. `rehearse` speaks it to the director at 150 words a minute on a virtual clock, so 22 minutes of talk take about two seconds with the simulated client.
+`deck/rehearsal.json` is a written run-through of the whole talk, with twelve questions from an audience. `rehearse` speaks it to the director at 150 words a minute on a virtual clock, so 23 minutes of talk take about two seconds with the simulated client.
 
 ```
 SIMULATED answers (word matching), not Jev. This checks the plumbing and the rules, not Jev's judgment.

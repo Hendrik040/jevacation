@@ -210,6 +210,39 @@ section.dark .arrow { color: var(--paper); }
 .auto-stats { display: flex; flex-direction: column; gap: 48px; }
 .auto-stats .num { font-size: 104px; }
 @media (prefers-reduced-motion: reduce) { .chart-line.in, .chart-bar.in { animation: none; } }
+
+/* Breadboards (tools/build_slides.py: board, what_board, parts_bin). Jev chips are pink, code is ink
+   outline on white, inputs and outputs are black tags. Wires draw in step by step, judgment wires pink. */
+.board { display: block; height: auto; overflow: visible; }
+.board text { font-family: var(--mono); }
+.bb-base { stroke: var(--rule); stroke-width: 2; }
+.bb-chip { fill: var(--pink); stroke: var(--ink); stroke-width: 4; }
+.bb-notch, .bb-pin { fill: var(--ink); }
+.bb-name { font-family: var(--pixel) !important; font-size: 34px; fill: var(--ink); }
+.bb-name.big { font-size: 64px; }
+.bb-name.small { font-size: 26px; }
+.bb-sub { font-size: 20px; fill: var(--ink); }
+.bb-gate { fill: var(--paper); stroke: var(--ink); stroke-width: 4; }
+.bb-code { font-size: 22px; fill: var(--ink); }
+.bb-io rect { fill: var(--ink); }
+.bb-io text { font-size: 22px; fill: var(--paper); }
+.bb-io.out.in { animation: bb-light 300ms steps(2) both; animation-delay: calc(var(--i, 0) * 160ms); }
+@keyframes bb-light { from { opacity: 0.35; } to { opacity: 1; } }
+.bb-io.out rect { fill: var(--pink-deep); }
+.bb-io.out text { fill: var(--ink); }
+.bb-wire { fill: none; stroke: var(--ink); stroke-width: 6; stroke-dasharray: 1; }
+.bb-wire.j { stroke: var(--pink-deep); }
+.bb-wire.dim { stroke: var(--mute); stroke-dasharray: none; }
+.bb-wire.in:not(.dim) { animation: chart-draw 480ms steps(8) both; animation-delay: calc(var(--i, 0) * 160ms); }
+.bb-cap { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink-soft); }
+.bb-cap.small { font-size: 15px; }
+.bb-val { font-family: var(--display) !important; font-weight: 500; font-size: 30px; fill: var(--pink-deep); }
+.parts { display: grid; grid-template-columns: repeat(3, 528px); justify-content: space-between; row-gap: 40px; }
+.part { display: flex; flex-direction: column; gap: 14px; }
+.part-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.part-where { font-family: var(--mono); font-size: 18px; color: var(--ink-soft); text-align: right; }
+.part .part-what { font-size: 24px; line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .bb-wire.in, .bb-io.out.in { animation: none; } }
 .ans .track { margin-top: 8px; }
 
 /* tray of ready options: the leaders, already rendered */

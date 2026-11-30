@@ -253,7 +253,7 @@ add("you", "", f'''
 # talk is arriving at lit pink and the road drawn in ink up to it. Everything is in slide pixels.
 STOPS = [  # (title, hint, x, y): the stop's tile sits on the road at (x, y), its label above it
     ("Why Jev", "money in, automation missing", 160, 830),
-    ("The paradigm", "typed answers, not prose", 450, 830),
+    ("What Jev is", "a judgment chip, logic in code", 450, 830),
     ("Seven examples", "one idea each", 740, 630),
     ("One chain, live", "chain, security, demo", 1000, 630),
     ("Warnings", "when not to use it", 1290, 430),
@@ -324,15 +324,155 @@ def route(sid, here, title, notes, foot_r):
 
 
 route("map", 2, "Six Stops, One Destination",
-      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
       "Opening")
 
-# ---------------------------------------------------------------- paradigm
+# ---------------------------------------------------------------- what Jev is
+# A decision opened up is wiring: inputs on the left, judgment chips (Jev, pink) and plain logic (code,
+# ink) in the middle, an action on the right. The idea of decisions as wiring is from Allie Laabs' post
+# "Don't Call It a Decision Model" on TypeSafe's blog; the drawings and examples are this deck's own.
+def bb_chip(x, y, w, h, label, sub="", pins=4):
+    """A Jev chip: a pink IC with pins on top and bottom, its name in pixel type, its question below."""
+    if h < 40:
+        pins = 0  # stacked chips sit too close for legs
+    gap = w / (pins + 1)
+    legs = "".join(f'<rect class="bb-pin" x="{x + gap * (k + 1) - 6:.0f}" y="{yy}" width="12" height="12"/>'
+                   for k in range(pins) for yy in (y - 12, y + h))
+    s = f'<text class="bb-sub" x="{x + w / 2:.0f}" y="{y + h - 22}" text-anchor="middle">{sub}</text>' if sub else ""
+    big = h >= 100
+    return (f'{legs}<rect class="bb-chip" x="{x}" y="{y}" width="{w}" height="{h}"/>'
+            f'<rect class="bb-notch" x="{x + w / 2 - 12:.0f}" y="{y}" width="24" height="8"/>'
+            f'<text class="bb-name{" big" if big else " small" if h < 40 else ""}" x="{x + w / 2:.0f}" y="{y + (h / 2 + 4 if not sub else 58 if big else h / 2):.0f}" '
+            f'text-anchor="middle" dominant-baseline="middle">{label}</text>{s}')
+
+
+def bb_gate(x, y, w, h, label):
+    """Plain code: a white box with an ink outline."""
+    return (f'<rect class="bb-gate" x="{x}" y="{y}" width="{w}" height="{h}"/>'
+            f'<text class="bb-code" x="{x + w / 2:.0f}" y="{y + h / 2:.0f}" text-anchor="middle" dominant-baseline="middle">{label}</text>')
+
+
+def bb_and(x, y, h, label="AND"):
+    """An AND gate, the D-shaped symbol from circuit diagrams, drawn in code's ink."""
+    r = h / 2
+    return (f'<path class="bb-gate" d="M {x} {y} H {x + r * 0.6:.0f} A {r:.0f} {r:.0f} 0 0 1 {x + r * 0.6:.0f} {y + h} H {x} Z"/>'
+            f'<text class="bb-code" x="{x + r * 0.7:.0f}" y="{y + r:.0f}" text-anchor="middle" dominant-baseline="middle">{label}</text>')
+
+
+def bb_io(x, y, w, h, label, out=False, i=0):
+    """An input or an output: a black tag. The output lights pink when the wires reach it."""
+    return (f'<g class="bb-io{" out in" if out else ""}" style="--i:{i}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>'
+            f'<text x="{x + w / 2:.0f}" y="{y + h / 2:.0f}" text-anchor="middle" dominant-baseline="middle">{label}</text></g>')
+
+
+def bb_wire(pts, j=False, i=0, dim=False):
+    """A wire along `pts`. Judgment wires (from a chip) are pink, code wires ink; it draws in at step i."""
+    cls = "j" if j else "dim" if dim else ""
+    d = "M " + " L ".join(f"{x} {y}" for x, y in pts)
+    return f'<path class="bb-wire {cls} in" pathLength="1" d="{d}" style="--i:{i}"/>'
+
+
+def bb_label(x, y, text, anchor="middle", cls="bb-cap"):
+    return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{text}</text>'
+
+
+def board(sid, w, h, parts, label):
+    holes = (f'<pattern id="holes-{sid}" width="24" height="24" patternUnits="userSpaceOnUse">'
+             f'<rect x="10" y="10" width="4" height="4" style="fill:var(--rule)"/></pattern>')
+    return (f'<svg class="board" viewBox="0 0 {w} {h}" style="width:{w}px" shape-rendering="crispEdges" role="img" aria-label="{label}">'
+            f'<defs>{holes}</defs><rect class="bb-base" width="{w}" height="{h}" style="fill:url(#holes-{sid})"/>'
+            f'{"".join(parts)}</svg>')
+
+
+def what_board():
+    """This deck's own slide change, opened up: Jev judges one thing, code decides the rest."""
+    p = [
+        bb_label(40, 62, "inputs", "start"),
+        bb_io(40, 84, 330, 64, "what I just said"),
+        bb_io(40, 250, 330, 64, "slide up for 7.4 s"),
+        bb_wire([(370, 116), (480, 116)], i=1),
+        bb_chip(480, 50, 380, 132, "JEV", "started on the next slide?", pins=6),
+        bb_wire([(860, 116), (960, 116)], j=True, i=4),
+        bb_label(910, 100, "0.93", cls="bb-val"),
+        bb_wire([(370, 282), (960, 282)], i=2),
+        bb_gate(960, 84, 250, 64, "&#8805; 0.7, 2 ticks"),
+        bb_gate(960, 250, 250, 64, "up &#8805; 6 s"),
+        bb_wire([(1210, 116), (1260, 116), (1260, 166), (1300, 166)], i=6),
+        bb_wire([(1210, 282), (1260, 282), (1260, 232), (1300, 232)], i=6),
+        bb_and(1300, 134, 132),
+        bb_wire([(1380, 200), (1430, 200)], i=8),
+        bb_io(1430, 168, 200, 64, "show slide", out=True, i=10),
+        bb_label(670, 236, "judgment: Jev"),
+        bb_label(1130, 216, "decision: your code"),
+    ]
+    return board("what", 1664, 360, p, "Jev judges whether the speaker started on the next slide, 0.93; code checks the threshold and the time on screen and combines them with AND to show the slide")
+
+
+PARTS = [  # (name, what it does, where it comes up later in the talk, drawing)
+    ("Gate", "A yes/no probability against a threshold you set. Pass, or stop.", "guardrails, security, this deck",
+     lambda: [bb_io(10, 38, 90, 44, "in"), bb_wire([(100, 60), (150, 60)], i=1),
+              bb_chip(150, 26, 110, 68, "Noul", pins=3), bb_wire([(260, 60), (310, 60)], j=True, i=3),
+              bb_gate(310, 34, 100, 52, "&#8805; 0.7"), bb_wire([(410, 60), (440, 60)], i=5),
+              bb_io(440, 38, 78, 44, "go", out=True, i=6)]),
+    ("Switch", "A Choice picks one route from a set you defined. Code runs that route.", "the pet, the interface, the factory",
+     lambda: [bb_io(10, 38, 90, 44, "in"), bb_wire([(100, 60), (150, 60)], i=1),
+              bb_chip(150, 26, 120, 68, "Choice", pins=3), bb_wire([(270, 60), (330, 60), (330, 16), (380, 16)], j=True, dim=False, i=3),
+              bb_wire([(330, 60), (380, 60)], dim=True, i=3), bb_wire([(330, 60), (330, 104), (380, 104)], dim=True, i=3),
+              bb_io(380, 0, 138, 32, "route a", out=True, i=5), bb_gate(380, 44, 138, 32, "route b"), bb_gate(380, 88, 138, 32, "route c")]),
+    ("Sorter", "A Score for every item, all in one request. Code sorts by it.", "the homepage",
+     lambda: [bb_chip(10, 8, 110, 30, "Score", pins=2), bb_chip(10, 46, 110, 30, "Score", pins=2), bb_chip(10, 84, 110, 30, "Score", pins=2),
+              bb_wire([(120, 23), (200, 23), (200, 50), (240, 50)], j=True, i=2), bb_wire([(120, 61), (240, 61)], j=True, i=2),
+              bb_wire([(120, 99), (200, 99), (200, 72), (240, 72)], j=True, i=2),
+              bb_gate(240, 30, 120, 60, "sort"), bb_wire([(360, 60), (400, 60)], i=4), bb_io(400, 38, 118, 44, "ranked", out=True, i=5)]),
+    ("Splitter", "One fuzzy question becomes small ones. Code joins them with AND and OR.", "the ticket",
+     lambda: [bb_io(10, 38, 80, 44, "in"), bb_wire([(90, 60), (110, 60), (110, 23), (130, 23)], i=1), bb_wire([(90, 60), (130, 60)], i=1),
+              bb_wire([(110, 60), (110, 99), (130, 99)], i=1),
+              bb_chip(130, 8, 110, 30, "Noul", pins=2), bb_chip(130, 46, 110, 30, "Choice", pins=2), bb_chip(130, 84, 110, 30, "Score", pins=2),
+              bb_wire([(240, 23), (290, 23), (290, 40), (320, 40)], j=True, i=3), bb_wire([(240, 61), (320, 61)], j=True, i=3),
+              bb_wire([(240, 99), (290, 99), (290, 82), (320, 82)], j=True, i=3),
+              bb_and(320, 20, 82), bb_wire([(390, 61), (420, 61)], i=5), bb_io(420, 38, 98, 44, "act", out=True, i=6)]),
+    ("Chain", "One answer decides which question comes next. Each link is tested alone.", "route, gate, pick",
+     lambda: [bb_chip(10, 26, 110, 68, "Choice", pins=3), bb_wire([(120, 60), (160, 60)], j=True, i=1), bb_gate(160, 34, 70, 52, "if"),
+              bb_wire([(230, 60), (270, 60)], i=2), bb_chip(270, 26, 100, 68, "Noul", pins=3), bb_wire([(370, 60), (410, 60)], j=True, i=4),
+              bb_io(410, 38, 108, 44, "next", out=True, i=5)]),
+    ("Fan-out", "Ask the follow-ups in the same request. Code reads them only if they matter.", "speculative fan-out, this deck",
+     lambda: [bb_io(10, 38, 80, 44, "in"), bb_wire([(90, 60), (110, 60), (110, 23), (130, 23)], i=1), bb_wire([(90, 60), (130, 60)], i=1),
+              bb_wire([(110, 60), (110, 99), (130, 99)], i=1),
+              bb_chip(130, 8, 110, 30, "now", pins=2), bb_chip(130, 46, 110, 30, "later?", pins=2), bb_chip(130, 84, 110, 30, "later?", pins=2),
+              bb_wire([(240, 23), (400, 23), (400, 38)], j=True, i=3), bb_wire([(240, 61), (330, 61)], dim=True, i=3), bb_wire([(240, 99), (330, 99)], dim=True, i=3),
+              bb_label(338, 104, "read if needed", "start", "bb-cap small"),
+              bb_io(360, 38, 158, 44, "act", out=True, i=5)]),
+]
+
+
+def parts_bin():
+    cells = []
+    for n, (name, what, where, draw) in enumerate(PARTS):
+        cells.append(f'<div class="part in" style="--i:{n}"><div class="part-head"><span class="chip">{name}</span>'
+                     f'<span class="part-where">{where}</span></div>{board(f"part{n}", 528, 120, draw(), name)}'
+                     f'<p class="part-what">{what}</p></div>')
+    return f'<div class="parts">{"".join(cells)}</div>'
+
+
 section("The paradigm")
+add("what-jev", "", f'''
+<div class="head">
+<p class="label">What Jev is</p>
+<h2>Jev Makes Judgments. Code Makes Decisions.</h2>
+</div>
+{what_board()}
+<div class="rules">
+<div class="rule-label in" style="--i:11"><p class="label">What it is</p><p class="claim">A System One model: small, fuzzy questions answered with a probability, in about 100 ms.</p></div>
+<div class="rule-label in" style="--i:12"><p class="label">Built for</p><p class="claim">The questions inside automation that code cannot answer exactly, asked on every event.</p></div>
+<div class="rule-label in" style="--i:13"><p class="label">Not</p><p class="claim">The whole decision, and not a writer of text. The if statement stays yours.</p></div>
+</div>''',
+    "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
+    foot_l="Wiring idea: Allie Laabs, \"Don't Call It a Decision Model\", TypeSafe blog", foot_r="What Jev is")
+
 add("paradigm", "", f'''
 <div class="head">
 <p class="label">The paradigm</p>
-<h2>An LLM Writes. Jev Decides.</h2>
+<h2>An LLM Writes. Jev Judges.</h2>
 </div>
 <div class="duo">
 {win("llm.reply", '<p class="plain">"Sure! Looking at this message, I would say it seems fairly urgent, and it is most likely about billing, although it could also be..."</p><p class="verdict">your code: parse it, hope, retry</p>', i=0)}
@@ -342,7 +482,7 @@ add("paradigm", "", f'''
 <div class="rule-label"><p class="label">If you are new</p><p class="claim">It answers questions with data, not sentences.</p></div>
 <div class="rule-label"><p class="label">If you are an engineer</p><p class="claim">The output type is fixed before the model runs. That is a contract.</p></div>
 </div>''',
-    "Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a value your code can branch on. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.", foot_r="The paradigm")
+    "Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a judgment, a value your code can branch on; the decision is still yours. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.", foot_r="The paradigm")
 
 add("primitives", "", f'''
 <div class="head">
@@ -357,6 +497,15 @@ add("primitives", "", f'''
 <p class="note">Many questions can ride in one request. Each is answered on its own, in parallel, against the same state. A fourth type, Box, points at a region of an image.</p>''',
     "Noul is a calibrated yes/no. Choice picks from options where each option has a description. Score places something on ordered levels that you describe in words. You write the question and the answer space; Jev fills in the answer with probabilities.",
     foot_l="Sources: TypeSafe docs and SDK", foot_r="The paradigm")
+
+add("parts", "", f'''
+<div class="head">
+<p class="label">The patterns</p>
+<h2>The Parts Bin: Six Ways To Wire It</h2>
+</div>
+{parts_bin()}''',
+    "Same picture, smaller: six ways to wire a judgment chip into code. A gate: one yes/no against a threshold. A switch: a Choice picks a route. A sorter: a Score per item, code sorts. A splitter: one fuzzy question becomes small ones, joined with AND and OR. A chain: one answer decides the next question. And fan-out: ask the follow-ups now, read them only if they matter. Pink is always Jev, ink is always your code. Every example that follows is one of these parts; the small text names where each one comes up. Do not explain them all here, name them and move on.",
+    foot_l="Patterns: TypeSafe docs, drawn as parts", foot_r="The paradigm")
 
 add("question", "pink", f'''
 <img class="blob" src="{BLOB}" alt="">
@@ -449,7 +598,7 @@ route("route-3", 3, "Seven Examples, One Idea Each",
       "Thought examples")
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
-        "Pattern: Score per item, sort in code. Mine: krackedtools.dev",
+        "Part: sorter. Score per item, sort in code. Mine: krackedtools.dev",
         win("homepage.rank", '<p class="q">Score: "How useful is `item` to `visitor`?"</p>'
             + ans("item C", 0.92, True) + ans("item A", 0.74) + ans("item D", 0.41) + ans("item B", 0.18)
             + '<p class="verdict">code: sort by score, render top to bottom</p>', i=1, tight=True),
@@ -457,42 +606,42 @@ example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
 
 example("ex-simulation", 2, "Simulations", "A Pet That Picks Its Next Move",
         "Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine.",
-        "Pattern: Choice from a fixed set, in a loop. Mine: the Henni pet",
+        "Part: switch. Choice from a fixed set, in a loop. Mine: the Henni pet",
         win("henni.next_action", '<p class="state">{"hunger": "high", "energy": "low", "last_action": "play"}</p><p class="q">Choice: "What does the pet do next?"</p>'
             + ans("eat", 0.63, True) + ans("sleep", 0.27) + ans("play", 0.06) + ans("explore", 0.04), i=1, tight=True),
         "The Henni pet chooses its next action from a fixed list. Because the set is fixed, nothing can go off the rails, and because the choice is fast and cheap you can make it every tick. [Use Henni's real state fields and action names; these are illustrative.]")
 
 example("ex-ui", 3, "UI generation", "The Interface Picks Its Own Parts",
         "Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it.",
-        "Pattern: select instead of generate",
+        "Part: switch. Select instead of generate",
         win("ui.component", '<p class="state">user: "compare my last three invoices"</p><p class="q">Choice: "Which component fits this request?"</p>'
             + ans("comparison_table", 0.84, True) + ans("line_chart", 0.11) + ans("detail_card", 0.03) + ans("edit_form", 0.02), i=1, tight=True),
         "Generated UI is usually a model writing markup. Here the parts already exist and are already tested. Jev only selects. This is the same idea that drives this deck: known parts, picked live.")
 
 example("ex-factory", 4, "Build factory", "Routing Calls On The Factory Floor",
         "In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log.",
-        "Pattern: intent routing",
+        "Part: switch. Intent routing",
         win("factory.next_step", '<p class="state">{"stage": "build", "result": "failed", "error": "missing dependency"}</p><p class="q">Choice: "Which step should run next?"</p>'
             + ans("fix_and_retry", 0.79, True) + ans("ask_a_human", 0.14) + ans("run_tests", 0.05) + ans("deploy_preview", 0.02), i=1, tight=True),
         "Agent pipelines burn a lot of slow, expensive LLM calls on routing. Routing is a decision with a known set of options, which is exactly Jev's shape. We come back to this one in the live demo.")
 
 example("ex-guardrails", 5, "Guardrails", "A Gate With A Dial You Control",
         "Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow.",
-        "Pattern: Noul as a gate",
+        "Part: gate. Noul against a threshold",
         win("guard.on_topic", '<p class="q">Noul: "Is `reply` about the customer\'s question?"</p>'
             + ans("on_topic", 0.86, mark=70) + '<p class="verdict">0.86 &ge; 0.70 &rarr; send the reply</p><p class="q">Stricter product? Move the mark to 0.9. No retraining.</p>', i=1),
         "A guardrail is a gate. The useful part is that the number is calibrated, so a threshold means something, and the threshold lives in your config where you can change and audit it.")
 
 example("ex-security", 6, "Security", "The Same Gate, Pointed At Risk",
         "Check risky input or risky actions before they run. It is one check among several, not the only line of defence.",
-        "Pattern: Noul as a gate, plus your normal controls",
+        "Part: gate, plus your normal controls",
         win("guard.risky_action", '<p class="state">agent wants to run: "curl ... | sh"</p><p class="q">Noul: "Does `command` download and execute remote code?"</p>'
             + ans("risky", 0.95, mark=70) + '<p class="verdict">0.95 &ge; 0.70 &rarr; block and ask a person</p>', i=1, tight=True),
         "Same pattern as the guardrail, different question. Be honest with the room: TypeSafe's own docs list adversarial content as a weak spot to test thoroughly, so this sits alongside permissions and sandboxing, never instead of them.")
 
 example("ex-breakdown", 7, "Breaking it down", "One Fuzzy Question Becomes Four Small Ones",
         "\"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone.",
-        "Pattern: decompose, then combine in code",
+        "Part: splitter. Decompose, then combine in code",
         win("ticket.decisions", '<p class="q">is_urgent &#160;&#160;&#160;Noul</p><p class="q">category &#160;&#160;&#160;&#160;Choice of 5 teams</p><p class="q">severity &#160;&#160;&#160;&#160;Score, 4 levels</p><p class="q">needs_human &#160;Noul</p><p class="verdict">one request, four answers, your rules decide</p>', i=1, tight=True),
         "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.")
 

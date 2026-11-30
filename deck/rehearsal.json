@@ -71,11 +71,21 @@
     {
       "slide": "map",
       "say": [
-        "Here's the route for today: six stops on one road.",
-        "We've done the first stop, why Jev: the money arrived, the automation didn't. Next comes the paradigm.",
+        "Here's the route for today: six stops on one road, and one destination.",
+        "We've done the first stop, why Jev: the money arrived, the automation didn't. Next comes what Jev is.",
         "Then seven examples, one idea each, and one chain running live.",
         "Then the warnings, and one real story.",
         "And the road ends on one destination: your one decision."
+      ]
+    },
+    {
+      "slide": "what-jev",
+      "say": [
+        "So what is Jev? Let's open the box on how this deck knows when I've moved on.",
+        "Two inputs: what I just said, and how long the slide has been up. One pink chip, that's Jev, answers one small question: has he started on what comes after? 0.93.",
+        "Everything after it is plain code: 0.7 on two ticks, six seconds on screen, and both together.",
+        "Jev makes judgments, code makes decisions. A System One model: small, fuzzy questions, answered with a probability.",
+        "Built for the questions inside automation that code can't answer exactly. Not the whole decision, and not text."
       ]
     },
     {
@@ -83,7 +93,7 @@
       "say": [
         "So, the paradigm. Hand the same input to two kinds of model.",
         "An LLM writes. You get a string back, something like: sure, this seems fairly urgent. Then you have to parse it, hope, and retry.",
-        "Jev decides. It gives you a value your code can branch on: urgent, 0.94.",
+        "Jev judges. It gives you a value your code can branch on: urgent, 0.94.",
         "If you're new to this: it answers questions with data, not sentences.",
         "If you're an engineer: the output type is fixed before the model runs. That's a contract.",
         "TypeSafe's own phrase for it is a smart if statement.",
@@ -99,6 +109,14 @@
         "A Score places something on an ordered scale, and you describe the levels in words. How severe is the bug? Level three of four.",
         "Many questions can ride in one request, and each one is answered on its own, in parallel, against the same state.",
         "We'll get to guardrails in a few minutes, and that's a Noul doing real work."
+      ]
+    },
+    {
+      "slide": "parts",
+      "say": [
+        "Here's the parts bin: six ways to wire that chip into code.",
+        "A gate, a switch, a sorter, a splitter, a chain, and fan-out. Pink is Jev, ink is your code.",
+        "Every example that follows is one of these parts."
       ]
     },
     {

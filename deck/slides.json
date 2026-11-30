@@ -58,17 +58,25 @@
    "id": "map",
    "title": "Six Stops, One Destination",
    "section": "Opening",
-   "text": "The route Six Stops, One Destination Why Jev money in, automation missing 1 you are here The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes the paradigm, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+   "text": "The route Six Stops, One Destination Why Jev money in, automation missing 1 you are here What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "notes": "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
    "index": 6
   },
   {
-   "id": "paradigm",
-   "title": "An LLM Writes. Jev Decides.",
+   "id": "what-jev",
+   "title": "Jev Makes Judgments. Code Makes Decisions.",
    "section": "The paradigm",
-   "text": "The paradigm An LLM Writes. Jev Decides. llm.reply \"Sure! Looking at this message, I would say it seems fairly urgent, and it is most likely about billing, although it could also be...\" your code: parse it, hope, retry jev.answers urgent 0.94 category: billing 0.88 your code: if urgent ≥ 0.7: page_on_call() If you are new It answers questions with data, not sentences. If you are an engineer The output type is fixed before the model runs. That is a contract.",
-   "notes": "Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a value your code can branch on. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.",
+   "text": "What Jev is Jev Makes Judgments. Code Makes Decisions. inputswhat I just saidslide up for 7.4 sJEVstarted on the next slide?0.93≥ 0.7, 2 ticksup ≥ 6 sANDshow slidejudgment: Jevdecision: your code What it is A System One model: small, fuzzy questions answered with a probability, in about 100 ms. Built for The questions inside automation that code cannot answer exactly, asked on every event. Not The whole decision, and not a writer of text. The if statement stays yours.",
+   "notes": "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
    "index": 7
+  },
+  {
+   "id": "paradigm",
+   "title": "An LLM Writes. Jev Judges.",
+   "section": "The paradigm",
+   "text": "The paradigm An LLM Writes. Jev Judges. llm.reply \"Sure! Looking at this message, I would say it seems fairly urgent, and it is most likely about billing, although it could also be...\" your code: parse it, hope, retry jev.answers urgent 0.94 category: billing 0.88 your code: if urgent ≥ 0.7: page_on_call() If you are new It answers questions with data, not sentences. If you are an engineer The output type is fixed before the model runs. That is a contract.",
+   "notes": "Same input, two kinds of output. The LLM gives you a string you have to parse. Jev gives you a judgment, a value your code can branch on; the decision is still yours. Newcomers get the plain idea; engineers get the typed-output contract. TypeSafe's own phrase is 'a smart if statement'.",
+   "index": 8
   },
   {
    "id": "primitives",
@@ -76,7 +84,15 @@
    "section": "The paradigm",
    "text": "The paradigm Three Answer Types Cover Most Of It Noul A yes/no probability from 0 to 1. \"Does this message express urgency?\" urgent 0.94 Choice One option from a set you define. \"Which team should handle this?\" billing 0.88 Score A level on an ordered scale you describe. \"How severe is the bug?\" level 3 of 4 0.71 Many questions can ride in one request. Each is answered on its own, in parallel, against the same state. A fourth type, Box, points at a region of an image.",
    "notes": "Noul is a calibrated yes/no. Choice picks from options where each option has a description. Score places something on ordered levels that you describe in words. You write the question and the answer space; Jev fills in the answer with probabilities.",
-   "index": 8
+   "index": 9
+  },
+  {
+   "id": "parts",
+   "title": "The Parts Bin: Six Ways To Wire It",
+   "section": "The paradigm",
+   "text": "The patterns The Parts Bin: Six Ways To Wire It Gate guardrails, security, this deck inNoul≥ 0.7goA yes/no probability against a threshold you set. Pass, or stop. Switch the pet, the interface, the factory inChoiceroute aroute broute cA Choice picks one route from a set you defined. Code runs that route. Sorter the homepage ScoreScoreScoresortrankedA Score for every item, all in one request. Code sorts by it. Splitter the ticket inNoulChoiceScoreANDactOne fuzzy question becomes small ones. Code joins them with AND and OR. Chain route, gate, pick ChoiceifNoulnextOne answer decides which question comes next. Each link is tested alone. Fan-out speculative fan-out, this deck innowlater?later?read if neededactAsk the follow-ups in the same request. Code reads them only if they matter.",
+   "notes": "Same picture, smaller: six ways to wire a judgment chip into code. A gate: one yes/no against a threshold. A switch: a Choice picks a route. A sorter: a Score per item, code sorts. A splitter: one fuzzy question becomes small ones, joined with AND and OR. A chain: one answer decides the next question. And fan-out: ask the follow-ups now, read them only if they matter. Pink is always Jev, ink is always your code. Every example that follows is one of these parts; the small text names where each one comes up. Do not explain them all here, name them and move on.",
+   "index": 10
   },
   {
    "id": "question",
@@ -84,7 +100,7 @@
    "section": "The paradigm",
    "text": "The mental model Where In My Software Is There A Decision A Human Or A Hardcoded Rule Makes Today?",
    "notes": "This is the one question to carry around. Not 'where could I add AI?' but 'where is a decision already being made, by a person or by a brittle rule?'. Pause here. Let people think of one.",
-   "index": 9
+   "index": 11
   },
   {
    "id": "bottleneck",
@@ -92,7 +108,7 @@
    "section": "The paradigm",
    "text": "Where people get stuck The Bottleneck: We Still Think In Prompts Calling Jev takes five minutes. Seeing your fuzzy task as a handful of typed questions takes practice. The rest of this talk is that practice. prompt_habit \"Read this ticket and tell me what we should do.\" ↓ decision_habit is_urgent: Noul category: Choice of 5 teams severity: Score, 4 levels what to do: your code",
    "notes": "This is the learner bottleneck the demo addresses. People arrive with the prompt habit: one big request, text back. Jev needs the opposite: small typed questions, with the policy in code. The docs explain the API well; what is missing is the reflex. [Confirm this is the bottleneck line you want to repeat at the end.]",
-   "index": 10
+   "index": 12
   },
   {
    "id": "flow",
@@ -100,7 +116,7 @@
    "section": "The paradigm",
    "text": "One call State And Questions In, Typed Answers Out state The thing to judge: a string, JSON, or chat messages questions Named and typed, with plain instructions → jev Answers every question in parallel against the same state → answers One typed value per question, with probabilities → your code Applies thresholds and takes the action The dashed box is the important one. Jev never acts. Your code does.",
    "notes": "Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.",
-   "index": 11
+   "index": 13
   },
   {
    "id": "code",
@@ -108,7 +124,7 @@
    "section": "The paradigm",
    "text": "In code The Whole Thing Is A Few Lines triage.py from typesafe_sdk import Noul, TypeSafeClient with TypeSafeClient() as client: # reads TYPESAFE_API_KEY response = client.system_one( state={\"message\": \"Production is down.\"}, questions={\"urgent\": Noul( instructions=\"Does `message` express urgency?\")}, ) if response.answers[\"urgent\"].noul >= 0.7: # the decision is yours page_on_call()",
    "notes": "The Python SDK. State is JSON with named fields, and the question refers to the field by name. The last two lines are the point: Jev returns a probability, the if statement is yours. There is a JavaScript SDK too. [Run this once against your key before the talk so the snippet is known to work as shown.]",
-   "index": 12
+   "index": 14
   },
   {
    "id": "split",
@@ -116,79 +132,79 @@
    "section": "The paradigm",
    "text": "What building with it taught me Judgments From Jev, Decisions In Code One judgment per question If a question has an \"and\" in it, it is two questions. Small questions are the ones you can test. Policy stays in code Jev says how likely. Code says what happens. Changing policy is a code review, not a prompt rewrite. Plan for the middle Above 0.7 act, below 0.3 don't. In between the answer is unsettled, so fall back or ask a person. noul.thresholds is_urgent 0.00 to 1.00 below 0.3: no / 0.3 to 0.7: unsettled / above 0.7: yes",
    "notes": "This is the philosophy slide: what I understood only after building. Jev is not a small LLM. It is a judgment you call from code, and the split between judgment and policy is the design. 0.7 and 0.3 are TypeSafe's suggested starting thresholds for a Noul; tune them on your own cases. [Add one sentence from your own build here: the moment this clicked for you.]",
-   "index": 13
+   "index": 15
   },
   {
    "id": "route-3",
    "title": "Seven Examples, One Idea Each",
    "section": "Thought examples",
-   "text": "Stop 3 of 6 Seven Examples, One Idea Each Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 you are here Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 3 of 6 Seven Examples, One Idea Each Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 you are here Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
-   "index": 14
+   "index": 16
   },
   {
    "id": "ex-sorting",
    "title": "A Homepage That Reorders Itself",
    "section": "Thought examples",
-   "text": "Thought example 1 of 7 / Sorting A Homepage That Reorders Itself Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table. Pattern: Score per item, sort in code. Mine: krackedtools.dev homepage.rank Score: \"How useful is `item` to `visitor`?\" item C 0.92 item A 0.74 item D 0.41 item B 0.18 code: sort by score, render top to bottom",
+   "text": "Thought example 1 of 7 / Sorting A Homepage That Reorders Itself Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table. Part: sorter. Score per item, sort in code. Mine: krackedtools.dev homepage.rank Score: \"How useful is `item` to `visitor`?\" item C 0.92 item A 0.74 item D 0.41 item B 0.18 code: sort by score, render top to bottom",
    "notes": "My own site, krackedtools.dev, reorders its homepage this way. One question per item, all in one request, and a plain sort. [Swap the placeholder items for three or four real tools from the site, and say what the visitor signal is.]",
-   "index": 15
+   "index": 17
   },
   {
    "id": "ex-simulation",
    "title": "A Pet That Picks Its Next Move",
    "section": "Thought examples",
-   "text": "Thought example 2 of 7 / Simulations A Pet That Picks Its Next Move Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine. Pattern: Choice from a fixed set, in a loop. Mine: the Henni pet henni.next_action {\"hunger\": \"high\", \"energy\": \"low\", \"last_action\": \"play\"} Choice: \"What does the pet do next?\" eat 0.63 sleep 0.27 play 0.06 explore 0.04",
+   "text": "Thought example 2 of 7 / Simulations A Pet That Picks Its Next Move Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine. Part: switch. Choice from a fixed set, in a loop. Mine: the Henni pet henni.next_action {\"hunger\": \"high\", \"energy\": \"low\", \"last_action\": \"play\"} Choice: \"What does the pet do next?\" eat 0.63 sleep 0.27 play 0.06 explore 0.04",
    "notes": "The Henni pet chooses its next action from a fixed list. Because the set is fixed, nothing can go off the rails, and because the choice is fast and cheap you can make it every tick. [Use Henni's real state fields and action names; these are illustrative.]",
-   "index": 16
+   "index": 18
   },
   {
    "id": "ex-ui",
    "title": "The Interface Picks Its Own Parts",
    "section": "Thought examples",
-   "text": "Thought example 3 of 7 / UI generation The Interface Picks Its Own Parts Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it. Pattern: select instead of generate ui.component user: \"compare my last three invoices\" Choice: \"Which component fits this request?\" comparison_table 0.84 line_chart 0.11 detail_card 0.03 edit_form 0.02",
+   "text": "Thought example 3 of 7 / UI generation The Interface Picks Its Own Parts Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it. Part: switch. Select instead of generate ui.component user: \"compare my last three invoices\" Choice: \"Which component fits this request?\" comparison_table 0.84 line_chart 0.11 detail_card 0.03 edit_form 0.02",
    "notes": "Generated UI is usually a model writing markup. Here the parts already exist and are already tested. Jev only selects. This is the same idea that drives this deck: known parts, picked live.",
-   "index": 17
+   "index": 19
   },
   {
    "id": "ex-factory",
    "title": "Routing Calls On The Factory Floor",
    "section": "Thought examples",
-   "text": "Thought example 4 of 7 / Build factory Routing Calls On The Factory Floor In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log. Pattern: intent routing factory.next_step {\"stage\": \"build\", \"result\": \"failed\", \"error\": \"missing dependency\"} Choice: \"Which step should run next?\" fix_and_retry 0.79 ask_a_human 0.14 run_tests 0.05 deploy_preview 0.02",
+   "text": "Thought example 4 of 7 / Build factory Routing Calls On The Factory Floor In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log. Part: switch. Intent routing factory.next_step {\"stage\": \"build\", \"result\": \"failed\", \"error\": \"missing dependency\"} Choice: \"Which step should run next?\" fix_and_retry 0.79 ask_a_human 0.14 run_tests 0.05 deploy_preview 0.02",
    "notes": "Agent pipelines burn a lot of slow, expensive LLM calls on routing. Routing is a decision with a known set of options, which is exactly Jev's shape. We come back to this one in the live demo.",
-   "index": 18
+   "index": 20
   },
   {
    "id": "ex-guardrails",
    "title": "A Gate With A Dial You Control",
    "section": "Thought examples",
-   "text": "Thought example 5 of 7 / Guardrails A Gate With A Dial You Control Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow. Pattern: Noul as a gate guard.on_topic Noul: \"Is `reply` about the customer's question?\" on_topic 0.86 0.86 ≥ 0.70 → send the reply Stricter product? Move the mark to 0.9. No retraining.",
+   "text": "Thought example 5 of 7 / Guardrails A Gate With A Dial You Control Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow. Part: gate. Noul against a threshold guard.on_topic Noul: \"Is `reply` about the customer's question?\" on_topic 0.86 0.86 ≥ 0.70 → send the reply Stricter product? Move the mark to 0.9. No retraining.",
    "notes": "A guardrail is a gate. The useful part is that the number is calibrated, so a threshold means something, and the threshold lives in your config where you can change and audit it.",
-   "index": 19
+   "index": 21
   },
   {
    "id": "ex-security",
    "title": "The Same Gate, Pointed At Risk",
    "section": "Thought examples",
-   "text": "Thought example 6 of 7 / Security The Same Gate, Pointed At Risk Check risky input or risky actions before they run. It is one check among several, not the only line of defence. Pattern: Noul as a gate, plus your normal controls guard.risky_action agent wants to run: \"curl ... | sh\" Noul: \"Does `command` download and execute remote code?\" risky 0.95 0.95 ≥ 0.70 → block and ask a person",
+   "text": "Thought example 6 of 7 / Security The Same Gate, Pointed At Risk Check risky input or risky actions before they run. It is one check among several, not the only line of defence. Part: gate, plus your normal controls guard.risky_action agent wants to run: \"curl ... | sh\" Noul: \"Does `command` download and execute remote code?\" risky 0.95 0.95 ≥ 0.70 → block and ask a person",
    "notes": "Same pattern as the guardrail, different question. Be honest with the room: TypeSafe's own docs list adversarial content as a weak spot to test thoroughly, so this sits alongside permissions and sandboxing, never instead of them.",
-   "index": 20
+   "index": 22
   },
   {
    "id": "ex-breakdown",
    "title": "One Fuzzy Question Becomes Four Small Ones",
    "section": "Thought examples",
-   "text": "Thought example 7 of 7 / Breaking it down One Fuzzy Question Becomes Four Small Ones \"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone. Pattern: decompose, then combine in code ticket.decisions is_urgent Noul category Choice of 5 teams severity Score, 4 levels needs_human Noul one request, four answers, your rules decide",
+   "text": "Thought example 7 of 7 / Breaking it down One Fuzzy Question Becomes Four Small Ones \"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone. Part: splitter. Decompose, then combine in code ticket.decisions is_urgent Noul category Choice of 5 teams severity Score, 4 levels needs_human Noul one request, four answers, your rules decide",
    "notes": "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.",
-   "index": 21
+   "index": 23
   },
   {
    "id": "route-4",
    "title": "One Chain, Running Live",
    "section": "Putting it together",
-   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
-   "index": 22
+   "index": 24
   },
   {
    "id": "chain",
@@ -196,7 +212,7 @@
    "section": "Putting it together",
    "text": "Putting it together Route, Then Gate, Then Pick 1.route Choice: \"Which step runs next?\" fix_and_retry 0.79 → 2.gate Noul: \"Is this fix safe without review?\" safe 0.81 → 3.pick Choice: \"Which known fix fits `error`?\" add_dependency 0.90 Three patterns you just saw, chained for one failed build. Each link is small enough to test on its own.",
    "notes": "The software-factory example again, now as a chain: routing (example 4), a gate (example 5), and select-instead-of-generate (example 3). Numbers are illustrative.",
-   "index": 23
+   "index": 25
   },
   {
    "id": "speculative",
@@ -204,7 +220,7 @@
    "section": "Putting it together",
    "text": "New idea / speculative fan-out Ask Before You Know You Need The Answer Put the follow-up questions in the same request as the question that decides whether they matter. Code reads them only if they do. Questions run in parallel, so extra ones barely move the response time, and you save a round trip. one_request 1.route: fix_and_retry 0.79 2.gate: safe 0.81 3.pick: add_dependency 0.90 if route == \"fix_and_retry\" and safe ≥ 0.7: apply(pick) else: answers 2 and 3 are simply ignored",
    "notes": "This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. The next slide shows the same idea running this deck.",
-   "index": 24
+   "index": 26
   },
   {
    "id": "fanout-live",
@@ -212,7 +228,7 @@
    "section": "Putting it together",
    "text": "How this deck works right now It Asks About Slides It May Never Show On every tick, the last few seconds of what I said go to Jev with one yes/no question per slide. The leaders are rendered before they are needed. Code decides if anything changes. Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million input tokens that waste is the design. deck.tick just_said: \"...so that is the gate. the same idea works for security\" stay: guardrails 0.18 next: security 0.91 skip: breaking it down 0.07 + 25 more slides under 0.05. Ready to show: next in script Security 0.91 on screen now Guardrails 0.18 skip ahead Breakdown 0.07 rule: next ≥ 0.7 on 2 ticks → swap",
    "notes": "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two signals to agree before it changes the slide: two ticks in a row that say the next slide has started, or one tick together with a spoken hand-off, or one tick once every must-say point of the slide is covered. Staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [On the stage page this window shows the live tick. In the published deck its numbers are illustrative. Add the measured latency and cost per tick once they are measured.]",
-   "index": 25
+   "index": 27
   },
   {
    "id": "patterns",
@@ -220,7 +236,7 @@
    "section": "Putting it together",
    "text": "How this deck works right now / the patterns Six Patterns From The Docs, One Loop Speculative fan-out One yes/no question per slide in every request. Most answers are never used. Screen with a Noul first Still on this topic? A yes keeps the slide. Only a spoken hand-off gets past it. Companion Noul A Choice always picks something. A yes/no beside it asks if any option fits. Routing by confidence A score is not trusted alone. At 0.5 or more on \"not mentioned\", a talking point stays open. Routing by probability The bar follows the risk: 0.5 once a slide is finished, 0.7 before that, 0.85 to jump. Composite scoring Each talking point is scored on its own. Code calls a slide finished when every must-say one is covered. Nothing here is new. All six patterns from TypeSafe's docs are at work in this one loop.",
    "notes": "For the engineers who read the docs: all six of TypeSafe's documented patterns are at work in the loop that drives this deck. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. In the docs the screen is a request of its own that runs first. Here it rides in the same request as everything else, and code reads it first. The companion Noul guards the two Choices used for composed slides in the Q and A. Routing by confidence is the guard on the checklist: a coverage score is a mean over the levels, so a talking point stays open while \"not mentioned\" has half the probability or more. Routing by probability means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. One confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook: every point is scored on its own, and code calls the slide finished when every must-say point is covered. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
-   "index": 26
+   "index": 28
   },
   {
    "id": "sec-limit",
@@ -228,7 +244,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the limit Too Slow To Watch Every Flow Coding agents ship faster than review can check, so some checks have to run live. What one decision takes and costs then matters. Jev 315 ms end to end, including the network Gemini 3.6 Flash 2.42 s same flows, same task 7.7 times as long cost per million decisions list price $74 $1,651 22 times the price Accuracy (F1): Jev 0.856, Gemini 0.880. The lanes and the queue are an illustration.",
    "notes": "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the lanes and the queue on the slide are an illustration of the measured time per decision: the paper timed single decisions offline, not live traffic.",
-   "index": 27
+   "index": 29
   },
   {
    "id": "sec-stream",
@@ -236,7 +252,7 @@
    "section": "Putting it together",
    "text": "Two public projects / what NetworkSentinel built Jev Sits Beside The Traffic Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel. live traffic local rules, plain code, free routine traffic passes, nothing is sent one flow looks odd one Jev call → if suspicious ≥ 0.85 → and severity ≥ 3 → and kind ≠ benign → ALERT else: saved, no alert NetworkSentinel is a proof of concept. It reports no accuracy figures.",
    "notes": "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
-   "index": 28
+   "index": 30
   },
   {
    "id": "sec-questions",
@@ -244,7 +260,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the question structure Three Answers, One If Three questions of three types, one call. One if statement reads the answers. yes / no · Noul is_suspicious 0.91 “Does this network event indicate malicious behavior, exploit activity, unauthorized tunneling, or C2 beaconing?” pick one · Choice threat_category exploit_attempt 0.84 “Categorize the threat classification of this traffic.” reconnaissance 0.09 · c2_beacon 0.04 · dns_tunneling 0.02 · benign 0.01 scale 0–4 · Score severity 3.2 · High “Rate the operational risk of this network anomaly.” alert rule # simplified from app/worker.py if (is_suspicious >= 0.85 and severity >= 3 and threat_category != \"benign\"): alert() else : pass # saved, no alert # 0.85 is ALERT_THRESHOLD_NOUL # 3 is ALERT_MIN_SEVERITY The model answered. This file decided. Answer values are illustrative.",
    "notes": "How NetworkSentinel structures its three typed questions, and the single if statement that reads their answers. It asks three questions of different types in one call: a yes or no, a pick one and a scale from zero to four. The wording on the cards is quoted from its code. The answer values are illustrative. The alert rule is one expression with three conditions that compare those answers with 0.85 and 3, the defaults in its config file, so the model answered and the code decided. The if and else on the slide are a simplified rendering of it: every judged flow is saved, and an alert is sent only when the rule holds. One more pattern, from the Jev-IDS paper: it adds a few labelled examples next to the flow, and one example per category lifted F1 from 0.782 to 0.856.",
-   "index": 29
+   "index": 31
   },
   {
    "id": "sec-middle",
@@ -252,7 +268,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the gap One Cut, No Middle Everything below the cut gets the same treatment, clearly fine or very likely. suspicious severity kind what the code does 0.85 or more 3 or more not benign alert 0.85 or more below 3 any saved, no alert 0.85 or more 3 or more benign saved, no alert below 0.85 any any saved, no alert the cut, 0.85 0.05 clearly fine 0.50 cannot tell 0.84 very likely What I would change Give the middle its own outcome: a person, or a slower model. Ask the first question as four yes/no questions in the same call, so code can tell which one fired.",
    "notes": "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the unsettled middle from earlier in the talk, 0.3 to 0.7. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
-   "index": 30
+   "index": 32
   },
   {
    "id": "demo",
@@ -260,15 +276,15 @@
    "section": "Putting it together",
    "text": "live One Sentence In, Three Decisions Out A failed build goes in. Route, gate and pick come back from a single call. Watch the time. watch_for 1. the three answers arrive together 2. the rule that fired, in plain code 3. latency and cost for the call 4. what happens in the unsettled middle",
    "notes": "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]",
-   "index": 31
+   "index": 33
   },
   {
    "id": "route-5",
    "title": "Where Not To Use It",
    "section": "Warnings",
-   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
-   "index": 32
+   "index": 34
   },
   {
    "id": "not-for",
@@ -276,7 +292,7 @@
    "section": "Warnings",
    "text": "Warnings Where Jev Is The Wrong Tool 1 Writing It returns answers, not prose. Instead: let Jev pick from candidates something else wrote. 2 Facts it would have to know It judges what you show it. It is not a knowledge base. Instead: put the facts in the state. 3 Maths, counting, dates Listed weak spots. Keep the arithmetic in code. Instead: one question per item, then count in code. 4 Logic a plain if can do If a rule is exact, the rule is cheaper, faster and clearer. Instead: keep the if. Use Jev where the rule gets fuzzy.",
    "notes": "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
-   "index": 33
+   "index": 35
   },
   {
    "id": "avoid",
@@ -284,7 +300,7 @@
    "section": "Warnings",
    "text": "Warnings Three Patterns To Avoid 1 One giant decision One question hiding four. When it is wrong, you cannot tell why. Instead: one judgment per question. 2 No plan for the middle Treating 0.55 like a yes. The unsettled band is where the bad calls live. Instead: a fallback, a second look, or a person. 3 Jev where a rule would do Reaching for a model because it is there. Instead: start from the decision, not from the tool.",
    "notes": "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]",
-   "index": 34
+   "index": 36
   },
   {
    "id": "measure",
@@ -292,15 +308,15 @@
    "section": "Warnings",
    "text": "Warnings Measure The Decision, Not The Demo Right? How often was the decision correct, on cases you did not tune on. Keep a small labelled set per question. How fast? Latency per call, measured from your own server, not from the brochure. How much? Cost per call and per user action. Then compare with what the rule or the human cost. Because every answer is typed, every one of these is a number you can put on a dashboard.",
    "notes": "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]",
-   "index": 35
+   "index": 37
   },
   {
    "id": "route-6",
    "title": "The Last Stop Is A Story",
    "section": "Closer",
-   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 The paradigm typed answers, not prose 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
-   "index": 36
+   "index": 38
   },
   {
    "id": "coderabbit",
@@ -308,7 +324,7 @@
    "section": "Closer",
    "text": "One real story / CodeRabbit Customers Kept Getting Stuck On The Config Page So instead of another page of options, I added one text box. Say what you want, and the config page is built for you on demand. [Hendrik: add what changed for users, and one number if you have it] 1 / Talk to users The stuck spot came from customers, not from a roadmap. 2 / Find where developer experience lags One page, one moment of friction. 3 / Drop a decision into that one spot Start small. Ship it. Then look for the next one.",
    "notes": "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]",
-   "index": 37
+   "index": 39
   },
   {
    "id": "review-context",
@@ -316,7 +332,7 @@
    "section": "Closer",
    "text": "One more decision / a code-review agent Which Of 675 Snippets Does The Reviewer Need? Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all. Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees. context.select diff: a new rule, thefuck/rules/php_s.py php_s.py: match 0.90 utils.py: replace_argument 0.77 types.py: Command 0.28 git_push.py: match 0.03 ≥ 0.5: full code ≥ 0.2: one signature line else: counted in a note",
    "notes": "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
-   "index": 38
+   "index": 40
   },
   {
    "id": "learnings",
@@ -324,7 +340,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s memory Which Past Corrections Should The Reviewer See? Similarity alone let through 32 of 59 useful learnings, plus 8 “don’t flag this” notes that hide the very bug. A lower bar and four yes/no questions per candidate: 49 of 59, and none of those notes. Vectors find candidates. Jev answers four nouls about each. Code drops the unsafe ones and sorts the rest by risk. learnings.select diff: cookiecutter, generate.py raise, don’t log: risk 0.93 “we return early on purpose”: quiet 0.96 hook backup files: risk 0.25 docstring style: risk 0.19 injection or quiet > 0.7: drop applies ≥ 0.3: keep code: sort by risk",
    "notes": "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
-   "index": 39
+   "index": 41
   },
   {
    "id": "triage",
@@ -332,7 +348,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s budget Which Model Should Review This PR? Jev reads the diff and picks the cheapest reviewer it trusts. On 30 real bugs it sent 6 to Sonnet and 24 to Opus: 20 bugs found for $24.61, against 19 for $30.67 with Opus 4.7 on every PR. review.route cookiecutter#4 → Opus thefuck#7 → Sonnet black#1 → Opus 1 / what Jev sees “stop project generation if pre hook script fails” +5 −2 cookiecutter/generate.py +5 −3 cookiecutter/hooks.py - run_hook('pre_gen_project', project_dir, context) + if run_hook('pre_gen_project', ...) != EXIT_SUCCESS: + logging.error(\"Stopping generation because ...\") + return 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.79 deep 0.21 Auth, payments, data deletion or concurrency? yes 0.03 3 / the rule, in order × high stakes 0.03 ≥ 0.50? no override × P(local or deep) 1.00 ≤ 0.15? Haiku not safe × P(deep) 0.21 ≤ 0.15? misses by 0.06 LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: ✓ Opus 4.7 max, $0.59 ✓ Sonnet 5.5, $0.04 × Haiku 5.5 1 / what Jev sees “quick fix for #655” +1 0 README.md +20 0 tests/rules/test_php_s.py +13 0 thefuck/rules/php_s.py + def match(command): + return 'php -s' in command.script + def get_new_command(command): + return replace_argument(command.script, '-s', '-S') 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.96 deep 0.04 Auth, payments, data deletion or concurrency? yes 0.03 3 / the rule, in order × high stakes 0.03 ≥ 0.50? no override × P(local or deep) 1.00 ≤ 0.15? Haiku not safe ✓ P(deep) 0.04 ≤ 0.15? yes: Sonnet is safe LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: ✓ Sonnet 5.5, $0.05 × Opus 4.7 max, $0.94 × Haiku 5.5 1 / what Jev sees “don’t run more than 61 workers on Windows” +2 0 README.md +34 −16 black.py - executor = ProcessPoolExecutor(max_workers=os.cpu_count()) + worker_count = os.cpu_count() + if sys.platform == \"win32\": + worker_count = min(worker_count, 61) 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.70 deep 0.30 Auth, payments, data deletion or concurrency? yes 0.90 3 / the rule, in order ✓ high stakes 0.90 ≥ 0.50? yes: straight to Opus – P(local or deep): not checked – P(deep) 0.30: not checked LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: × Opus 4.7 max, $0.24 × Sonnet 5.5 × Haiku 5.5",
    "notes": "One more decision in the same agent: which model reviews a pull request. Today every PR gets the most expensive reviewer. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest tier whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to the top tier regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the tier. Click a PR to replay it for that one. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents; Opus 4.7 at max effort had missed it for 94 cents. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across 30 bugs, 6 went to Sonnet and 24 to Opus. With Opus 4.7 max as the senior reviewer that is 20 bugs found for $24.61 against 19 for $30.67 without routing. The bigger lever turned out to be the model: Opus 5.5 at high effort alone found 22 for $4.77, and routing on top of it saves only another 13 percent. [Caveats if asked: 30 bugs, chosen by what Opus 4.7 found in May, so Opus is favoured by design. Two runs of the cheaper models differ by up to four bugs. Jev moved two borderline PRs between tiers on a second pass. Jev's own cost is not included.]",
-   "index": 40
+   "index": 42
   },
   {
    "id": "wrap",
@@ -340,7 +356,7 @@
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 41
+   "index": 43
   }
  ]
 }
