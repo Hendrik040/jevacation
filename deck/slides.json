@@ -3,14 +3,14 @@
   "/_blob/24acbfb62050a8124d27e4433d57a2e9": "assets/sky-wash.jpg",
   "/_blob/9f2471d23ebdb825eac726824566f1b9": "assets/dither-blob.png",
   "/_blob/238ce26d548ec39bafcd420feff6aa76": "assets/dither-ramp.png",
-  "/_blob/5752b7ae37b6466c69e3ee329e8dd1da": "assets/portrait-hendrik.png"
+  "/_blob/cb0c45f24197b7a17d504f0f574d3b16": "assets/portrait-hendrik.png"
  },
  "slides": [
   {
    "id": "cover",
    "title": "Judgment As A Primitive",
    "section": "Opening",
-   "text": "Judgment As A Primitive Ideas, Patterns, and Inspiration for building with Jev",
+   "text": "Hendrik Krack Developer Advocate Judgment As A Primitive Ideas, Patterns, and Inspiration for building with Jev",
    "notes": "Title slide. Say the title, then who you are: what you learned wiring TypeSafe's System One model into real software, and where people get stuck. About 25 minutes of talk, then questions. Then go straight to the hook.",
    "index": 0
   },
