@@ -5,7 +5,22 @@
       "cut": [
         "hook",
         "you",
-        "paradigm"
+        "paradigm",
+        "split",
+        "ex-sorting",
+        "ex-factory",
+        "ex-guardrails",
+        "ex-security",
+        "ex-breakdown",
+        "chain",
+        "speculative",
+        "fanout-live",
+        "patterns",
+        "demo",
+        "measure",
+        "coderabbit",
+        "review-context",
+        "learnings"
       ]
     }
   ]
