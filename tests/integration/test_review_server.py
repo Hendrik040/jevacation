@@ -151,3 +151,50 @@ async def test_review_routes_are_no_cache(tmp_path: Path) -> None:
             assert response.headers.get("Cache-Control") == "no-cache", path
         response = await post(rig, {"op": "add", "note": PIN})
         assert response.headers.get("Cache-Control") == "no-cache"
+
+
+# ------------------------------------------------------------------ versions
+
+
+async def post_version(rig: Any, body: Any, **kwargs: Any) -> aiohttp.ClientResponse:
+    headers = {"Content-Type": "application/json", "Origin": f"http://{rig.authority}"}
+    headers.update(kwargs.pop("headers", {}))
+    response = await rig.session.post(rig.url("/api/review/versions"), data=json.dumps(body), headers=headers)
+    await response.read()
+    return response
+
+
+async def test_versions_start_with_only_the_whole_deck(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        response = await rig.get("/api/review/versions")
+        assert response.status == 200
+        assert await response.json() == {"versions": []}
+
+
+async def test_a_version_is_made_cut_and_saved_next_to_the_deck(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        shutil.copytree(SMALL_DECK, rig.site.deck_dir, dirs_exist_ok=True)
+        made = await post_version(rig, {"op": "new", "from": 1})
+        assert made.status == 200
+        assert (await made.json())["version"] == 2
+        first = (await (await rig.get("/api/review/deck")).json())["slides"][0]["id"]
+        cut = await post_version(rig, {"op": "cut", "version": 2, "slide": first, "cut": True})
+        assert cut.status == 200
+        on_disk = json.loads((rig.site.deck_dir / "versions.json").read_text(encoding="utf-8"))
+        assert on_disk == {"versions": [{"number": 2, "cut": [first]}]}
+        assert await (await rig.get("/api/review/versions")).json() == on_disk
+
+
+async def test_a_bad_version_operation_is_refused_with_its_reason(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        shutil.copytree(SMALL_DECK, rig.site.deck_dir, dirs_exist_ok=True)
+        response = await post_version(rig, {"op": "cut", "version": 1, "slide": "intro", "cut": True})
+        assert response.status == 400
+        assert "whole deck" in (await response.json())["error"]
+
+
+async def test_a_version_post_from_another_origin_is_refused(tmp_path: Path) -> None:
+    async with running(tmp_path) as rig:
+        response = await post_version(rig, {"op": "new", "from": 1}, headers={"Origin": "http://evil.example"})
+        assert response.status == 403
+        assert not (rig.site.deck_dir / "versions.json").exists()

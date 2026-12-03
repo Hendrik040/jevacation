@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSMsgType, web
 
-from . import protocol, review
+from . import protocol, review, versions
 from .deck import DeckError, deck_page
 from .loop import Director
 
@@ -357,6 +357,37 @@ def build_app(
         except review.ReviewError as error:
             return web.json_response({"error": str(error)}, status=500)
 
+    versions_lock = asyncio.Lock()
+    versions_path = deck_dir / "versions.json"
+
+    async def review_versions(request: web.Request) -> web.Response:
+        try:
+            return web.json_response(await asyncio.to_thread(versions.load, versions_path))
+        except versions.VersionError as error:
+            return web.json_response({"error": str(error)}, status=500)
+
+    async def review_version_change(request: web.Request) -> web.Response:
+        if not same_origin(request):
+            raise web.HTTPForbidden(text="Versions are only changed from the review page itself.")
+        if request.content_type != "application/json":
+            raise web.HTTPUnsupportedMediaType(text="Send the operation as application/json.")
+        try:
+            op = json.loads(await request.read())
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return web.json_response({"error": "The operation is not valid JSON."}, status=400)
+        async with versions_lock:
+            try:
+                ids = [slide["id"] for slide in (await asyncio.to_thread(deck_page, deck_dir))["slides"]]
+                doc = await asyncio.to_thread(versions.load, versions_path)
+            except (DeckError, versions.VersionError) as error:
+                return web.json_response({"error": str(error)}, status=500)
+            try:
+                doc, number = versions.apply(doc, op, ids)
+                await asyncio.to_thread(versions.save, versions_path, doc)
+            except versions.VersionError as error:
+                return web.json_response({"error": str(error)}, status=400)
+        return web.json_response({"version": number, "versions": doc})
+
     async def review_change(request: web.Request) -> web.Response:
         if not same_origin(request):
             raise web.HTTPForbidden(text="Notes are only accepted from the review page itself.")
@@ -401,6 +432,8 @@ def build_app(
     app.router.add_get("/api/review/deck", review_deck)
     app.router.add_get("/api/review/notes", review_notes)
     app.router.add_post("/api/review/notes", review_change)
+    app.router.add_get("/api/review/versions", review_versions)
+    app.router.add_post("/api/review/versions", review_version_change)
     app.router.add_static("/stage/", stage_dir, show_index=False, follow_symlinks=False)
     app.router.add_static("/deck/", deck_dir, show_index=False, follow_symlinks=False)
     app.on_startup.append(start_loop)

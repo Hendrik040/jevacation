@@ -17,6 +17,7 @@
 </head>
 <body>
 <header class="bar">
+  <select id="version" class="version" aria-label="Version" title="The version of the deck you are looking at"></select>
   <button type="button" id="prev" title="Previous slide (←)">‹</button>
   <select id="slide-list" aria-label="Slide"></select>
   <span id="slide-count" class="count"></span>
@@ -28,6 +29,7 @@
     <button type="button" data-tool="text" title="Ask for a text change (3)">3 Text</button>
     <button type="button" data-tool="slide" title="Comment on the whole slide (4)">4 Slide note</button>
   </div>
+  <button type="button" id="cut" class="cut" title="Cut this slide from this version (X)">✂ Cut</button>
   <label class="show-done"><input type="checkbox" id="show-done"> Show done</label>
 </header>
 <main>
@@ -36,6 +38,7 @@
       <iframe id="slide" title="Slide" tabindex="-1"></iframe>
       <svg id="ink" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
       <p id="gone" class="gone" hidden>This slide is no longer in the deck. Its notes are on the right.</p>
+      <p id="cut-mark" class="cut-mark" hidden></p>
     </div>
     <div id="editor" class="editor" hidden>
       <label id="editor-label" for="editor-text"></label>
@@ -56,7 +59,7 @@
       <textarea id="slide-note-text" rows="3" placeholder="Anything about this slide…"></textarea>
       <button type="submit">Add note</button>
     </form>
-    <p class="hint">Saved to review/notes.json. Arrows change the slide, 1 to 4 pick a tool, Escape cancels.</p>
+    <p class="hint">Saved to review/notes.json. Arrows change the slide, 1 to 4 pick a tool, X cuts the slide from this version, Escape cancels.</p>
   </aside>
 </main>
 <noscript>This page needs JavaScript.</noscript>

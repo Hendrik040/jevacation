@@ -254,6 +254,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from .jev import make_client
     from .loop import Director
     from .recorder import Recorder
+    from . import versions
     from .server import build_app
     from .types import JevError
 
@@ -263,7 +264,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
         deck = load_deck(args.deck)
         # The room sees the stage page, so the speaker notes are cut out before anything is served.
         payload = without_notes(deck_page(args.deck))
-    except (SettingsError, DeckError, OSError) as error:
+        whole = len(deck.slides)
+        if args.version != versions.WHOLE:
+            chosen = versions.load(Path(args.deck) / "versions.json")
+            keep = versions.kept([slide.id for slide in deck.slides], chosen, args.version)
+            deck, payload = versions.narrow(deck, payload, keep)
+    except (SettingsError, DeckError, versions.VersionError, OSError) as error:
         return _fail(f"Cannot start: {_plain(error)}")
     stage_dir = Path(args.stage)
     if not (stage_dir / "index.html").is_file():
@@ -307,6 +313,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print(f"Stage page:  http://{shown_host}:{args.port}/")
     print(f"Audience:    http://{shown_host}:{args.port}/?audience  (slides only, for the second screen)")
     print(f"Review page: http://{shown_host}:{args.port}/review  (notes go to {args.notes})")
+    print(f"Version:     {args.version}, {len(deck.slides)} of {whole} slides")
     print(f"Deck:        {len(deck.slides)} slides, {sum(len(s.points) for s in deck.slides)} talking points, {len(deck.blocks)} blocks")
     if client.simulated:
         if args.simulate:
@@ -445,6 +452,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--notes",
         default="review/notes.json",
         help="where the review page (/review) keeps its notes (default: review/notes.json)",
+    )
+    serve.add_argument(
+        "--version",
+        type=int,
+        default=1,
+        help="the version of the deck to talk on, made on the review page (default: 1, the whole deck)",
     )
     serve.set_defaults(run=cmd_serve)
 

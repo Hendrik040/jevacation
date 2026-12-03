@@ -6,6 +6,11 @@
  *   Text        click a piece of text, type what it should say
  *   Slide note  a comment on the slide as a whole
  *
+ * Versions: the list at the far left picks the version of the deck. Version 1 is the whole deck.
+ * A later version is the whole deck minus the slides cut from it with the Cut button (X), and is
+ * kept in deck/versions.json through /api/review/versions (director/versions.py). Cut slides stay
+ * on this page, greyed and marked, so they can be put back. `serve --version N` talks on version N.
+ *
  * Every note is sent to /api/review/notes as one operation the moment it is made, and the server
  * keeps them in review/notes.json (director/review.py). A note that could not be saved stays on
  * the page, marked, with a retry. The notes are read again whenever the page gets the focus and on
@@ -14,7 +19,7 @@
  * The slide is drawn in an iframe of this origin with the deck's own stylesheet, so this page's
  * styles and the deck's never meet. Every coordinate is in the 1920 by 1080 slide frame.
  */
-import { FRAME, boxOf, capStroke, clip, cssPath, keepOnLeave, newNote, overlaps, slideCounts, toFrame, unsavedWork } from "./review-core.js";
+import { FRAME, boxOf, capStroke, clip, cssPath, cutsOf, keepOnLeave, newNote, overlaps, slideCounts, toFrame, unsavedWork, versionLabel, versionNumbers } from "./review-core.js";
 import { parseSection } from "./ui-tray.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -45,6 +50,9 @@ const ui = {
   editorWhy: $("editor-why"),
   editorSave: $("editor-save"),
   editorCancel: $("editor-cancel"),
+  version: $("version"),
+  cut: $("cut"),
+  cutMark: $("cut-mark"),
 };
 
 const state = {
@@ -62,6 +70,9 @@ const state = {
   hover: null, // the element the text tool points at
   hot: "",
   temp: 0,
+  versions: { versions: [] },
+  version: Number(new URLSearchParams(location.search).get("v")) || 1,
+  versionsError: "",
 };
 
 let idoc = null; // the iframe's document
@@ -139,6 +150,90 @@ async function change(op) {
   }
   render();
 }
+
+// ------------------------------------------------------------------ versions
+
+async function versionCall(op) {
+  const options = op
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(op) }
+    : { cache: "no-store" };
+  let response;
+  try {
+    response = await fetch("/api/review/versions", options);
+  } catch {
+    throw new Error("The versions could not be reached. Is director serve still running?");
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(body?.error || `The server answered ${response.status}.`);
+  return body;
+}
+
+async function fetchVersions() {
+  try {
+    state.versions = await versionCall(null);
+    state.versionsError = "";
+  } catch (error) {
+    state.versionsError = error instanceof Error ? error.message : String(error);
+  }
+  if (!versionNumbers(state.versions).includes(state.version)) setVersion(1);
+  render();
+}
+
+async function changeVersions(op) {
+  try {
+    const body = await versionCall(op);
+    state.versions = body.versions;
+    state.versionsError = "";
+    return body.version;
+  } catch (error) {
+    state.versionsError = error instanceof Error ? error.message : String(error);
+    return null;
+  } finally {
+    render();
+  }
+}
+
+function setVersion(number) {
+  state.version = number;
+  const url = new URL(location.href);
+  if (number === 1) url.searchParams.delete("v");
+  else url.searchParams.set("v", String(number));
+  history.replaceState(null, "", url);
+  render();
+}
+
+function isCut(id) {
+  return state.version !== 1 && cutsOf(state.versions, state.version).has(id);
+}
+
+async function toggleCut() {
+  if (state.version === 1 || !state.ids.includes(state.slide)) return;
+  await changeVersions({ op: "cut", version: state.version, slide: state.slide, cut: !isCut(state.slide) });
+}
+
+ui.version.addEventListener("change", async () => {
+  const picked = ui.version.value;
+  // The arrows and X belong to the slides again once a version is picked.
+  ui.version.blur();
+  if (picked === "new") {
+    const made = await changeVersions({ op: "new", from: state.version });
+    setVersion(made ?? state.version);
+  } else if (picked === "delete") {
+    const number = state.version;
+    if (window.confirm(`Delete version ${number}? Its list of cut slides is lost. The slides themselves stay.`)) {
+      if ((await changeVersions({ op: "delete", version: number })) !== null) setVersion(1);
+    }
+    render();
+  } else {
+    setVersion(Number(picked));
+  }
+});
+ui.cut.addEventListener("click", toggleCut);
 
 // ------------------------------------------------------------------ the deck
 
@@ -582,10 +677,40 @@ function drawList() {
   }
 }
 
+function drawVersions() {
+  const numbers = versionNumbers(state.versions);
+  const options = numbers.map((number) => {
+    const option = el("option", "", versionLabel(state.versions, number, state.ids));
+    option.value = String(number);
+    return option;
+  });
+  const fresh = el("option", "", `+ New version, copy of version ${state.version}`);
+  fresh.value = "new";
+  options.push(fresh);
+  if (state.version !== 1) {
+    const drop = el("option", "", `Delete version ${state.version}…`);
+    drop.value = "delete";
+    options.push(drop);
+  }
+  ui.version.replaceChildren(...options);
+  ui.version.value = String(state.version);
+  const here = state.ids.includes(state.slide);
+  const cut = here && isCut(state.slide);
+  ui.cut.disabled = state.version === 1 || !here;
+  ui.cut.setAttribute("aria-pressed", String(cut));
+  ui.cut.textContent = cut ? "↩ Put back" : "✂ Cut";
+  ui.cut.title = state.version === 1
+    ? "Version 1 is the whole deck. Pick “+ New version” in the list on the left to cut slides."
+    : cut ? `Put this slide back into version ${state.version} (X)` : `Cut this slide from version ${state.version} (X)`;
+  ui.frame.classList.toggle("is-cut", cut);
+  ui.cutMark.hidden = !cut;
+  ui.cutMark.textContent = `✂ Cut from version ${state.version}`;
+}
+
 function drawSlideList() {
   const { open, removed } = slideCounts(state.notes, state.ids);
   const options = state.ids.map((id, index) => {
-    const option = el("option", "", `${index + 1}. ${state.titles[id] || id}${open[id] ? `  · ${open[id]} open` : ""}`);
+    const option = el("option", "", `${isCut(id) ? "✂ " : ""}${index + 1}. ${state.titles[id] || id}${isCut(id) ? "  (cut)" : ""}${open[id] ? `  · ${open[id]} open` : ""}`);
     option.value = id;
     return option;
   });
@@ -604,11 +729,15 @@ function drawSlideList() {
   ui.list.value = state.slide;
   const index = state.ids.indexOf(state.slide);
   ui.count.textContent = index >= 0 ? `${index + 1}/${state.ids.length}` : "removed";
+  if (state.version !== 1) {
+    const cut = cutsOf(state.versions, state.version);
+    ui.count.textContent += ` · keeps ${state.ids.filter((id) => !cut.has(id)).length}`;
+  }
 }
 
 function drawBanner() {
   const failed = state.unsaved.filter((entry) => entry.error).length;
-  const lines = [state.loadError, state.notesError, failed ? `${failed} note${failed === 1 ? " is" : "s are"} not saved yet. Retry when the server is back.` : ""];
+  const lines = [state.loadError, state.notesError, state.versionsError, failed ? `${failed} note${failed === 1 ? " is" : "s are"} not saved yet. Retry when the server is back.` : ""];
   const text = lines.filter(Boolean).join("\n");
   ui.banner.textContent = text;
   ui.banner.hidden = !text;
@@ -619,6 +748,7 @@ function render() {
   for (const tool of document.querySelectorAll("[data-tool]")) tool.setAttribute("aria-checked", String(tool.dataset.tool === state.tool));
   ui.showDone.checked = state.showDone;
   ui.gone.hidden = !state.slide || Boolean(sectionOf(state.slide)) || !idoc;
+  drawVersions();
   drawSlideList();
   drawMarks();
   if (state.drawing) drawLive();
@@ -645,6 +775,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "ArrowRight") step(1);
   else if (event.key === "ArrowLeft") step(-1);
   else if (["1", "2", "3", "4"].includes(event.key)) setTool(TOOLS[Number(event.key) - 1]);
+  else if (event.key === "x" || event.key === "X") toggleCut();
   else if (event.key === "Escape") {
     state.drawing = null;
     closeEditor();
@@ -668,13 +799,14 @@ window.addEventListener("beforeunload", (event) => {
   event.returnValue = "";
 });
 window.addEventListener("focus", fetchNotes);
+window.addEventListener("focus", fetchVersions);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") fetchNotes();
 });
 
 fit();
 render();
-loadDeck();
+loadDeck().then(fetchVersions);
 
 // For tests and for looking around in the console.
 window.__review = { state };

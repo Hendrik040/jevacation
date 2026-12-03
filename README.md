@@ -207,6 +207,16 @@ On two screens, the projector shows the audience window and the laptop keeps the
 
 Every note is saved at once to `review/notes.json` (`serve --notes FILE` puts it elsewhere), with the slide, the spot in the 1920 by 1080 frame and the text under it, so a change request lands on the right thing even after the layout moved. The slides are never written: Claude reads the file, changes `tools/build_slides.py` or the deck's other sources, marks the note `done` with a one-line `reply`, and the page shows that the next time it gets the focus. A note that could not be saved stays on the page with a Retry. The review page never opens the director's WebSocket, so it cannot move the talk.
 
+#### Versions of the deck
+
+The list at the far left of the review page picks a version. Version 1 is always the whole deck. "+ New version" makes the next number as a copy of the version you are on, and the Cut button (or X) cuts the slide you are looking at from that version, or puts it back. Cut slides stay on the review page, greyed out and marked, and the slide list shows them with ✂. The versions are kept in `deck/versions.json`, as the slides each one cuts, so a slide fixed or added later is fixed or added in every version that has not cut it.
+
+```bash
+python -m director serve --version 2      # the talk, the stage page and the audience window run on version 2
+```
+
+The review page always shows every slide. The rehearsal script and its timing checks are written for version 1.
+
 ### Which speech engine
 
 The two engines make different mistakes, and the names in this talk (Jev, TypeSafe, Noul) are exactly the words a recognizer has never heard. `python -m director.bench` measures both on the presenter's own voice instead of guessing:

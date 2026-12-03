@@ -1466,3 +1466,39 @@ def test_serve_keeps_review_notes_where_notes_says(tmp_path: Path) -> None:
         serve.interrupt()
     assert json.loads(notes.read_text(encoding="utf-8"))["notes"][0]["comment"] == "here"
     assert (real.read_bytes() if real.exists() else None) == before
+
+
+SMALL_DECK = Path(__file__).resolve().parents[1] / "fixtures" / "deck_small"
+
+
+def small_deck_with_v2(tmp_path: Path) -> Path:
+    deck = tmp_path / "deck"
+    shutil.copytree(SMALL_DECK, deck)
+    (deck / "versions.json").write_text(json.dumps({"versions": [{"number": 2, "cut": ["price", "types"]}]}), encoding="utf-8")
+    return deck
+
+
+def test_serve_runs_the_talk_on_the_version_asked_for(tmp_path: Path) -> None:
+    import urllib.request
+
+    deck = small_deck_with_v2(tmp_path)
+    port = free_port()
+    with Serve(["--simulate", "--no-record", "--deck", str(deck), "--version", "2"], port=port, work_dir=tmp_path) as serve:
+        serve.wait_ready()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"{serve.base}/api/deck", timeout=5.0) as response:
+            shown = [slide["id"] for slide in json.loads(response.read())["slides"]]
+        with opener.open(f"{serve.base}/api/review/deck", timeout=5.0) as response:
+            everything = [slide["id"] for slide in json.loads(response.read())["slides"]]
+        assert shown == ["intro", "limits", "end"]
+        assert everything == ["intro", "price", "types", "limits", "end"], "the review page still sees every slide"
+        assert "Version:     2, 3 of 5 slides" in serve.out
+        serve.interrupt()
+
+
+def test_serve_with_a_version_that_does_not_exist_does_not_start(tmp_path: Path) -> None:
+    deck = small_deck_with_v2(tmp_path)
+    done = run_cli(["serve", "--simulate", "--no-record", "--deck", str(deck), "--version", "7"], timeout=20.0)
+    assert done.code == 2
+    assert "Cannot start" in done.err and "no version 7" in done.err
+    assert_no_traceback(done.err)

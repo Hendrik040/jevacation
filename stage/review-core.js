@@ -122,3 +122,22 @@ export function keepOnLeave(pending, text) {
 export function unsavedWork(unsaved, pending, text) {
   return unsaved.length > 0 || (pending ? pending.kind === "stroke" || Boolean(String(text ?? "").trim()) : false);
 }
+
+/** The version numbers there are: 1, the whole deck, and then those in the versions file, in order. */
+export function versionNumbers(doc) {
+  return [1, ...(doc?.versions ?? []).map((version) => version.number).sort((a, b) => a - b)];
+}
+
+/** The slide ids cut from a version, as a Set. Version 1 and an unknown version cut nothing. */
+export function cutsOf(doc, number) {
+  const version = (doc?.versions ?? []).find((entry) => entry.number === number);
+  return new Set(version ? version.cut : []);
+}
+
+/** How a version is named in the version list: its number and how many of the deck's slides it keeps. */
+export function versionLabel(doc, number, slideIds) {
+  if (number === 1) return `Version 1 · all ${slideIds.length} slides`;
+  const cut = cutsOf(doc, number);
+  const keeps = slideIds.filter((id) => !cut.has(id)).length;
+  return `Version ${number} · ${keeps} of ${slideIds.length} slides`;
+}
