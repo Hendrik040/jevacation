@@ -129,7 +129,7 @@ section.dark .win { box-shadow: 10px 10px 0 var(--pink); }
 .route-road, .route-ink, .route-lane { fill: none; stroke-linejoin: miter; stroke-linecap: butt; }
 .route-road { stroke: var(--mute); stroke-width: 40px; }
 .route-ink { stroke: var(--ink); stroke-width: 40px; }
-.route-ink.in { animation: road-grow 1100ms steps(22) 300ms both; }
+.route-ink.in { animation: road-grow 1100ms steps(22, jump-start) 300ms both; }
 @keyframes road-grow { from { stroke-dashoffset: var(--grow); } to { stroke-dashoffset: 0; } }
 .route-lane { stroke: var(--paper); stroke-width: 4px; stroke-dasharray: 20 20; }
 .route-stop { position: absolute; width: 0; height: 0; }
@@ -193,13 +193,13 @@ section.dark .arrow { color: var(--paper); }
 .chart-line { fill: none; stroke-width: 6; stroke-dasharray: 1; }
 .chart-line.w { stroke: var(--ink); }
 .chart-line.us { stroke: var(--pink-deep); }
-.chart-line.in { animation: chart-draw 1200ms steps(24) both; animation-delay: calc(var(--i, 0) * 120ms); }
+.chart-line.in { animation: chart-draw 1200ms steps(24, jump-start) both; animation-delay: calc(var(--i, 0) * 120ms); }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .chart-event { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 10 8; }
 .chart-event-label { font-size: 20px; fill: var(--ink); }
 .chart-dot.w, .chart-bar.w, .chart-key.w { fill: var(--ink); }
 .chart-dot.us, .chart-bar.us, .chart-key.us { fill: var(--pink-deep); }
-.chart-bar.in { transform-box: fill-box; transform-origin: left center; animation: chart-grow 700ms steps(14) both; animation-delay: calc(var(--i, 0) * 120ms); }
+.chart-bar.in { transform-box: fill-box; transform-origin: left center; animation: chart-grow 700ms steps(14, jump-start) both; animation-delay: calc(var(--i, 0) * 120ms); }
 @keyframes chart-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .chart-end { font-size: 22px; fill: var(--ink); }
 .chart-end .v { font-family: var(--display); font-weight: 500; font-size: 40px; letter-spacing: -0.02em; }
@@ -226,14 +226,14 @@ section.dark .arrow { color: var(--paper); }
 .bb-code { font-size: 22px; fill: var(--ink); }
 .bb-io rect { fill: var(--ink); }
 .bb-io text { font-size: 22px; fill: var(--paper); }
-.bb-io.out.in { animation: bb-light 300ms steps(2) both; animation-delay: calc(var(--i, 0) * 160ms); }
+.bb-io.out.in { animation: bb-light 300ms steps(2, jump-start) both; animation-delay: calc(var(--i, 0) * 160ms); }
 @keyframes bb-light { from { opacity: 0.35; } to { opacity: 1; } }
 .bb-io.out rect { fill: var(--pink-deep); }
 .bb-io.out text { fill: var(--ink); }
 .bb-wire { fill: none; stroke: var(--ink); stroke-width: 6; stroke-dasharray: 1; }
 .bb-wire.j { stroke: var(--pink-deep); }
 .bb-wire.dim { stroke: var(--mute); stroke-dasharray: none; }
-.bb-wire.in:not(.dim) { animation: chart-draw 480ms steps(8) both; animation-delay: calc(var(--i, 0) * 160ms); }
+.bb-wire.in:not(.dim) { animation: chart-draw 480ms steps(8, jump-start) both; animation-delay: calc(var(--i, 0) * 160ms); }
 .bb-cap { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink-soft); }
 .bb-cap.small { font-size: 15px; }
 .bb-val { font-family: var(--display) !important; font-weight: 500; font-size: 30px; fill: var(--pink-deep); }
@@ -387,11 +387,11 @@ section.dark .arrow { color: var(--paper); }
 .versus { width: 1664px; }
 .toks { font-family: var(--mono); font-size: 24px; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 0 11px; min-height: 72px; }
 .versus-duo .win-body { gap: 12px; }
-.tok.in { animation: tok-in 1ms steps(1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+.tok.in { animation: tok-in 1ms steps(1, jump-start) both; animation-delay: calc(var(--i, 0) * 180ms); }
 @keyframes tok-in { from { opacity: 0; } to { opacity: 1; } }
 .tok.cursor { animation: tok-blink 1s steps(1) infinite; color: var(--pink-deep); }
 @keyframes tok-blink { 50% { opacity: 0; } }
-.at-once.in { animation: tok-in 1ms steps(1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+.at-once.in { animation: tok-in 1ms steps(1, jump-start) both; animation-delay: calc(var(--i, 0) * 180ms); }
 @media (prefers-reduced-motion: reduce) { .tok.in, .at-once.in, .tok.cursor { animation: none; } }
 
 /* One call with the three answer types (tools/build_slides.py: one-call). The flow slide's layout, with

@@ -8,8 +8,10 @@
  *
  * Versions: the list at the far left picks the version of the deck. Version 1 is the whole deck.
  * A later version is the whole deck minus the slides cut from it with the Cut button (X), and is
- * kept in deck/versions.json through /api/review/versions (director/versions.py). Cut slides stay
- * on this page, greyed and marked, so they can be put back. `serve --version N` talks on version N.
+ * kept in deck/versions.json through /api/review/versions (director/versions.py). A later version
+ * shows only the slides it keeps: a cut slide is gone from its list, its arrows and its count, and
+ * the page moves on to the closest slide that is kept. Version 1 still has every slide, so a slide
+ * comes back by making a new version from version 1. `serve --version N` talks on version N.
  *
  * Every note is sent to /api/review/notes as one operation the moment it is made, and the server
  * keeps them in review/notes.json (director/review.py). A note that could not be saved stays on
@@ -182,6 +184,7 @@ async function fetchVersions() {
   }
   if (!versionNumbers(state.versions).includes(state.version)) setVersion(1);
   render();
+  keepVisible();
 }
 
 async function changeVersions(op) {
@@ -205,15 +208,37 @@ function setVersion(number) {
   else url.searchParams.set("v", String(number));
   history.replaceState(null, "", url);
   render();
+  keepVisible();
 }
 
 function isCut(id) {
   return state.version !== 1 && cutsOf(state.versions, state.version).has(id);
 }
 
+/** The slides of the version on screen, in deck order. Version 1 is every slide. */
+function shown() {
+  return state.ids.filter((id) => !isCut(id));
+}
+
+/** The kept slide closest to `id`: the next one in deck order, else the one before. */
+function nearestKept(id) {
+  const kept = shown();
+  if (kept.length === 0 || kept.includes(id)) return id;
+  const at = state.ids.indexOf(id);
+  return kept.find((other) => state.ids.indexOf(other) > at) ?? kept[kept.length - 1];
+}
+
+/** When the slide on screen is not in the version on screen, move to the closest one that is. */
+function keepVisible() {
+  if (!state.ids.includes(state.slide)) return;
+  const target = nearestKept(state.slide);
+  if (target !== state.slide) show(target);
+}
+
 async function toggleCut() {
-  if (state.version === 1 || !state.ids.includes(state.slide)) return;
-  await changeVersions({ op: "cut", version: state.version, slide: state.slide, cut: !isCut(state.slide) });
+  if (state.version === 1 || !state.ids.includes(state.slide) || isCut(state.slide)) return;
+  await changeVersions({ op: "cut", version: state.version, slide: state.slide, cut: true });
+  keepVisible();
 }
 
 ui.version.addEventListener("change", async () => {
@@ -310,9 +335,11 @@ async function show(id) {
 }
 
 function step(by) {
-  const index = state.ids.indexOf(state.slide);
-  const next = index < 0 ? 0 : Math.min(state.ids.length - 1, Math.max(0, index + by));
-  if (state.ids[next] !== state.slide) show(state.ids[next]);
+  const kept = shown();
+  if (kept.length === 0) return;
+  const index = kept.indexOf(state.slide);
+  const next = index < 0 ? 0 : Math.min(kept.length - 1, Math.max(0, index + by));
+  if (kept[next] !== state.slide) show(kept[next]);
 }
 
 // ------------------------------------------------------------------ what is under a point
@@ -695,22 +722,21 @@ function drawVersions() {
   ui.version.replaceChildren(...options);
   ui.version.value = String(state.version);
   const here = state.ids.includes(state.slide);
-  const cut = here && isCut(state.slide);
   ui.cut.disabled = state.version === 1 || !here;
-  ui.cut.setAttribute("aria-pressed", String(cut));
-  ui.cut.textContent = cut ? "↩ Put back" : "✂ Cut";
+  ui.cut.setAttribute("aria-pressed", "false");
+  ui.cut.textContent = "✂ Cut";
   ui.cut.title = state.version === 1
     ? "Version 1 is the whole deck. Pick “+ New version” in the list on the left to cut slides."
-    : cut ? `Put this slide back into version ${state.version} (X)` : `Cut this slide from version ${state.version} (X)`;
-  ui.frame.classList.toggle("is-cut", cut);
-  ui.cutMark.hidden = !cut;
-  ui.cutMark.textContent = `✂ Cut from version ${state.version}`;
+    : `Cut this slide from version ${state.version} (X). It disappears from this version; version 1 keeps it.`;
+  ui.frame.classList.remove("is-cut");
+  ui.cutMark.hidden = true;
 }
 
 function drawSlideList() {
   const { open, removed } = slideCounts(state.notes, state.ids);
-  const options = state.ids.map((id, index) => {
-    const option = el("option", "", `${isCut(id) ? "✂ " : ""}${index + 1}. ${state.titles[id] || id}${isCut(id) ? "  (cut)" : ""}${open[id] ? `  · ${open[id]} open` : ""}`);
+  const kept = shown();
+  const options = kept.map((id, index) => {
+    const option = el("option", "", `${index + 1}. ${state.titles[id] || id}${open[id] ? `  · ${open[id]} open` : ""}`);
     option.value = id;
     return option;
   });
@@ -727,12 +753,8 @@ function drawSlideList() {
   }
   ui.list.replaceChildren(...parts);
   ui.list.value = state.slide;
-  const index = state.ids.indexOf(state.slide);
-  ui.count.textContent = index >= 0 ? `${index + 1}/${state.ids.length}` : "removed";
-  if (state.version !== 1) {
-    const cut = cutsOf(state.versions, state.version);
-    ui.count.textContent += ` · keeps ${state.ids.filter((id) => !cut.has(id)).length}`;
-  }
+  const index = kept.indexOf(state.slide);
+  ui.count.textContent = index >= 0 ? `${index + 1}/${kept.length}` : "removed";
 }
 
 function drawBanner() {

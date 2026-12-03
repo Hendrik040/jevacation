@@ -209,7 +209,7 @@ Every note is saved at once to `review/notes.json` (`serve --notes FILE` puts it
 
 #### Versions of the deck
 
-The list at the far left of the review page picks a version. Version 1 is always the whole deck. "+ New version" makes the next number as a copy of the version you are on, and the Cut button (or X) cuts the slide you are looking at from that version, or puts it back. Cut slides stay on the review page, greyed out and marked, and the slide list shows them with ✂. The versions are kept in `deck/versions.json`, as the slides each one cuts, so a slide fixed or added later is fixed or added in every version that has not cut it.
+The list at the far left of the review page picks a version. Version 1 is always the whole deck. "+ New version" makes the next number as a copy of the version you are on, and the Cut button (or X) cuts the slide you are looking at from that version. A later version shows only the slides it keeps: a cut slide leaves its slide list, its arrows and its count, and the page moves on to the closest kept slide. Version 1 still has every slide, so to bring a slide back, make a new version from version 1. The versions are kept in `deck/versions.json`, as the slides each one cuts, so a slide fixed or added later is fixed or added in every version that has not cut it.
 
 ```bash
 python -m director serve --version 2      # the talk, the stage page and the audience window run on version 2
