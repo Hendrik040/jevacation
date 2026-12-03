@@ -214,11 +214,10 @@ add("automation", "", f'''
 {use_chart()}
 </div>
 <div class="auto-stats">
-<div class="stat in" style="--i:6"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
-<div class="stat in" style="--i:7"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
+<div class="stat in" style="animation-delay:1.6s"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
+<div class="stat in" style="animation-delay:3.2s"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
 </div>
-</div>
-<p class="lede">Automation already runs on code. AI is barely inside it: too slow, too costly and too wordy to sit at every step.</p>''',
+</div>''',
     "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists: chat keeps a person in every loop. In chat, half of all conversations are a person learning, iterating or checking the answer. On the API, where code calls the model, 83 percent is a task handed off. That is the difference between assist and automate. And assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI, and few new workflows have an LLM step: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the Anthropic data does not see what happened after the answer; the hours are workers' own estimates.",
     foot_l="Sources: Anthropic Economic Index (Jun 2026); Bick, Blandin & Deming (2026); n8n AI Index, week 45", foot_r="Opening")
 
@@ -449,7 +448,7 @@ PARTS = [  # (name, what it does, where it comes up later in the talk, drawing)
 def parts_bin():
     cells = []
     for n, (name, what, where, draw) in enumerate(PARTS):
-        cells.append(f'<div class="part in" style="--i:{n}"><div class="part-head"><span class="chip">{name}</span>'
+        cells.append(f'<div class="part in" style="--base:{n * 900}ms"><div class="part-head"><span class="chip">{name}</span>'
                      f'<span class="part-where">{where}</span></div>{board(f"part{n}", 528, 120, draw(), name)}'
                      f'<p class="part-what">{what}</p></div>')
     return f'<div class="parts">{"".join(cells)}</div>'
@@ -462,13 +461,13 @@ add("what-jev", "", f'''
 <h2>Jev Makes Judgments. Code Makes Decisions.</h2>
 </div>
 {what_board()}
-<div class="rules">
-<div class="rule-label in" style="--i:11"><p class="label">What it is</p><p class="claim">A System One model: small, fuzzy questions answered with a probability, in about 100 ms.</p></div>
-<div class="rule-label in" style="--i:12"><p class="label">Built for</p><p class="claim">The questions inside automation that code cannot answer exactly, asked on every event.</p></div>
-<div class="rule-label in" style="--i:13"><p class="label">Not</p><p class="claim">The whole decision, and not a writer of text. The if statement stays yours.</p></div>
+<div class="stats what-stats">
+<div class="stat in" style="--i:11"><p class="num">~100 ms</p><p class="what">Most calls, per TypeSafe. Fast enough to ask on every event.</p></div>
+<div class="stat in" style="--i:12"><p class="num">$0.042</p><p class="what">Per million input tokens, per TypeSafe. Output is free.</p></div>
+<div class="stat in" style="--i:13"><p class="num">Typed</p><p class="what">A yes/no, one of a set, or a level. Nothing to parse.</p></div>
 </div>''',
-    "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
-    foot_l="Wiring idea: Allie Laabs, \"Don't Call It a Decision Model\", TypeSafe blog", foot_r="What Jev is")
+    "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. Three numbers make it fit inside automation: about 100 milliseconds for most calls, four cents per million input tokens with free output, and an answer that is always typed. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. Speed and price are TypeSafe's own numbers; say so. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
+    foot_l="Wiring idea: Allie Laabs, TypeSafe blog. Speed and price: TypeSafe, vendor numbers", foot_r="What Jev is")
 
 # Jev against a traditional LLM. Error rates read off the two charts in Diogo Almeida's post "Introducing
 # System One Models & Jev" (TypeSafe blog, Sep 15, 2026); the post takes the LLM rates from OpenRouter and
@@ -560,6 +559,43 @@ add("primitives", "", f'''
     "Noul is a calibrated yes/no. Choice picks from options where each option has a description. Score places something on ordered levels that you describe in words. You write the question and the answer space; Jev fills in the answer with probabilities.",
     foot_l="Sources: TypeSafe docs and SDK", foot_r="The paradigm")
 
+def types_board():
+    """Inside the Jev box: the state comes in on one wire and reaches three chips, one per answer type."""
+    p = [bb_wire([(0, 150), (26, 150)], i=1), bb_wire([(26, 50), (26, 250)], i=1)]
+    for k, name in enumerate(["Noul", "Choice", "Score"]):
+        y = 18 + k * 100
+        p += [bb_wire([(26, y + 32), (60, y + 32)], i=2), bb_chip(60, y, 168, 64, name, pins=3),
+              bb_wire([(228, y + 32), (288, y + 32)], j=True, i=4 + k)]
+    return board("types", 288, 300, p, "The state reaches three chips, a Noul, a Choice and a Score, answered in one pass")
+
+
+add("one-call", "", f'''
+<div class="head">
+<p class="label">One call, three answer types</p>
+<h2>Noul, Choice And Score In One Call</h2>
+</div>
+<div class="flow types-flow">
+<div class="stack">
+<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
+<div class="node in" style="--i:1"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
+</div>
+<p class="arrow">&rarr;</p>
+<div class="node hot in" style="--i:2"><span class="chip">jev</span>{types_board()}</div>
+<p class="arrow">&rarr;</p>
+<div class="node in" style="--i:3"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node dash in" style="--i:4"><span class="chip">your code</span><div class="code mini">
+<p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
+<p>&#160;&#160;page(a.team)</p>
+<p><span class="k">elif</span> a.severity &gt;= 2:</p>
+<p>&#160;&#160;queue(a.team)</p>
+<p><span class="k">else</span>:</p>
+<p>&#160;&#160;auto_reply()</p>
+</div></div>
+</div>''',
+    "One call with all three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
+    foot_l="Question types: TypeSafe docs; answers illustrative", foot_r="The paradigm")
+
 add("parts", "", f'''
 <div class="head">
 <p class="label">The patterns</p>
@@ -616,43 +652,6 @@ add("flow", "", '''
 <p class="note">The dashed box is the important one. Jev never acts. Your code does.</p>''',
     "Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.",
     foot_l="Sources: TypeSafe docs, LangChain integration docs", foot_r="The paradigm")
-
-def types_board():
-    """Inside the Jev box: the state comes in on one wire and reaches three chips, one per answer type."""
-    p = [bb_wire([(0, 150), (26, 150)], i=1), bb_wire([(26, 50), (26, 250)], i=1)]
-    for k, name in enumerate(["Noul", "Choice", "Score"]):
-        y = 18 + k * 100
-        p += [bb_wire([(26, y + 32), (60, y + 32)], i=2), bb_chip(60, y, 168, 64, name, pins=3),
-              bb_wire([(228, y + 32), (288, y + 32)], j=True, i=4 + k)]
-    return board("types", 288, 300, p, "The state reaches three chips, a Noul, a Choice and a Score, answered in one pass")
-
-
-add("one-call", "", f'''
-<div class="head">
-<p class="label">One call, three answer types</p>
-<h2>Noul, Choice And Score In One Call</h2>
-</div>
-<div class="flow types-flow">
-<div class="stack">
-<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
-<div class="node in" style="--i:1"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
-</div>
-<p class="arrow">&rarr;</p>
-<div class="node hot in" style="--i:2"><span class="chip">jev</span>{types_board()}</div>
-<p class="arrow">&rarr;</p>
-<div class="node in" style="--i:3"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
-<p class="arrow">&rarr;</p>
-<div class="node dash in" style="--i:4"><span class="chip">your code</span><div class="code mini">
-<p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
-<p>&#160;&#160;page(a.team)</p>
-<p><span class="k">elif</span> a.severity &gt;= 2:</p>
-<p>&#160;&#160;queue(a.team)</p>
-<p><span class="k">else</span>:</p>
-<p>&#160;&#160;auto_reply()</p>
-</div></div>
-</div>''',
-    "The same call as before, with the three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
-    foot_l="Question types: TypeSafe docs; answers illustrative", foot_r="The paradigm")
 
 add("code", "", '''
 <div class="head">

@@ -121,6 +121,14 @@
       ]
     },
     {
+      "slide": "one-call",
+      "say": [
+        "One call with all three answer types inside: checkout is down for every EU customer.",
+        "A Noul for urgency, a Choice for the team, a Score for severity, all in one pass.",
+        "Then a few lines of your code page the team, queue it, or auto-reply."
+      ]
+    },
+    {
       "slide": "parts",
       "say": [
         "Here's the parts bin: six ways to wire that chip into code.",
@@ -157,14 +165,6 @@
         "One request holds the state, the thing to judge, and any number of named, typed questions.",
         "Jev answers each one in parallel against that same state, and what comes back is data, with probabilities.",
         "Then your code applies the thresholds and takes the action. Jev never acts. Your code does."
-      ]
-    },
-    {
-      "slide": "one-call",
-      "say": [
-        "Same call, with the three answer types inside: checkout is down for every EU customer.",
-        "A Noul for urgency, a Choice for the team, a Score for severity, all in one pass.",
-        "Then a few lines of your code page the team, queue it, or auto-reply."
       ]
     },
     {

@@ -34,7 +34,7 @@
    "id": "automation",
    "title": "Where Is All The Automation?",
    "section": "Opening",
-   "text": "Why Jev Where Is All The Automation? How people used Claude, May 2026 Handed off: do this for me82.8%31.4%Learning, iterating or checking5.5%50.0%API: code acts on the answerChat: a person reads it 2.1% of US work hours saved by AI. A person still sits in every loop. 6% of 28,675 new n8n workflows have an LLM step. 73% have a code step. Automation already runs on code. AI is barely inside it: too slow, too costly and too wordy to sit at every step.",
+   "text": "Why Jev Where Is All The Automation? How people used Claude, May 2026 Handed off: do this for me82.8%31.4%Learning, iterating or checking5.5%50.0%API: code acts on the answerChat: a person reads it 2.1% of US work hours saved by AI. A person still sits in every loop. 6% of 28,675 new n8n workflows have an LLM step. 73% have a code step.",
    "notes": "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists: chat keeps a person in every loop. In chat, half of all conversations are a person learning, iterating or checking the answer. On the API, where code calls the model, 83 percent is a task handed off. That is the difference between assist and automate. And assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI, and few new workflows have an LLM step: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the Anthropic data does not see what happened after the answer; the hours are workers' own estimates.",
    "index": 3
   },
@@ -66,8 +66,8 @@
    "id": "what-jev",
    "title": "Jev Makes Judgments. Code Makes Decisions.",
    "section": "The paradigm",
-   "text": "What Jev is Jev Makes Judgments. Code Makes Decisions. inputswhat I just saidslide up for 7.4 sJEVstarted on the next slide?0.93≥ 0.7, 2 ticksup ≥ 6 sANDshow slidejudgment: Jevdecision: your code What it is A System One model: small, fuzzy questions answered with a probability, in about 100 ms. Built for The questions inside automation that code cannot answer exactly, asked on every event. Not The whole decision, and not a writer of text. The if statement stays yours.",
-   "notes": "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
+   "text": "What Jev is Jev Makes Judgments. Code Makes Decisions. inputswhat I just saidslide up for 7.4 sJEVstarted on the next slide?0.93≥ 0.7, 2 ticksup ≥ 6 sANDshow slidejudgment: Jevdecision: your code ~100 ms Most calls, per TypeSafe. Fast enough to ask on every event. $0.042 Per million input tokens, per TypeSafe. Output is free. Typed A yes/no, one of a set, or a level. Nothing to parse.",
+   "notes": "Open the box on what you saw at the start: how does this deck know when to change the slide? Inside it is wiring. Two inputs: what I just said, and how long the slide has been up. One pink chip, that is Jev, answers one small question: has he started on the next slide? It says 0.93. Everything after it is plain code: is it at least 0.7 on two ticks in a row, has the slide been up for at least six seconds, and both together. Only then does the slide change. That is the whole idea: Jev makes judgments, code makes decisions. A System One model in Kahneman's sense, the fast intuitive call a knowledgeable person makes in seconds. Three numbers make it fit inside automation: about 100 milliseconds for most calls, four cents per million input tokens with free output, and an answer that is always typed. It is built for the questions inside automation that code cannot answer exactly. It is not the whole decision, and it does not write text. Speed and price are TypeSafe's own numbers; say so. The picture of a decision as wiring is from Allie Laabs at TypeSafe, in her post 'Don't call it a decision model'; the example is this deck. The numbers are the director's real settings: next_started 0.7 on next_ticks 2, min_on_screen_s 6.",
    "index": 7
   },
   {
@@ -95,12 +95,20 @@
    "index": 10
   },
   {
+   "id": "one-call",
+   "title": "Noul, Choice And Score In One Call",
+   "section": "The paradigm",
+   "text": "One call, three answer types Noul, Choice And Score In One Call state message: \"Checkout is down for every EU customer\" questions urgent: Noul team: Choice severity: Score → jev NoulChoiceScore → answers urgent 0.94 team payments severity 3 of 4 a yes/no, one of a set, a level → your code if a.urgent >= 0.7: page(a.team) elif a.severity >= 2: queue(a.team) else : auto_reply()",
+   "notes": "One call with all three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
+   "index": 11
+  },
+  {
    "id": "parts",
    "title": "The Parts Bin: Six Ways To Wire It",
    "section": "The paradigm",
    "text": "The patterns The Parts Bin: Six Ways To Wire It Gate guardrails, security, this deck inNoul≥ 0.7goA yes/no probability against a threshold you set. Pass, or stop. Switch the pet, the interface, the factory inChoiceroute aroute broute cA Choice picks one route from a set you defined. Code runs that route. Sorter the homepage ScoreScoreScoresortrankedA Score for every item, all in one request. Code sorts by it. Splitter the ticket inNoulChoiceScoreANDactOne fuzzy question becomes small ones. Code joins them with AND and OR. Chain route, gate, pick ChoiceifNoulnextOne answer decides which question comes next. Each link is tested alone. Fan-out speculative fan-out, this deck innowlater?later?read if neededactAsk the follow-ups in the same request. Code reads them only if they matter.",
    "notes": "Same picture, smaller: six ways to wire a judgment chip into code. A gate: one yes/no against a threshold. A switch: a Choice picks a route. A sorter: a Score per item, code sorts. A splitter: one fuzzy question becomes small ones, joined with AND and OR. A chain: one answer decides the next question. And fan-out: ask the follow-ups now, read them only if they matter. Pink is always Jev, ink is always your code. Every example that follows is one of these parts; the small text names where each one comes up. Do not explain them all here, name them and move on.",
-   "index": 11
+   "index": 12
   },
   {
    "id": "question",
@@ -108,7 +116,7 @@
    "section": "The paradigm",
    "text": "The mental model Where In My Software Is There A Decision A Human Or A Hardcoded Rule Makes Today?",
    "notes": "This is the one question to carry around. Not 'where could I add AI?' but 'where is a decision already being made, by a person or by a brittle rule?'. Pause here. Let people think of one.",
-   "index": 12
+   "index": 13
   },
   {
    "id": "bottleneck",
@@ -116,7 +124,7 @@
    "section": "The paradigm",
    "text": "Where people get stuck The Bottleneck: We Still Think In Prompts Calling Jev takes five minutes. Seeing your fuzzy task as a handful of typed questions takes practice. The rest of this talk is that practice. prompt_habit \"Read this ticket and tell me what we should do.\" ↓ decision_habit is_urgent: Noul category: Choice of 5 teams severity: Score, 4 levels what to do: your code",
    "notes": "This is the learner bottleneck the demo addresses. People arrive with the prompt habit: one big request, text back. Jev needs the opposite: small typed questions, with the policy in code. The docs explain the API well; what is missing is the reflex. [Confirm this is the bottleneck line you want to repeat at the end.]",
-   "index": 13
+   "index": 14
   },
   {
    "id": "flow",
@@ -124,14 +132,6 @@
    "section": "The paradigm",
    "text": "One call State And Questions In, Typed Answers Out state The thing to judge: a string, JSON, or chat messages questions Named and typed, with plain instructions → jev Answers every question in parallel against the same state → answers One typed value per question, with probabilities → your code Applies thresholds and takes the action The dashed box is the important one. Jev never acts. Your code does.",
    "notes": "Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.",
-   "index": 14
-  },
-  {
-   "id": "one-call",
-   "title": "Noul, Choice And Score In One Call",
-   "section": "The paradigm",
-   "text": "One call, three answer types Noul, Choice And Score In One Call state message: \"Checkout is down for every EU customer\" questions urgent: Noul team: Choice severity: Score → jev NoulChoiceScore → answers urgent 0.94 team payments severity 3 of 4 a yes/no, one of a set, a level → your code if a.urgent >= 0.7: page(a.team) elif a.severity >= 2: queue(a.team) else : auto_reply()",
-   "notes": "The same call as before, with the three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
    "index": 15
   },
   {

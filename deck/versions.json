@@ -22,6 +22,35 @@
         "review-context",
         "learnings"
       ]
+    },
+    {
+      "number": 3,
+      "cut": [
+        "hook",
+        "why",
+        "you",
+        "paradigm",
+        "primitives",
+        "bottleneck",
+        "flow",
+        "code",
+        "split",
+        "ex-sorting",
+        "ex-ui",
+        "ex-factory",
+        "ex-guardrails",
+        "ex-security",
+        "ex-breakdown",
+        "chain",
+        "speculative",
+        "fanout-live",
+        "patterns",
+        "demo",
+        "measure",
+        "coderabbit",
+        "review-context",
+        "learnings"
+      ]
     }
   ]
 }

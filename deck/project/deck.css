@@ -226,19 +226,21 @@ section.dark .arrow { color: var(--paper); }
 .bb-code { font-size: 22px; fill: var(--ink); }
 .bb-io rect { fill: var(--ink); }
 .bb-io text { font-size: 22px; fill: var(--paper); }
-.bb-io.out.in { animation: bb-light 300ms steps(2, jump-start) both; animation-delay: calc(var(--i, 0) * 160ms); }
+.bb-io.out.in { animation: bb-light 300ms steps(2, jump-start) both; animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 160ms); }
 @keyframes bb-light { from { opacity: 0.35; } to { opacity: 1; } }
 .bb-io.out rect { fill: var(--pink-deep); }
 .bb-io.out text { fill: var(--ink); }
 .bb-wire { fill: none; stroke: var(--ink); stroke-width: 6; stroke-dasharray: 1; }
 .bb-wire.j { stroke: var(--pink-deep); }
 .bb-wire.dim { stroke: var(--mute); stroke-dasharray: none; }
-.bb-wire.in:not(.dim) { animation: chart-draw 480ms steps(8, jump-start) both; animation-delay: calc(var(--i, 0) * 160ms); }
+.bb-wire.in:not(.dim) { animation: chart-draw 480ms steps(8, jump-start) both; animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 160ms); }
 .bb-cap { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink-soft); }
 .bb-cap.small { font-size: 15px; }
 .bb-val { font-family: var(--display) !important; font-weight: 500; font-size: 30px; fill: var(--pink-deep); }
 .parts { display: grid; grid-template-columns: repeat(3, 528px); justify-content: space-between; row-gap: 40px; }
 .part { display: flex; flex-direction: column; gap: 14px; }
+.part.in { animation-delay: var(--base, 0ms); } /* the parts come in one after the other, each wiring itself up */
+.what-stats .num { font-size: 96px; white-space: nowrap; }
 .part-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .part-where { font-family: var(--mono); font-size: 18px; color: var(--ink-soft); text-align: right; }
 .part .part-what { font-size: 24px; line-height: 1.35; }
