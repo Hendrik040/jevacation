@@ -380,7 +380,8 @@ def board(sid, w, h, parts, label):
     holes = (f'<pattern id="holes-{sid}" width="24" height="24" patternUnits="userSpaceOnUse">'
              f'<rect x="10" y="10" width="4" height="4" style="fill:var(--rule)"/></pattern>')
     return (f'<svg class="board" viewBox="0 0 {w} {h}" style="width:{w}px" shape-rendering="crispEdges" role="img" aria-label="{label}">'
-            f'<defs>{holes}</defs><rect class="bb-base" width="{w}" height="{h}" style="fill:url(#holes-{sid})"/>'
+            f'<defs>{holes}</defs><rect width="{w}" height="{h}" style="fill:var(--paper)"/>'
+            f'<rect class="bb-base" width="{w}" height="{h}" style="fill:url(#holes-{sid})"/>'
             f'{"".join(parts)}</svg>')
 
 
@@ -615,6 +616,43 @@ add("flow", "", '''
 <p class="note">The dashed box is the important one. Jev never acts. Your code does.</p>''',
     "Walk left to right. One request holds the state and any number of named questions. Each question is answered independently. What comes back is data. Policy, such as 'escalate if urgency is above 0.7', stays in your code.",
     foot_l="Sources: TypeSafe docs, LangChain integration docs", foot_r="The paradigm")
+
+def types_board():
+    """Inside the Jev box: the state comes in on one wire and reaches three chips, one per answer type."""
+    p = [bb_wire([(0, 150), (26, 150)], i=1), bb_wire([(26, 50), (26, 250)], i=1)]
+    for k, name in enumerate(["Noul", "Choice", "Score"]):
+        y = 18 + k * 100
+        p += [bb_wire([(26, y + 32), (60, y + 32)], i=2), bb_chip(60, y, 168, 64, name, pins=3),
+              bb_wire([(228, y + 32), (288, y + 32)], j=True, i=4 + k)]
+    return board("types", 288, 300, p, "The state reaches three chips, a Noul, a Choice and a Score, answered in one pass")
+
+
+add("one-call", "", f'''
+<div class="head">
+<p class="label">One call, three answer types</p>
+<h2>Noul, Choice And Score In One Call</h2>
+</div>
+<div class="flow types-flow">
+<div class="stack">
+<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
+<div class="node in" style="--i:1"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
+</div>
+<p class="arrow">&rarr;</p>
+<div class="node hot in" style="--i:2"><span class="chip">jev</span>{types_board()}</div>
+<p class="arrow">&rarr;</p>
+<div class="node in" style="--i:3"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node dash in" style="--i:4"><span class="chip">your code</span><div class="code mini">
+<p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
+<p>&#160;&#160;page(a.team)</p>
+<p><span class="k">elif</span> a.severity &gt;= 2:</p>
+<p>&#160;&#160;queue(a.team)</p>
+<p><span class="k">else</span>:</p>
+<p>&#160;&#160;auto_reply()</p>
+</div></div>
+</div>''',
+    "The same call as before, with the three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
+    foot_l="Question types: TypeSafe docs; answers illustrative", foot_r="The paradigm")
 
 add("code", "", '''
 <div class="head">

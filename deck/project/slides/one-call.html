@@ -1,0 +1,27 @@
+<section id="one-call">
+<div class="head">
+<p class="label">One call, three answer types</p>
+<h2>Noul, Choice And Score In One Call</h2>
+</div>
+<div class="flow types-flow">
+<div class="stack">
+<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
+<div class="node in" style="--i:1"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
+</div>
+<p class="arrow">&rarr;</p>
+<div class="node hot in" style="--i:2"><span class="chip">jev</span><svg class="board" viewBox="0 0 288 300" style="width:288px" shape-rendering="crispEdges" role="img" aria-label="The state reaches three chips, a Noul, a Choice and a Score, answered in one pass"><defs><pattern id="holes-types" width="24" height="24" patternUnits="userSpaceOnUse"><rect x="10" y="10" width="4" height="4" style="fill:var(--rule)"/></pattern></defs><rect width="288" height="300" style="fill:var(--paper)"/><rect class="bb-base" width="288" height="300" style="fill:url(#holes-types)"/><path class="bb-wire  in" pathLength="1" d="M 0 150 L 26 150" style="--i:1"/><path class="bb-wire  in" pathLength="1" d="M 26 50 L 26 250" style="--i:1"/><path class="bb-wire  in" pathLength="1" d="M 26 50 L 60 50" style="--i:2"/><rect class="bb-pin" x="96" y="6" width="12" height="12"/><rect class="bb-pin" x="96" y="82" width="12" height="12"/><rect class="bb-pin" x="138" y="6" width="12" height="12"/><rect class="bb-pin" x="138" y="82" width="12" height="12"/><rect class="bb-pin" x="180" y="6" width="12" height="12"/><rect class="bb-pin" x="180" y="82" width="12" height="12"/><rect class="bb-chip" x="60" y="18" width="168" height="64"/><rect class="bb-notch" x="132" y="18" width="24" height="8"/><text class="bb-name" x="144" y="54" text-anchor="middle" dominant-baseline="middle">Noul</text><path class="bb-wire j in" pathLength="1" d="M 228 50 L 288 50" style="--i:4"/><path class="bb-wire  in" pathLength="1" d="M 26 150 L 60 150" style="--i:2"/><rect class="bb-pin" x="96" y="106" width="12" height="12"/><rect class="bb-pin" x="96" y="182" width="12" height="12"/><rect class="bb-pin" x="138" y="106" width="12" height="12"/><rect class="bb-pin" x="138" y="182" width="12" height="12"/><rect class="bb-pin" x="180" y="106" width="12" height="12"/><rect class="bb-pin" x="180" y="182" width="12" height="12"/><rect class="bb-chip" x="60" y="118" width="168" height="64"/><rect class="bb-notch" x="132" y="118" width="24" height="8"/><text class="bb-name" x="144" y="154" text-anchor="middle" dominant-baseline="middle">Choice</text><path class="bb-wire j in" pathLength="1" d="M 228 150 L 288 150" style="--i:5"/><path class="bb-wire  in" pathLength="1" d="M 26 250 L 60 250" style="--i:2"/><rect class="bb-pin" x="96" y="206" width="12" height="12"/><rect class="bb-pin" x="96" y="282" width="12" height="12"/><rect class="bb-pin" x="138" y="206" width="12" height="12"/><rect class="bb-pin" x="138" y="282" width="12" height="12"/><rect class="bb-pin" x="180" y="206" width="12" height="12"/><rect class="bb-pin" x="180" y="282" width="12" height="12"/><rect class="bb-chip" x="60" y="218" width="168" height="64"/><rect class="bb-notch" x="132" y="218" width="24" height="8"/><text class="bb-name" x="144" y="254" text-anchor="middle" dominant-baseline="middle">Score</text><path class="bb-wire j in" pathLength="1" d="M 228 250 L 288 250" style="--i:6"/></svg></div>
+<p class="arrow">&rarr;</p>
+<div class="node in" style="--i:3"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
+<p class="arrow">&rarr;</p>
+<div class="node dash in" style="--i:4"><span class="chip">your code</span><div class="code mini">
+<p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
+<p>&#160;&#160;page(a.team)</p>
+<p><span class="k">elif</span> a.severity &gt;= 2:</p>
+<p>&#160;&#160;queue(a.team)</p>
+<p><span class="k">else</span>:</p>
+<p>&#160;&#160;auto_reply()</p>
+</div></div>
+</div>
+<p class="foot"><span>Question types: TypeSafe docs; answers illustrative</span><span>The paradigm</span></p>
+<aside>The same call as before, with the three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]</aside>
+</section>

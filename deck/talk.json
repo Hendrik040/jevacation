@@ -332,6 +332,23 @@
         }
       ]
     },
+    "one-call": {
+      "topic": "a message about checkout being down, judged for urgency, team and severity, and the elif that acts on it",
+      "points": [
+        {
+          "id": "one-call.three-types",
+          "text": "One message gets three questions: a Noul for urgency, a Choice for the team and a Score for severity."
+        },
+        {
+          "id": "one-call.one-pass",
+          "text": "Jev answers all three in one pass against the same message: a yes/no, one of a set and a level."
+        },
+        {
+          "id": "one-call.policy",
+          "text": "A few lines of your code turn the three judgments into one action, so changing the policy changes the if, not the questions."
+        }
+      ]
+    },
     "code": {
       "topic": "the few lines of Python SDK code that ask one Noul and end in an if statement",
       "points": [

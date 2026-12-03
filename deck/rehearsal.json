@@ -154,22 +154,25 @@
       "slide": "flow",
       "say": [
         "Let's walk through one call, from left to right.",
-        "One request holds the state, which is the thing to judge, and any number of named, typed questions with plain instructions.",
-        "Jev answers each question independently, in parallel, against that same state.",
-        "What comes back is data: one typed value per question, with probabilities.",
-        "Then your code applies the thresholds and takes the action.",
-        "That last box is the important one. Jev never acts. Your code does."
+        "One request holds the state, the thing to judge, and any number of named, typed questions.",
+        "Jev answers each one in parallel against that same state, and what comes back is data, with probabilities.",
+        "Then your code applies the thresholds and takes the action. Jev never acts. Your code does."
+      ]
+    },
+    {
+      "slide": "one-call",
+      "say": [
+        "Same call, with the three answer types inside: checkout is down for every EU customer.",
+        "A Noul for urgency, a Choice for the team, a Score for severity, all in one pass.",
+        "Then a few lines of your code page the team, queue it, or auto-reply."
       ]
     },
     {
       "slide": "code",
       "say": [
-        "In code, the whole thing is a few lines.",
-        "This is the Python SDK. The state is JSON with named fields: here, a message that says production is down.",
-        "The question is a Noul, and it refers to that field by name: does message express urgency?",
-        "Look at the last two lines, because they're the point.",
-        "Jev returns a probability, and the if statement that acts on it is yours.",
-        "There's a JavaScript SDK too."
+        "In code, the whole thing is a few lines of the Python SDK.",
+        "The state is a message that says production is down, and the question is a Noul about urgency.",
+        "Jev returns a probability, and the if statement that acts on it is yours."
       ]
     },
     {

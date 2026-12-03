@@ -393,3 +393,13 @@ section.dark .arrow { color: var(--paper); }
 @keyframes tok-blink { 50% { opacity: 0; } }
 .at-once.in { animation: tok-in 1ms steps(1) both; animation-delay: calc(var(--i, 0) * 180ms); }
 @media (prefers-reduced-motion: reduce) { .tok.in, .at-once.in, .tok.cursor { animation: none; } }
+
+/* One call with the three answer types (tools/build_slides.py: one-call). The flow slide's layout, with
+   three chips on a small breadboard inside the Jev box and a short policy in code in the last box. */
+.types-flow { align-items: stretch; }
+.types-flow > .arrow { align-self: center; }
+.types-flow .node .q { font-family: var(--mono); font-size: 24px; line-height: 1.4; }
+.types-flow .node .q b { font-weight: 500; color: var(--pink-deep); }
+.types-flow .node.hot { flex: 0.95; align-items: flex-start; }
+.code.mini { padding: 18px 20px; }
+.code.mini p { font-size: 21px; line-height: 1.5; }
