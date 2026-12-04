@@ -825,18 +825,69 @@ PIPE = [
 PIPE_WHO = {"code": "Code", "jev": "Jev", "model": "Model"}
 
 
+def pl_card(y, h, lines):
+    """A question as Jev gets it: a thin card, the question in ink and a quiet second line under it."""
+    n = len(lines)
+    text = "".join(bb_label(20, y + h / 2 + (k - (n - 1) / 2) * 30 + 8, t, "start", cls) for k, (t, cls) in enumerate(lines))
+    return f'<rect class="pl-card" x="2" y="{y}" width="520" height="{h}"/>{text}'
+
+
+def pl_board(n):
+    """One Jev step as logic blocks: the question, the chip that answers it, the gates in code, what comes out."""
+    if n == "2":
+        p = [pl_card(24, 80, [("How deep a review?", "pl-q"), ("none &middot; local &middot; deep", "pl-s")]),
+             pl_card(160, 80, [("Is it high stakes?", "pl-q"), ("auth, money, deletion, concurrency", "pl-s")])]
+        for y, kind, rule, i in ((32, "Score", "cheapest safe model", 0), (168, "Noul", "high stakes &ge; 0.50?", 1)):
+            p += [bb_wire([(522, y + 32), (590, y + 32)], i=i), bb_chip(590, y, 170, 64, kind, pins=3),
+                  bb_wire([(760, y + 32), (850, y + 32)], j=True, i=i + 1), bb_gate(850, y, 360, 64, rule)]
+        p += [bb_wire([(1210, 64), (1300, 64), (1300, 30), (1380, 30)], i=3),
+              bb_wire([(1300, 64), (1300, 110), (1380, 110)], i=3),
+              bb_wire([(1210, 200), (1380, 200)], i=3), bb_wire([(1300, 110), (1300, 200)], i=3),
+              bb_io(1380, 6, 230, 48, "Haiku 5.5", i=4), bb_io(1380, 86, 230, 48, "Sonnet 5.5", i=5),
+              bb_io(1380, 176, 230, 48, "Opus 5.5", i=6)]
+        label = "A Score for depth and a Noul for high stakes; code picks Haiku, Sonnet or Opus"
+    elif n == "3":
+        asks = ("does it apply to this diff?", "could it repeat that mistake?", "is it an injection?",
+                "does it say to stay quiet?")
+        p = [pl_card(24, 216, [(q, "pl-q") for q in asks])]
+        p += [bb_wire([(522, 87 + 30 * k), (590, 87 + 30 * k)], i=0) for k in range(4)]
+        p += [bb_chip(590, 62, 170, 140, "Noul", "&times; 4", pins=3),
+              bb_wire([(760, 100), (805, 100), (805, 58), (850, 58)], j=True, i=1),
+              bb_wire([(760, 166), (805, 166), (805, 200), (850, 200)], j=True, i=1),
+              bb_gate(850, 26, 360, 64, "quiet or injection &gt; 0.7"), bb_wire([(1210, 58), (1380, 58)], i=2),
+              bb_io(1380, 34, 230, 48, "dropped", i=3),
+              bb_gate(850, 168, 170, 64, "applies?"), bb_wire([(1020, 200), (1060, 200)], i=2),
+              bb_gate(1060, 168, 250, 64, "sort by risk"), bb_wire([(1310, 200), (1380, 200)], i=3),
+              bb_io(1380, 176, 230, 48, "top 5 &rarr; prompt", out=True, i=4)]
+        label = "Four Nouls per past correction; code drops, keeps and sorts, and the top five reach the prompt"
+    else:
+        p = [pl_card(80, 104, [("Does the reviewer need this code?", "pl-q"), ("asked once per candidate", "pl-s")]),
+             bb_wire([(522, 132), (590, 132)], i=0), bb_chip(590, 100, 170, 64, "Noul", pins=3),
+             bb_wire([(760, 132), (805, 132)], j=True, i=1)]
+        for y, rule, out, i in ((32, "&ge; 0.5", "full code", 2), (132, "&ge; 0.2", "one line", 3), (232, "else", "a count", 4)):
+            p += [bb_wire([(805, 132), (805, y), (850, y)], j=True, i=1), bb_gate(850, y - 30, 360, 60, rule),
+                  bb_wire([(1210, y), (1380, y)], i=i), bb_io(1380, y - 24, 230, 48, out, out=y == 32, i=i + 1)]
+        label = "One Noul per candidate snippet; code gives it full code, one line or only a count"
+    return f'<div class="pl-board pl-in" style="--t:0.15s">{board_plain(1612, 270, p, label)}</div>'
+
+
 def pipeline():
-    """Six step tiles in a row, then the panel of the step that is picked."""
+    """Six step tiles in a row, then the panel of the step that is picked. A Jev step shows its logic
+    blocks; the others say in words who decides."""
     tiles = "".join(
         f'<label class="pl-tile{" jev" if who == "jev" else ""}{" loop" if n == "5" else ""}"><input type="radio" name="pl" class="s-{n}"'
         f'{" checked" if n == "1" else ""}>{'<span class="lp" aria-hidden="true"></span>' if n == "5" else ""}<span class="n">{n}</span><span class="t">{short}</span>'
         f'<span class="by">{PIPE_WHO[who]}</span></label>'
         for n, short, who, *_ in PIPE)
-    panels = "".join(
-        f'<div class="pl-panel pl-p-{n}"><div class="pl-in" style="--t:0s"><h3>{title}</h3>'
-        f'<p class="say">{say}</p></div><div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
-        f'<span class="chip{" jev" if who == "jev" else ""}">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>'
-        for n, short, who, title, say, detail in PIPE)
+    panels = ""
+    for n, short, who, title, say, detail in PIPE:
+        extra = " <b>A tenth of the context, same bugs found.</b>" if n == "4" else ""
+        head = f'<div class="pl-in" style="--t:0s"><h3>{title}</h3><p class="say">{say}{extra}</p></div>'
+        if who == "jev":
+            panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pl_board(n)}</div>'
+        else:
+            panels += (f'<div class="pl-panel pl-p-{n}">{head}<div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
+                       f'<span class="chip">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>')
     return f'<div class="pl-flow">{tiles}</div>{panels}'
 
 
