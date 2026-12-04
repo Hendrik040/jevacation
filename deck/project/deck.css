@@ -502,9 +502,14 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .ct-root rect { fill: var(--ink); }
 .ct-root text { fill: var(--paper); font-size: 26px; }
 .ct-root text.s { fill: var(--mute); }
+.ct-ast rect { fill: var(--wash); stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 5; }
+.ct-ast text { font-family: var(--body); font-size: 26px; font-weight: 600; }
+.ct-ast text.s { font-family: var(--mono); font-size: 17px; font-weight: 400; }
+.ct-ast text.m { font-family: var(--mono); font-size: 19px; font-weight: 600; fill: var(--pink-deep); }
 .ct-leaf rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.ct-leaf text { font-size: 19px; }
 .ct-leaf.more rect { fill: var(--wash); stroke: var(--mute); }
-.ct-q { font-family: var(--body); font-size: 26px !important; font-weight: 600; }
+.ct-q { font-family: var(--body); font-size: 24px !important; font-weight: 600; }
 .ct-ans rect { fill: var(--wash); stroke: var(--ink); stroke-width: 2; }
 .ct-ans text { text-anchor: middle; font-weight: 600; }
 .ct-ans.hot rect { fill: var(--pink); }
