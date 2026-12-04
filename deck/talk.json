@@ -484,12 +484,12 @@
         },
         {
           "id": "results.cost",
-          "text": "Opus costs three times as much as Sonnet for seven more bugs, and most pull requests do not need it."
+          "text": "Different models find different bugs, and most pull requests do not need the strongest one."
         }
       ]
     },
     "triage": {
-      "topic": "how Jev triage routes each pull request to the cheapest reviewer model it trusts",
+      "topic": "which model should review this PR: two questions to Jev, processing in code, and the model it picks",
       "points": [
         {
           "id": "triage.two-questions",
@@ -497,7 +497,7 @@
         },
         {
           "id": "triage.cheapest-tier",
-          "text": "Code picks the cheapest model whose chance of needing a deeper review is at most 0.15, and high-stakes code always goes to Opus."
+          "text": "Code picks the lightest model whose chance of needing a deeper review is at most 0.15, and high-stakes code always goes to Opus."
         },
         {
           "id": "triage.result",
@@ -520,15 +520,16 @@
       ]
     },
     "results-jev": {
-      "topic": "back to the results with Jev triage: same 42 bugs found for 13 percent less",
+      "topic": "28 of 100 PRs went to a cheaper model Jev trusted, and the same 42 bugs were found",
       "points": [
         {
-          "id": "results-jev.cost",
-          "text": "Jev triage finds the same 42 bugs as Opus on every pull request, for 14.15 dollars instead of 16.33."
+          "id": "results-jev.quality",
+          "text": "Jev triage finds the same 42 bugs as Opus on every pull request, with Opus only where it matters."
         },
         {
-          "id": "results-jev.jev-cost",
-          "text": "Jev's own calls cost under five cents per 100 pull requests."
+          "id": "results-jev.cost",
+          "text": "As a side effect the reviews cost 13 percent less, and Jev's own calls under five cents per 100 pull requests.",
+          "must": false
         }
       ]
     },
@@ -669,7 +670,7 @@
         },
         {
           "id": "results-rag.cost",
-          "text": "The cost stays about the same, so triage with learnings beats Opus alone for less money."
+          "text": "Judged learnings find more bugs in every setup, and triage with learnings beats Opus alone."
         }
       ]
     },
@@ -1406,6 +1407,15 @@
           "id": "start.measure",
           "text": "Measure on your own data and plan for the unsettled middle.",
           "must": false
+        }
+      ]
+    },
+    "connect": {
+      "topic": "thank you; questions; the deck, director and castle replay; connect after the talk",
+      "points": [
+        {
+          "id": "connect.code",
+          "text": "The code-review agent is public, with the benchmark behind every number."
         }
       ]
     }

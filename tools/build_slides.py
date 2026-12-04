@@ -2036,11 +2036,11 @@ add("triage-map", "", f'''
 
 
 results_slide(
-    "results-jev", "hsot", "Back to the results / with Jev triage", "Same Bugs Found, For 13% Less",
+    "results-jev", "hsot", "Back to the results / with Jev triage", "Same 42 Bugs, Opus Only Where It Matters",
     "Jev triage keeps Opus 5.5&rsquo;s recall: 42 of 100 known bugs, with the same share of findings on the known bug.",
-    "Jev triage sends each PR to the cheapest model it trusts and finds the same 42 bugs as Opus 5.5 everywhere, for $14.15 instead of $16.33.",
-    "Back to the chart, now with Jev triage on it. It starts on the cost view. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15 instead of 16.33: 13 percent less, because 28 of the 100 PRs went to a cheaper model. Jev's own calls cost under five cents per 100 PRs. Click back to the first view: triage sits right on top of Opus, same recall, the same share of findings on the known bug. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. By the judge's broader measure, 94 to 96 percent of the triage findings are real issues, the same as Opus.]",
-    start=2)
+    "28 of 100 PRs went to a cheaper model Jev trusted with them, and the same 42 bugs were found. As a side effect: $14.15 instead of $16.33, 13% less.",
+    "Back to the chart, now with Jev triage on it. First the quality: triage sits right on top of Opus on every PR, the same 42 of 100 bugs and the same share of findings on the known bug. Jev only decided where Opus is really needed: 28 of the 100 pull requests went to a cheaper model it trusted with them. Click to the second view for the side effect: 14.15 instead of 16.33 for the 100 reviews, 13 percent less, not 30. Jev's own calls cost under five cents per 100 PRs. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. By the judge's broader measure, 94 to 96 percent of the triage findings are real issues, the same as Opus.]",
+    start=1)
 
 # ---------------------------------------------------------------- the learnings (RAG), how and results
 # A generic click-through: radio buttons c1..cN named after the slide, and a label over the window that
@@ -2714,10 +2714,21 @@ add("wrap", "sky", f'''
 <h1>Find Your<br>One Decision.</h1>
 <div class="duo">
 <div class="rule-label"><p class="label">The bottleneck</p><p class="claim">Calling Jev is easy. Seeing your task as small typed questions is the skill.</p></div>
-<div class="rule-label"><p class="label">The repo</p><p class="claim">[repo link] / questions welcome.</p></div>
+<div class="rule-label"><p class="label">The code</p><p class="claim">github.com/Hendrik040/code-review-agent</p></div>
 </div>
 </div>''',
     "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.", foot_l="")
+
+add("connect", "", f'''
+<div class="head">
+<p class="label">Thank you</p>
+<h2>Questions, And Where To Find It</h2>
+</div>
+{rows([("The code-review agent", "Triage, learnings and context selection, with the benchmark.", "github.com/Hendrik040/code-review-agent"),
+       ("The talk and the siege demo", "This deck, its director, and the castle replay.", "[link once the repositories are public]"),
+       ("Connect", "Happy to go deeper on any of it after the talk.", "[your LinkedIn or handle]")])}''',
+    "Thank you. The code-review agent is public, with the benchmark, so you can check every number from today. [Fill in the two placeholders before the talk: the link for the deck and the siege demo once those repositories are public, and your handle.] Then take questions.",
+    foot_r="Thank you")
 
 # ---------------------------------------------------------------- order
 # The triage slide is written with its helpers near the end, but is shown right after the results:
@@ -2735,6 +2746,7 @@ def move_after(anchor, sid):
 move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
 move_after("siege-run", "framing-one")
 move_after("wrap", "start")
+move_after("start", "connect")
 move_after("results", "triage")
 move_after("triage", "triage-map")
 move_after("triage-map", "results-jev")

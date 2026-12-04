@@ -239,6 +239,7 @@
         "patterns",
         "sec-middle",
         "demo",
+        "framing-split",
         "measure",
         "coderabbit",
         "review-context",

@@ -238,7 +238,7 @@
       "say": [
         "Opus 5.5 finds the most known bugs, 42 of 100.",
         "About half of every model's findings are the known bug.",
-        "But Opus costs three times as much as Sonnet."
+        "But most pull requests do not need the strongest model."
       ]
     },
     {
@@ -246,7 +246,7 @@
       "say": [
         "How we did it: Jev triage picks the reviewer.",
         "Jev answers two questions about the diff: how deep a review it needs, and whether the stakes are high.",
-        "Code picks the cheapest model with at most a 0.15 chance of needing more.",
+        "Code picks the lightest model with at most a 0.15 chance of needing more.",
         "On 100 bugs: two to Haiku, 26 to Sonnet, 72 to Opus."
       ]
     },
@@ -263,8 +263,9 @@
       "slide": "results-jev",
       "say": [
         "Back to the chart, now with Jev triage on it.",
-        "It finds the same 42 bugs as Opus for 13 percent less.",
-        "Jev's own calls cost under five cents per 100 pull requests."
+        "It finds the same 42 bugs as Opus on every pull request.",
+        "Jev only decided where Opus is really needed.",
+        "And as a side effect, it costs 13 percent less."
       ]
     },
     {
@@ -339,7 +340,7 @@
       "say": [
         "Back to the chart, now with learnings.",
         "Opus finds 51 instead of 42, triage 48 instead of 42.",
-        "At about the same cost."
+        "And triage with learnings beats Opus alone."
       ]
     },
     {
@@ -727,8 +728,7 @@
         "Remember the bottleneck. Calling Jev is easy. Seeing your task as small typed questions is the skill.",
         "So here's my ask.",
         "Before you leave, name one decision in your software that a human or a hardcoded rule makes today.",
-        "That's where you start.",
-        "The code is in the repo. Thank you, and now I'd love to take your questions."
+        "That's where you start."
       ],
       "pause_s": 2.0
     },
@@ -739,6 +739,14 @@
         "Talk to your users and find the step that is slow or keeps breaking.",
         "Start with one decision, ship it, then the next.",
         "Split fuzzy questions, and measure on your own data."
+      ]
+    },
+    {
+      "slide": "connect",
+      "say": [
+        "Thank you.",
+        "The code-review agent is public, with the benchmark behind every number.",
+        "I'd love to take your questions."
       ]
     }
   ],
