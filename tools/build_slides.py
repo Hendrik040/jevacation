@@ -254,7 +254,7 @@ add("you", "", f'''
 STOPS = [  # (title, hint, x, y): the stop's tile sits on the road at (x, y), its label above it
     ("Why Jev", "money in, automation missing", 160, 830),
     ("What Jev is", "a judgment chip, logic in code", 450, 830),
-    ("Seven examples", "one idea each", 740, 630),
+    ("One real agent", "code review with Jev", 740, 630),
     ("One chain, live", "chain, security, demo", 1000, 630),
     ("Warnings", "when not to use it", 1290, 430),
     ("One real story", "CodeRabbit", 1540, 430),
@@ -324,7 +324,7 @@ def route(sid, here, title, notes, foot_r):
 
 
 route("map", 2, "Six Stops, One Destination",
-      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
       "Opening")
 
 # ---------------------------------------------------------------- what Jev is
@@ -709,10 +709,10 @@ add("split", "", f'''
     foot_l="Thresholds: TypeSafe's suggested starting points", foot_r="The paradigm")
 
 # ---------------------------------------------------------------- examples
-section("Thought examples")
-route("route-3", 3, "Seven Examples, One Idea Each",
-      "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
-      "Thought examples")
+section("Code review")
+route("route-3", 3, "One Real Agent: Code Review",
+      "Back on the map. The paradigm is done; stop three is one real agent: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.",
+      "Code review")
 
 # Why the code-review example: an abstract pull request with one inline review comment on the
 # left, the three problems that make code review a good home for Jev on the right. The comment is
@@ -754,7 +754,7 @@ add("review-why", "", f'''
 </div>
 </div>''',
     "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
-    foot_l="Sources: BugsInPy benchmark runs, 26-27 Nov 2026", foot_r="Thought examples")
+    foot_l="Sources: BugsInPy benchmark runs, 26-27 Nov 2026", foot_r="Code review")
 
 
 # The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
@@ -805,7 +805,7 @@ add("pipeline", "", f'''
 <h2>The Code Review Pipeline</h2>
 </div>
 {win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
-    "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
+    "One real agent in one picture: the code reviewer with Jev inside. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
     foot_l="", foot_r="")
 
 # The benchmark: BugsInPy, the open dataset the code-review agent is measured on. Facts from the
@@ -837,7 +837,7 @@ add("bench", "", f'''
 </div>
 </div>''',
     "Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.]",
-    foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026", foot_r="Thought examples")
+    foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026", foot_r="Code review")
 
 
 # The results: one chart that morphs. View 1 is precision against recall for the four setups; view 2
@@ -896,7 +896,7 @@ add("results", "", f'''
 {results_chart()}
 </div>''',
     "How good is the agent? Two views of the same four setups: Haiku 5.5 on every PR, Sonnet 5.5 on every PR, Opus 5.5 on every PR, and Jev triage, which picks one of the three per PR. First view, precision against recall. Recall is how many of the 100 known bugs a setup found: Haiku and Sonnet 35, Opus 42. Precision here is the share of findings that are the known bug: about half for every model, because a review often flags a second, different issue too, and the judge rated most of those as real. Click to the second view: the same four points move to bugs found against what the reviews cost. Haiku costs 52 cents for all 100 bugs, Sonnet 5.60, Opus 16.33. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15: 13 percent less. Jev's own calls cost under five cents per 100 PRs. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. Precision only counts the one known bug per PR; by the judge's broader measure, 94 to 96 percent of the Sonnet, Opus and triage findings are real issues, 86 percent of Haiku's. The precision axis starts at 0.40.]",
-    foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Thought examples")
+    foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Code review")
 
 
 # At scale: what the 13 percent means at Anthropic's merge volume. Volume from Anthropic Engineering,
@@ -941,7 +941,7 @@ add("scale", "", f'''
 </div>
 </div>''',
     "What does 13 percent mean? Take Anthropic. In their own engineering blog they say they merged about 2,500 code changes a day in May, and over 30,000 a day by September. That is 210,000 a week. Review each one with Opus 5.5 at the cost we measured, about 16 cents a review, and that is roughly 34,000 dollars a week. With Jev triage in front, about 29,700. The difference is about 4,600 dollars every week, close to a quarter of a million a year, and Jev's own calls cost under a hundred dollars a week. And that counts only changes that got merged: every change that was opened, reviewed and then dropped adds more. [Caveats if asked: the cost per review comes from 100 BugsInPy commits, which are smaller than many real changes, so real costs per review are likely higher and the saving with them. Anthropic counts code changes, not pull requests, and does not say how many were opened but never merged. This is an illustration with our numbers, not Anthropic's actual review bill.]",
-    foot_l="Sources: Anthropic Engineering blog, 13 Oct 2026; BugsInPy, 27 Nov 2026", foot_r="Thought examples")
+    foot_l="Sources: Anthropic Engineering blog, 13 Oct 2026; BugsInPy, 27 Nov 2026", foot_r="Code review")
 
 
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",

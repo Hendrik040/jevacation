@@ -390,11 +390,11 @@
       ]
     },
     "route-3": {
-      "topic": "you are here at stop three: seven examples with one idea each",
+      "topic": "you are here at stop three: one real agent, a code reviewer with Jev inside",
       "points": [
         {
           "id": "route-3.here",
-          "text": "We are at stop three of six, seven examples with one idea each."
+          "text": "We are at stop three of six: one real agent, a code reviewer with Jev inside."
         }
       ]
     },

@@ -58,8 +58,8 @@
    "id": "map",
    "title": "Six Stops, One Destination",
    "section": "Opening",
-   "text": "The route Six Stops, One Destination Why Jev money in, automation missing 1 you are here What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then seven quick examples, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+   "text": "The route Six Stops, One Destination Why Jev money in, automation missing 1 you are here What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "notes": "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
    "index": 6
   },
   {
@@ -152,16 +152,16 @@
   },
   {
    "id": "route-3",
-   "title": "Seven Examples, One Idea Each",
-   "section": "Thought examples",
-   "text": "Stop 3 of 6 Seven Examples, One Idea Each Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 you are here Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
+   "title": "One Real Agent: Code Review",
+   "section": "Code review",
+   "text": "Stop 3 of 6 One Real Agent: Code Review Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 you are here One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "notes": "Back on the map. The paradigm is done; stop three is one real agent: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.",
    "index": 18
   },
   {
    "id": "review-why",
    "title": "Code Review Is Full Of Small Decisions",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "One real agent / why code review Code Review Is Full Of Small Decisions pull_request #1 thefuck/rules/pip_unknown_command.py + broken_cmd = re.findall(r'ERROR: unknown command \"([a-z]+)\"', ...) review [a-z]+ misses command names with capitals, digits or dashes, so this rule crashes on them. 1. Model Routing Every PR gets the most expensive model, even a one-line fix. 2. Retrieval Accuracy Similarity alone found 32 of 59 useful past corrections. 3. Context Bloat Too much code buries the bug: name matching pulled 675 snippets into one review.",
    "notes": "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
    "index": 19
@@ -169,15 +169,15 @@
   {
    "id": "pipeline",
    "title": "The Code Review Pipeline",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "The Code Review Pipeline review.pipeline 1 PR in Code 2 Triage Jev 3 Learnings Jev 4 Context Jev 5 Review Model 6 Post Code A Pull Request Arrives Code fetches the diff and clones the repository into a sandbox. decided by Code GitHub API · git clone local folder or Daytona Pick The Reviewer Jev reads the title and the diff and picks the cheapest model it trusts with this PR. decided by Jev two typed questions → Haiku, Sonnet or Opus 5.5 Pick Past Corrections Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions. decided by Jev yes/no questions per candidate → the top 5 go into the prompt Pick The Context Jev decides which callers and callees the reviewer sees, and how much of each. decided by Jev one yes/no per candidate → a tenth of the context, same bugs found The Model Reviews, In A Loop Each turn the model calls a tool, reads the result and picks the next step. It stops at submit_findings, or after 100 turns. decided by Model one turn: think → tool → result tools: read, grep, AST search, bash stop: submit_findings, or 100 turns One GitHub Review The findings land on the changed lines as one review, with inline comments and a summary. decided by Code inline comments + summary click a step · three of the six are a Jev decision",
-   "notes": "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
+   "notes": "One real agent in one picture: the code reviewer with Jev inside. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
    "index": 20
   },
   {
    "id": "bench",
    "title": "100 Real Bugs, With The Answers",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "How we measure / the benchmark 100 Real Bugs, With The Answers 100 real bugs from 16 open-source Python projects 21 pandas 13 scrapy 13 thefuck 12 keras 9 luigi 7 matplotlib 6 black 5 tornado 4 tqdm 10 + 7 more BugsInPy github.com/soarsmu/BugsInPy 1. A real bug BugsInPy keeps the bug, the maintainer’s fix and a test that fails before it. 2. Its pull request git blame finds the commit that introduced the bug. The agent reviews that commit, like a PR. 3. A hit The review counts if one finding matches the maintainer’s fix.",
    "notes": "Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.]",
    "index": 21
@@ -185,7 +185,7 @@
   {
    "id": "results",
    "title": "Same Bugs Found, For 13% Less",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "How good is it / 100 bugs, one run each Same Bugs Found, For 13% Less 1 · precision vs recall 2 · bugs vs cost Opus 5.5 finds the most known bugs. About half of every model’s findings are the known bug; most of the rest are other real issues. Jev triage sends each PR to the cheapest model it trusts and finds the same 42 bugs as Opus 5.5 everywhere, for $14.15 instead of $16.33. 30% 34% 38% 42% 46% $0 $5 $10 $15 $20 0.40 0.44 0.48 0.52 0.56 30 34 38 42 46 Recall: known bugs found (of 100) Review cost for 100 bugs Share of findings that are the known bug Bugs found (of 100) 13% cheaper Haiku 5.535% · 0.50 Haiku 5.535 bugs · $0.52 Sonnet 5.535% · 0.50 Sonnet 5.535 bugs · $5.60 Opus 5.542% · 0.45 Opus 5.542 bugs · $16.33 Jev triage42% · 0.46 Jev triage42 bugs · $14.15",
    "notes": "How good is the agent? Two views of the same four setups: Haiku 5.5 on every PR, Sonnet 5.5 on every PR, Opus 5.5 on every PR, and Jev triage, which picks one of the three per PR. First view, precision against recall. Recall is how many of the 100 known bugs a setup found: Haiku and Sonnet 35, Opus 42. Precision here is the share of findings that are the known bug: about half for every model, because a review often flags a second, different issue too, and the judge rated most of those as real. Click to the second view: the same four points move to bugs found against what the reviews cost. Haiku costs 52 cents for all 100 bugs, Sonnet 5.60, Opus 16.33. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15: 13 percent less. Jev's own calls cost under five cents per 100 PRs. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. Precision only counts the one known bug per PR; by the judge's broader measure, 94 to 96 percent of the Sonnet, Opus and triage findings are real issues, 86 percent of Haiku's. The precision axis starts at 0.40.]",
    "index": 22
@@ -193,7 +193,7 @@
   {
    "id": "scale",
    "title": "At 30,000 Changes A Day, 13% Is Real Money",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "What it means at scale / one week at Anthropic At 30,000 Changes A Day, 13% Is Real Money 30,000 code changes merged per day at Anthropic, September 2026 210,000 a week, each one reviewed at least once review.cost(week) Opus 5.5 on every change 210,000 × $0.163 $34,290 Jev triage 210,000 × $0.141 $29,710 Saved every week $4,579 Saved every year about $238,000 Jev’s own calls under $105 a week",
    "notes": "What does 13 percent mean? Take Anthropic. In their own engineering blog they say they merged about 2,500 code changes a day in May, and over 30,000 a day by September. That is 210,000 a week. Review each one with Opus 5.5 at the cost we measured, about 16 cents a review, and that is roughly 34,000 dollars a week. With Jev triage in front, about 29,700. The difference is about 4,600 dollars every week, close to a quarter of a million a year, and Jev's own calls cost under a hundred dollars a week. And that counts only changes that got merged: every change that was opened, reviewed and then dropped adds more. [Caveats if asked: the cost per review comes from 100 BugsInPy commits, which are smaller than many real changes, so real costs per review are likely higher and the saving with them. Anthropic counts code changes, not pull requests, and does not say how many were opened but never merged. This is an illustration with our numbers, not Anthropic's actual review bill.]",
    "index": 23
@@ -201,7 +201,7 @@
   {
    "id": "ex-sorting",
    "title": "A Homepage That Reorders Itself",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 1 of 7 / Sorting A Homepage That Reorders Itself Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table. Part: sorter. Score per item, sort in code. Mine: krackedtools.dev homepage.rank Score: \"How useful is `item` to `visitor`?\" item C 0.92 item A 0.74 item D 0.41 item B 0.18 code: sort by score, render top to bottom",
    "notes": "My own site, krackedtools.dev, reorders its homepage this way. One question per item, all in one request, and a plain sort. [Swap the placeholder items for three or four real tools from the site, and say what the visitor signal is.]",
    "index": 24
@@ -209,7 +209,7 @@
   {
    "id": "ex-simulation",
    "title": "A Pet That Picks Its Next Move",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 2 of 7 / Simulations A Pet That Picks Its Next Move Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine. Part: switch. Choice from a fixed set, in a loop. Mine: the Henni pet henni.next_action {\"hunger\": \"high\", \"energy\": \"low\", \"last_action\": \"play\"} Choice: \"What does the pet do next?\" eat 0.63 sleep 0.27 play 0.06 explore 0.04",
    "notes": "The Henni pet chooses its next action from a fixed list. Because the set is fixed, nothing can go off the rails, and because the choice is fast and cheap you can make it every tick. [Use Henni's real state fields and action names; these are illustrative.]",
    "index": 25
@@ -217,7 +217,7 @@
   {
    "id": "ex-ui",
    "title": "The Interface Picks Its Own Parts",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 3 of 7 / UI generation The Interface Picks Its Own Parts Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it. Part: switch. Select instead of generate ui.component user: \"compare my last three invoices\" Choice: \"Which component fits this request?\" comparison_table 0.84 line_chart 0.11 detail_card 0.03 edit_form 0.02",
    "notes": "Generated UI is usually a model writing markup. Here the parts already exist and are already tested. Jev only selects. This is the same idea that drives this deck: known parts, picked live.",
    "index": 26
@@ -225,7 +225,7 @@
   {
    "id": "ex-factory",
    "title": "Routing Calls On The Factory Floor",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 4 of 7 / Build factory Routing Calls On The Factory Floor In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log. Part: switch. Intent routing factory.next_step {\"stage\": \"build\", \"result\": \"failed\", \"error\": \"missing dependency\"} Choice: \"Which step should run next?\" fix_and_retry 0.79 ask_a_human 0.14 run_tests 0.05 deploy_preview 0.02",
    "notes": "Agent pipelines burn a lot of slow, expensive LLM calls on routing. Routing is a decision with a known set of options, which is exactly Jev's shape. We come back to this one in the live demo.",
    "index": 27
@@ -233,7 +233,7 @@
   {
    "id": "ex-guardrails",
    "title": "A Gate With A Dial You Control",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 5 of 7 / Guardrails A Gate With A Dial You Control Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow. Part: gate. Noul against a threshold guard.on_topic Noul: \"Is `reply` about the customer's question?\" on_topic 0.86 0.86 ≥ 0.70 → send the reply Stricter product? Move the mark to 0.9. No retraining.",
    "notes": "A guardrail is a gate. The useful part is that the number is calibrated, so a threshold means something, and the threshold lives in your config where you can change and audit it.",
    "index": 28
@@ -241,7 +241,7 @@
   {
    "id": "ex-security",
    "title": "The Same Gate, Pointed At Risk",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 6 of 7 / Security The Same Gate, Pointed At Risk Check risky input or risky actions before they run. It is one check among several, not the only line of defence. Part: gate, plus your normal controls guard.risky_action agent wants to run: \"curl ... | sh\" Noul: \"Does `command` download and execute remote code?\" risky 0.95 0.95 ≥ 0.70 → block and ask a person",
    "notes": "Same pattern as the guardrail, different question. Be honest with the room: TypeSafe's own docs list adversarial content as a weak spot to test thoroughly, so this sits alongside permissions and sandboxing, never instead of them.",
    "index": 29
@@ -249,7 +249,7 @@
   {
    "id": "ex-breakdown",
    "title": "One Fuzzy Question Becomes Four Small Ones",
-   "section": "Thought examples",
+   "section": "Code review",
    "text": "Thought example 7 of 7 / Breaking it down One Fuzzy Question Becomes Four Small Ones \"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone. Part: splitter. Decompose, then combine in code ticket.decisions is_urgent Noul category Choice of 5 teams severity Score, 4 levels needs_human Noul one request, four answers, your rules decide",
    "notes": "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.",
    "index": 30
@@ -258,7 +258,7 @@
    "id": "route-4",
    "title": "One Chain, Running Live",
    "section": "Putting it together",
-   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
    "index": 31
   },
@@ -338,7 +338,7 @@
    "id": "route-5",
    "title": "Where Not To Use It",
    "section": "Warnings",
-   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
    "index": 41
   },
@@ -370,7 +370,7 @@
    "id": "route-6",
    "title": "The Last Stop Is A Story",
    "section": "Closer",
-   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
+   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
    "index": 45
   },

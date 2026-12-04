@@ -11,6 +11,6 @@
 </div>
 </div>
 </div>
-<p class="foot"><span>Sources: BugsInPy benchmark runs, 26-27 Nov 2026</span><span>Thought examples</span></p>
+<p class="foot"><span>Sources: BugsInPy benchmark runs, 26-27 Nov 2026</span><span>Code review</span></p>
 <aside>Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]</aside>
 </section>

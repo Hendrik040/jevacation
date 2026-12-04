@@ -14,6 +14,6 @@
 <div class="bn-steps"><div class="rule-label"><p class="label">1. A real bug</p><p class="claim">BugsInPy keeps the bug, the maintainer&rsquo;s fix and a test that fails before it.</p></div><div class="rule-label"><p class="label">2. Its pull request</p><p class="claim">git blame finds the commit that introduced the bug. The agent reviews that commit, like a PR.</p></div><div class="rule-label"><p class="label">3. A hit</p><p class="claim">The review counts if one finding matches the maintainer&rsquo;s fix.</p></div></div>
 </div>
 </div>
-<p class="foot"><span>Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026</span><span>Thought examples</span></p>
+<p class="foot"><span>Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026</span><span>Code review</span></p>
 <aside>Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.]</aside>
 </section>
