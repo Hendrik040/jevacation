@@ -899,6 +899,14 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .to-gap { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 8 6; }
 .tof text.to-c { font-family: var(--body); font-size: 30px; font-weight: 600; fill: var(--ink); }
 .tof text.to-c.s { font-family: var(--mono); font-size: 18px; font-weight: 400; fill: var(--ink-soft); }
+/* What kind of bugs: two star charts, one pink shape each. */
+.bt-radar { width: 100%; height: 520px; font-family: var(--mono); }
+.bt-ring { fill: none; stroke: var(--rule); stroke-width: 1.5; }
+.bt-spoke { stroke: var(--rule); stroke-width: 1.5; }
+.bt-shape { fill: var(--pink); fill-opacity: 0.75; stroke: var(--pink-deep); stroke-width: 4; stroke-linejoin: round; }
+.bt-radar text.bt-l { font-family: var(--body); font-size: 26px; font-weight: 600; fill: var(--ink); }
+.bt-radar text.bt-l tspan.bt-v { font-family: var(--mono); font-weight: 400; fill: var(--pink-deep); }
+.bt-radar text.bt-t { font-family: var(--mono); font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink-soft); }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }

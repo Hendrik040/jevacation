@@ -890,24 +890,36 @@ add("bench-grid", "", f'''
 # and Opus 5.5 without learnings (full_scores.json). (found, not found) per category.
 BT_IMPACT = [("wrong result", "capability", 29, 32), ("crash", "reliability", 16, 11),
              ("compatibility", "compatibility", 2, 6), ("confusing output", "usability", 1, 2), ("too slow", "performance", 1, 0)]
-BT_TYPE = [("missing or wrong check", "checking", 26, 27), ("wrong call between modules", "interface", 6, 10),
+BT_TYPE = [("missing or wrong check", "checking", 26, 27), ("cross-module call", "interface", 6, 10),
            ("wrong algorithm", "algorithm", 9, 6), ("wrong value", "assignment", 5, 3),
            ("missing feature", "function", 3, 4), ("timing", "timing", 0, 1)]
 
 
-def bt_panel(title, rows):
-    out = f'<div class="bt-panel"><p class="n">{title}</p>'
-    for name, odc, f, n in rows:
-        cells = '<i class="bt-c f"></i>' * f + '<i class="bt-c n"></i>' * n
-        out += (f'<div class="bt-row"><p class="bt-name"><b>{name}</b><span>{odc} &middot; {f + n}</span></p>'
-                f'<span class="bt-cells">{cells}</span></div>')
-    return out + '</div>'
+def bt_radar(cx, cy, R, title, rows):
+    """A star chart: one axis per category, the pink shape reaches out by the number of bugs in it."""
+    import math
+    n = len(rows)
+    top = max(f + m for _, _, f, m in rows)
+    ang = lambda i: -math.pi / 2 + 2 * math.pi * i / n
+    at = lambda i, r: (cx + r * math.cos(ang(i)), cy + r * math.sin(ang(i)))
+    rings = "".join(f'<polygon class="bt-ring" points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in (at(i, R * k / 4) for i in range(n)))}"/>'
+                    for k in (1, 2, 3, 4))
+    spokes = "".join(f'<line class="bt-spoke" x1="{cx}" y1="{cy}" x2="{at(i, R)[0]:.0f}" y2="{at(i, R)[1]:.0f}"/>' for i in range(n))
+    shape = " ".join(f"{x:.1f},{y:.1f}" for x, y in (at(i, max(R * (f + m) / top, 6)) for i, (_, _, f, m) in enumerate(rows)))
+    labels = ""
+    for i, (name, _, f, m) in enumerate(rows):
+        x, y = at(i, R + 34)
+        anchor = "middle" if abs(x - cx) < 20 else ("start" if x > cx else "end")
+        dy = -14 if y < cy - R * 0.8 else (24 if y > cy + R * 0.8 else 6)
+        labels += (f'<text class="bt-l" x="{x:.0f}" y="{y + dy:.0f}" text-anchor="{anchor}">{name}'
+                   f'<tspan class="bt-v"> {f + m}</tspan></text>')
+    return (f'<text class="bt-t" x="{cx}" y="{cy - R - 74}" text-anchor="middle">{title}</text>'
+            f'{rings}{spokes}<polygon class="bt-shape" points="{shape}"/>{labels}')
 
 
-BT_BODY = (f'<div class="bt">{bt_panel("what goes wrong for the user (ODC impact)", BT_IMPACT)}'
-           f'{bt_panel("what the fix changes (ODC defect type)", BT_TYPE)}</div>'
-           '<div class="bt-legend"><span><i class="bt-c f"></i>found by at least one model</span><span><i class="bt-c n"></i>found by none</span>'
-           '<span class="bt-sev">severity, by our reading: 92 minor, 6 major, 2 trivial, none critical</span></div>')
+BT_BODY = (f'<svg class="bt-radar" viewBox="0 0 1600 600" aria-label="Two star charts: what goes wrong for the user, and what the fix changes">'
+           f'{bt_radar(400, 320, 170, "what goes wrong for the user", BT_IMPACT)}'
+           f'{bt_radar(1180, 320, 170, "what the fix changes", BT_TYPE)}</svg>')
 
 add("bench-types", "", f'''
 <div class="tri-head in" style="--i:0">
@@ -915,11 +927,11 @@ add("bench-types", "", f'''
 <p class="label">How we measure / what kind of bugs</p>
 <h2>Mostly Wrong Results And Missing Checks</h2>
 </div>
-<p class="lede">Each of the 100 fixes read and labelled with IBM&rsquo;s defect classification. Crashes get found more often than silent wrong results.</p>
+<p class="lede">Each of the 100 fixes read and labelled with IBM&rsquo;s defect classification. The further out, the more bugs.</p>
 </div>
 {win("bugs.types", BT_BODY, cls="rr", i=1, tight=True)}''',
-    "What kind of bugs these are. We read each maintainer fix and labelled it with IBM's Orthogonal Defect Classification. On the left, what went wrong for the user: 61 are silent wrong results, 27 are crashes, 8 break compatibility, and only one is about speed; none is a security hole. On the right, what the fix changed: more than half, 53, add or repair a check, a missing condition or guard. Filled squares are bugs at least one model found. The pattern: models find crashes more often, 16 of 27, than silent wrong results, 29 of 61, and they struggle most with compatibility and with wrong calls between modules, 2 of 8 and 6 of 16. That fits what code review should be good at and where it needs context: a missing check is visible in the diff; a broken contract with another module is not. [If asked: the labels are our own reading of each fix, with a one-line reason per bug, not part of BugsInPy; severity is a judgment without usage data, which is why almost all are minor. Found means by any of Haiku, Sonnet or Opus without learnings.]",
-    foot_l="Source: BugsInPy fixes, labelled with IBM ODC by Claude, Dec 2026; found: runs of 27 Nov 2026", foot_r="Code review")
+    "What kind of bugs these are. We read each maintainer fix and labelled it with IBM's Orthogonal Defect Classification. Each star reaches further out where there are more bugs. On the left, what went wrong for the user: mostly silent wrong results, 61 of 100, then crashes, 27; a few break compatibility, and only one is about speed. On the right, what the fix changed: more than half, 53, add or repair a check, a missing condition or guard; then wrong calls between modules, 16, and wrong algorithms, 15. So these are everyday bugs, the kind a reviewer should catch: a missing check is visible in the diff, a broken contract with another module is not. [If asked: the labels are our own reading of each fix, with a one-line reason per bug, not part of BugsInPy.]",
+    foot_l="Source: BugsInPy fixes, labelled with IBM ODC by Claude, Dec 2026", foot_r="Code review")
 
 
 # The results: one chart that morphs. View 1 is precision against recall for the four setups; view 2
