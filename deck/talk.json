@@ -559,6 +559,24 @@
         }
       ]
     },
+    "rag-flow": {
+      "topic": "one diff start to finish: embed, search the vector store, five learnings come out, judged, in or out",
+      "points": [
+        {
+          "id": "rag-flow.search",
+          "text": "The diff chunk is turned into a vector and searched in the store of 177 learnings."
+        },
+        {
+          "id": "rag-flow.similar",
+          "text": "Five learnings come out, all between 0.61 and 0.66 similar, so similarity cannot tell them apart."
+        },
+        {
+          "id": "rag-flow.decide",
+          "text": "Code drops the one that does not apply and the one that says stay quiet, and keeps three sorted by risk.",
+          "must": false
+        }
+      ]
+    },
     "rag-results": {
       "topic": "three memory setups per reviewer: none, nearest neighbours, judged; Opus climbs from 42 to 51",
       "points": [

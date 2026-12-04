@@ -513,6 +513,24 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .ct-ast text.m { font-family: var(--mono); font-size: 19px; font-weight: 600; fill: var(--pink-deep); }
 .ct-leaf rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .ct-leaf text { font-size: 19px; }
+.rf-cube { stroke: var(--rule); stroke-width: 1.5; }
+.rf-pt { fill: var(--mute); }
+.rf-hit { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
+.rf-q { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 3; }
+.rf-near { fill: none; stroke: var(--pink-deep); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.ct text.rf-lab { font-family: var(--body); font-size: 22px; font-weight: 600; }
+.ct text.rf-lab.s { font-family: var(--mono); font-size: 16px; font-weight: 400; fill: var(--ink-soft); }
+.rf-card rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.ct text.rf-t { font-family: var(--body); font-size: 21px; font-weight: 600; }
+.ct text.rf-cos { font-size: 18px; fill: var(--ink-soft); }
+.ct text.rf-k { font-size: 12px; fill: var(--ink-soft); }
+.rf-tr { fill: var(--wash); }
+.rf-f { fill: var(--ink); }
+.rf-f.hot { fill: var(--pink-deep); }
+.ct text.rf-v { font-size: 17px; font-weight: 600; }
+.rf-vbg { fill: var(--paper); stroke: var(--rule); stroke-width: 1; }
+.ct text.rf-v.out { fill: var(--pink-deep); }
+.ct text.rf-pl { font-family: var(--body); font-size: 20px; font-weight: 500; }
 .ct-win { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 5; }
 .ct-seg { stroke: var(--paper); stroke-width: 2; }
 .ct-seg.r, .ct-seg.note { fill: var(--mute); }

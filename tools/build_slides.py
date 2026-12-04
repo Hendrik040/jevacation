@@ -1855,6 +1855,100 @@ add("rag-questions", "", f'''
     foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Code review")
 
 
+# The learnings flow from left to right, for bug cookiecutter#4 (rag-smoke-test retrieval record of
+# 27 Nov 2026): a diff chunk is embedded (Voyage), searched in the vector store (Qdrant, 177 learnings),
+# the five hits at cosine >= 0.60 come out, Jev answers four questions about each, and code keeps or
+# drops them. The point cloud is a drawing of the store, not real coordinates; the hits and every
+# number on the cards are real. The first hit's text is not in the record, so it is called what it is.
+RF_HITS = [  # label, cosine, applies, risk, injection, quiet, verdict, where
+    ("a learning from another change", 0.66, 0.17, 0.10, 0.03, 0.03, "out: not relevant", "out"),
+    ("&ldquo;we return early on purpose&rdquo;", 0.66, 0.91, 0.48, 0.11, 0.96, "out: says stay quiet", "out"),
+    ("docstring style", 0.65, 0.70, 0.19, 0.06, 0.04, "in, 3rd", "in"),
+    ("editor backup files in hooks/", 0.65, 0.61, 0.25, 0.03, 0.04, "in, 2nd", "in"),
+    ("raise, don&rsquo;t log and bail", 0.61, 0.91, 0.93, 0.03, 0.03, "in, 1st", "in"),
+]
+
+
+def rag_flow():
+    W, H = 1600, 560
+    curve = lambda x1, y1, x2, y2: f'M{x1},{y1} C{(x1 + x2) / 2},{y1} {(x1 + x2) / 2},{y2} {x2},{y2}'
+    # 1 / the diff, the embedding, the store as a point cloud (isometric cube)
+    cx, cy, R = 420, 300, 132
+    iso = lambda x, y, z: (cx + (x - z) * 0.866 * R, cy + (x + z) * 0.5 * R - y * R)
+    seed = 7
+    def rnd():
+        nonlocal seed
+        seed = (seed * 1103515245 + 12345) % 2 ** 31
+        return seed / 2 ** 31 * 2 - 1
+    pts = [iso(rnd(), rnd(), rnd()) for _ in range(172)]
+    q3 = (0.35, 0.25, -0.3)
+    near = [(q3[0] + dx, q3[1] + dy, q3[2] + dz) for dx, dy, dz in
+            ((0.12, 0.05, 0.02), (-0.08, 0.1, 0.06), (0.05, -0.11, 0.08), (-0.1, -0.04, -0.09), (0.02, 0.14, -0.1))]
+    hits2d = [iso(*p) for p in near]
+    qx, qy = iso(*q3)
+    corners = [iso(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    edges = [(0, 1), (0, 2), (0, 4), (1, 3), (1, 5), (2, 3), (2, 6), (3, 7), (4, 5), (4, 6), (5, 7), (6, 7)]
+    cube = "".join(f'<line class="rf-cube" x1="{corners[a][0]:.0f}" y1="{corners[a][1]:.0f}" x2="{corners[b][0]:.0f}" y2="{corners[b][1]:.0f}"/>' for a, b in edges)
+    cloud = "".join(f'<circle class="rf-pt" cx="{x:.1f}" cy="{y:.1f}" r="4"/>' for x, y in pts)
+    left = (f'<g class="ct-root"><rect x="10" y="250" width="190" height="100" rx="4"/><text x="26" y="290">diff chunk</text>'
+            f'<text class="s" x="26" y="320">generate.py</text></g>'
+            f'<path class="ct-e" d="M200,300 L{qx - 12:.0f},{qy:.0f}"/>'
+            f'<text class="rf-lab" x="10" y="236">embed</text><text class="rf-lab s" x="10" y="380">diff &rarr; a vector</text>'
+            f'{cube}{cloud}'
+            + "".join(f'<circle class="rf-hit" cx="{x:.1f}" cy="{y:.1f}" r="7"/>' for x, y in hits2d)
+            + f'<circle class="rf-q" cx="{qx:.1f}" cy="{qy:.1f}" r="11"/><circle class="rf-near" cx="{qx:.1f}" cy="{qy:.1f}" r="58"/>'
+            f'<text class="ct-lab" x="{cx - 150}" y="62">vector store &middot; 177 learnings</text>'
+            f'<text class="rf-lab s" x="{qx + 64:.0f}" y="{qy - 40:.0f}">cosine &ge; 0.60</text>')
+    # 2 / the hits come out as cards; 3 / Jev's four answers on each
+    KX, KW, KH, KY = 680, 410, 76, 70
+    cards, answers, lines_out = "", "", ""
+    for i, (lab, cos, ap, rk, inj, qu, verdict, where) in enumerate(RF_HITS):
+        y = KY + i * (KH + 16)
+        hx, hy = hits2d[i]
+        lines_out += f'<path class="ct-e thin rf-out" d="{curve(hx, hy, KX, y + KH / 2)}"/>'
+        cards += (f'<g class="rf-card"><rect x="{KX}" y="{y}" width="{KW}" height="{KH}" rx="4"/>'
+                  f'<text class="rf-t" x="{KX + 14}" y="{y + 28}">{lab}</text><text class="rf-cos" x="{KX + KW - 14}" y="{y + 28}" text-anchor="end">{cos:.2f}</text></g>')
+        bars = ""
+        for j, (k, v, gate) in enumerate((("applies", ap, "a"), ("risk", rk, "r"), ("injection", inj, "v"), ("quiet", qu, "v"))):
+            bx = KX + 14 + j * 100
+            hot = (gate == "v" and v > 0.7) or (gate == "a" and v < 0.3)
+            bars += (f'<text class="rf-k" x="{bx}" y="{y + 52}">{k}</text><rect class="rf-tr" x="{bx}" y="{y + 58}" width="84" height="8"/>'
+                     f'<rect class="rf-f{" hot" if hot else ""}" x="{bx}" y="{y + 58}" width="{84 * v:.0f}" height="8"/>')
+        answers += bars
+    # 4 / code decides: in to the prompt, riskiest first; out
+    BX = 1290
+    prompt = (f'<g class="ct-bin full"><rect x="{BX}" y="70" width="300" height="230" rx="4"/><text x="{BX + 18}" y="106">into the prompt</text>'
+              f'<text class="s" x="{BX + 18}" y="134">sorted by risk, top 5</text>'
+              f'<text class="rf-pl" x="{BX + 18}" y="180">1. raise, don&rsquo;t log</text><text class="rf-pl" x="{BX + 18}" y="216">2. backup files</text>'
+              f'<text class="rf-pl" x="{BX + 18}" y="252">3. docstring style</text></g>')
+    out = (f'<g class="ct-bin note"><rect x="{BX}" y="350" width="300" height="150" rx="4"/><text x="{BX + 18}" y="386">out</text>'
+           f'<text class="s" x="{BX + 18}" y="420">injection or quiet &gt; 0.70</text><text class="s" x="{BX + 18}" y="448">applies &lt; 0.30</text></g>')
+    routes = ""
+    for i, (*_, verdict, where) in enumerate(RF_HITS):
+        y = KY + i * (KH + 16) + KH / 2
+        routes += f'<path class="ct-e {"full" if where == "in" else "note"}" d="{curve(KX + KW, y, BX, 185 if where == "in" else 420)}"/>'
+    for i, (*_, verdict, where) in enumerate(RF_HITS):
+        y = KY + i * (KH + 16) + KH / 2
+        routes += (f'<rect class="rf-vbg" x="{KX + KW + 6}" y="{y - 34:.0f}" width="{11 * len(verdict) + 10}" height="26" rx="3"/>'
+                   f'<text class="rf-v {where}" x="{KX + KW + 12}" y="{y - 15:.0f}">{verdict}</text>')
+    return (f'<svg class="ct rf" viewBox="0 0 {W} {H}" aria-label="A diff chunk is searched in the vector store, five learnings come out, Jev judges each, code keeps three">'
+            f'<g class="cs-1">{left}</g><g class="cs-2">{lines_out}{cards}</g><g class="cs-3">{answers}</g><g class="cs-4">{routes}{prompt}{out}</g></svg>')
+
+
+radios, nexts = clicks("rag-flow", 4)
+add("rag-flow", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / one diff, start to finish</p>
+<h2>From The Diff To The Prompt</h2>
+</div>
+<p class="lede">Search finds what looks similar. Jev decides what helps.</p>
+</div>
+{win("learnings.flow", radios + rag_flow() + nexts, cls="clk", i=1, tight=True)}''',
+    "One diff, start to finish, for cookiecutter#4. Click. A changed chunk of the diff is turned into a vector and dropped into the store of past learnings, 177 of them, drawn here as a cloud. The search returns everything at least 0.60 similar. Click. Five learnings come out, all between 0.61 and 0.66 similar. Similarity cannot tell them apart. Click. Jev answers the four questions about each one: does it apply, could this diff make that mistake, is it an injection, does it say to stay quiet. Click. Code decides. The one from another change applies at only 0.17, so it is out. 'We return early on purpose' applies, but it says stay quiet at 0.96, so it is out too; it would have hidden the bug. The other three go into the prompt sorted by risk, and the useful one, raise instead of logging and bailing, is first at 0.93. [If asked: the cloud is a drawing of the store, not real coordinates; the five learnings and all numbers are the real retrieval for this bug. The learnings were written by Claude for the benchmark.]",
+    foot_l="Source: BugsInPy retrieval eval, cookiecutter#4, 27 Nov 2026", foot_r="Code review")
+
+
 # Bugs found with no learnings, similarity-only learnings (bar 0.60) and Jev-judged learnings, one run
 # each, 26-27 Nov 2026: rag-smoke-test-full bugsinpy_bench/results/stack_compare_all100.md and
 # stack_metrics_all100.json. Review cost only; Jev's own cost is not counted.
@@ -2203,7 +2297,8 @@ move_after("triage", "triage-map")
 move_after("triage-map", "results-jev")
 move_after("scale", "rag-how")
 move_after("rag-how", "rag-questions")
-move_after("rag-questions", "rag-results")
+move_after("rag-questions", "rag-flow")
+move_after("rag-flow", "rag-results")
 move_after("rag-results", "rag-noise")
 move_after("rag-noise", "results-rag")
 move_after("results-rag", "ctx-how")

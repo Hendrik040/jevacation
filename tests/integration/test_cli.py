@@ -167,9 +167,9 @@ def test_check_on_the_real_deck() -> None:
     assert_no_traceback(done.text)
     lines = done.out.splitlines()
     slides = [line for line in lines if line.startswith("Slides:")]
-    assert len(slides) == 1 and slides[0].split()[1] == "65", done.out
+    assert len(slides) == 1 and slides[0].split()[1] == "66", done.out
     points = [line for line in lines if line.startswith("Talking points:")]
-    assert len(points) == 1 and points[0].split()[2] == "189", done.out
+    assert len(points) == 1 and points[0].split()[2] == "192", done.out
     ticks = [line for line in lines if line.startswith("One tick,")]
     assert len(ticks) == 2, done.out
     assert "talk" in ticks[0] and "qa" in ticks[1]
@@ -378,7 +378,7 @@ def test_serve_simulated_banner_health_page_and_interrupt(tmp_path: Path) -> Non
         assert f"http://localhost:{port}/" in out
         assert "Jev:         SIMULATED, because --simulate was given." in out
         assert "not Jev's answers" in out
-        assert "65 slides" in out
+        assert "66 slides" in out
         assert "Recording:   off" in out
         assert "Jev:         live" not in out, "a simulated run must not call itself live"
 
@@ -547,7 +547,7 @@ async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_
             hello = await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
             assert hello[0]["jev"] == "simulated"
             assert hello[0]["model"] == "simulated"
-            assert len(hello[0]["slides"]) == 65
+            assert len(hello[0]["slides"]) == 66
             for sentence in said:
                 await page.say(sentence)
                 await asyncio.sleep(0.2)
@@ -567,7 +567,7 @@ async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_
     assert lines[0]["kind"] == "meta"
     assert lines[0]["jev"] == "simulated"
     assert lines[0]["model"] == "simulated"
-    assert len(lines[0]["slides"]) == 65
+    assert len(lines[0]["slides"]) == 66
     assert lines[0]["settings"]["tick"]["floor_s"] == 0.1, "the recording must hold the settings the session ran with"
     kinds = [line["kind"] for line in lines]
     assert kinds.count("meta") == 1

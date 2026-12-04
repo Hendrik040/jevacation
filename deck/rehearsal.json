@@ -278,6 +278,15 @@
       ]
     },
     {
+      "slide": "rag-flow",
+      "say": [
+        "One diff, start to finish.",
+        "The diff chunk becomes a vector, and the search finds five learnings that look similar.",
+        "Jev answers the four questions about each one.",
+        "Code keeps three, riskiest first, and drops the rest."
+      ]
+    },
+    {
       "slide": "rag-results",
       "say": [
         "What the learnings bought.",
