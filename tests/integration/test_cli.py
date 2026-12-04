@@ -169,7 +169,7 @@ def test_check_on_the_real_deck() -> None:
     slides = [line for line in lines if line.startswith("Slides:")]
     assert len(slides) == 1 and slides[0].split()[1] == "63", done.out
     points = [line for line in lines if line.startswith("Talking points:")]
-    assert len(points) == 1 and points[0].split()[2] == "183", done.out
+    assert len(points) == 1 and points[0].split()[2] == "184", done.out
     ticks = [line for line in lines if line.startswith("One tick,")]
     assert len(ticks) == 2, done.out
     assert "talk" in ticks[0] and "qa" in ticks[1]

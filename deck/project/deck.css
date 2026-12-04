@@ -490,7 +490,7 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .cs-ans i { font-style: normal; color: var(--ink-soft); }
 .cs-rule { margin: 0; font-family: var(--mono); font-size: 17px; color: var(--ink-soft); }
 /* One question, fanned out: an SVG tree from the diff to the candidates to the tiers. */
-.ct { width: 100%; height: 500px; font-family: var(--mono); }
+.ct { width: 100%; height: 520px; font-family: var(--mono); }
 .ct text { font-size: 22px; fill: var(--ink); }
 .ct text.s { font-size: 17px; fill: var(--ink-soft); }
 .ct-e { fill: none; stroke: var(--ink); stroke-width: 2.5; }
@@ -508,6 +508,22 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .ct-ast text.m { font-family: var(--mono); font-size: 19px; font-weight: 600; fill: var(--pink-deep); }
 .ct-leaf rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .ct-leaf text { font-size: 19px; }
+.ct-win { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 5; }
+.ct-seg { stroke: var(--paper); stroke-width: 2; }
+.ct-seg.r, .ct-seg.note { fill: var(--mute); }
+.ct-seg.d { fill: var(--pink-deep); }
+.ct-seg.i { fill: var(--ink-soft); }
+.ct-seg.full { fill: var(--pink); }
+.ct-seg.sig { fill: var(--ink); }
+.ct text.ct-in { font-family: var(--body); font-size: 24px; font-weight: 600; fill: var(--ink); }
+.ct text.ct-in.s { font-family: var(--mono); font-size: 16px; font-weight: 400; fill: var(--ink-soft); }
+.ct text.ct-in.w { font-family: var(--mono); font-size: 17px; font-weight: 400; fill: var(--paper); }
+.ct text.ct-lab { font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; fill: var(--ink-soft); }
+.ct text.ct-big { font-family: var(--body); font-size: 30px; font-weight: 600; }
+.ct text.ct-big.hot { fill: var(--pink-deep); }
+.ct text.ct-rl { font-family: var(--body); font-size: 20px; font-weight: 600; }
+.ct text.ct-rl tspan.s { font-family: var(--mono); font-size: 15px; font-weight: 400; fill: var(--ink-soft); }
+.ct text.ct-note { font-size: 14px; fill: var(--ink-soft); }
 .ct-leaf.more rect { fill: var(--wash); stroke: var(--mute); }
 .ct-q { font-family: var(--body); font-size: 24px !important; font-weight: 600; }
 .ct-ans rect { fill: var(--wash); stroke: var(--ink); stroke-width: 2; }

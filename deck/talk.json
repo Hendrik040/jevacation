@@ -626,15 +626,19 @@
       ]
     },
     "ctx-tree": {
-      "topic": "one yes/no fanned out to 675 candidates in parallel batches, sorted by code into three tiers",
+      "topic": "the Python AST fills the context window, one Jev question per snippet trims it, the smaller window remains",
       "points": [
         {
-          "id": "ctx-tree.fanout",
-          "text": "It is one question, asked 675 times in parallel batches."
+          "id": "ctx-tree.fill",
+          "text": "The Python AST fills the context window with 675 callers and callees."
         },
         {
-          "id": "ctx-tree.sort",
-          "text": "Code sorts each answer into full code, one signature line, or a count in a note.",
+          "id": "ctx-tree.fanout",
+          "text": "Jev asks the same question 675 times, in parallel batches."
+        },
+        {
+          "id": "ctx-tree.trim",
+          "text": "What stays fans back in to a context window 35 times smaller.",
           "must": false
         }
       ]

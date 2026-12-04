@@ -1954,51 +1954,73 @@ add("ctx-window", "", f'''
 # and code sorting each answer into a tier. The four named leaves are the real answers of 26 Nov 2026;
 # the other 671 are drawn as one bundle, and most of them end in the note (7,031 characters are left).
 def ctx_tree():
-    """diff -> Python AST (changed functions, one hop by name) -> 675 candidates -> Jev -> tiers."""
+    """The whole context step in one picture (not to scale): the diff feeds the context window, the
+    Python AST fills it with 675 callers and callees, Jev's one question fans out over them, and the
+    kept ones fan back in to the smaller context window the reviewer gets."""
     W, H = 1600, 560
-    ast = (620, 280)
-    LX, LW, AX, BX, BW = 710, 340, 1066, 1290, 290
-    leaves = [(110, "php_s.py: match", 0.90, 0), (195, "utils.py: replace_argument", 0.77, 0),
-              (280, "types.py: Command", 0.28, 1), (365, "git_push.py: match", 0.03, 2)]
-    bins = [(110, "full code", "&ge; 0.5", "full"), (270, "one signature line", "&ge; 0.2", "sig"), (440, "counted in a note", "&lt; 0.2", "note")]
     curve = lambda x1, y1, x2, y2: f'M{x1},{y1} C{(x1 + x2) / 2},{y1} {(x1 + x2) / 2},{y2} {x2},{y2}'
-    bundle = "".join(f'<path class="ct-e thin" d="{curve(ast[0], ast[1], LX, 460 + i * 2.2)}"/>' for i in range(36))
-    fan = "".join(f'<path class="ct-e" d="{curve(ast[0], ast[1], LX, y)}"/>' for y, *_ in leaves)
-    leaf_nodes = "".join(f'<g class="ct-leaf"><rect x="{LX}" y="{y - 22}" width="{LW}" height="44" rx="4"/><text x="{LX + 14}" y="{y + 7}">{n}</text></g>'
+    # left: the diff and the context window as the AST builds it (top to bottom: callers and callees, diff, instructions)
+    WX, WW, WT, WB = 300, 150, 70, 520
+    left = (f'<g class="ct-root"><rect x="10" y="390" width="170" height="80" rx="4"/><text x="26" y="424">the diff</text>'
+            f'<text class="s" x="26" y="452">kept in full</text></g><path class="ct-e" d="M180,430 L{WX},430"/>'
+            f'<text class="ct-lab" x="{WX}" y="{WT - 14}">context window</text>'
+            f'<rect class="ct-win" x="{WX}" y="{WT}" width="{WW}" height="{WB - WT}"/>'
+            f'<rect class="ct-seg r" x="{WX}" y="{WT}" width="{WW}" height="{WB - WT - 110}"/>'
+            f'<rect class="ct-seg d" x="{WX}" y="{WB - 110}" width="{WW}" height="40"/>'
+            f'<rect class="ct-seg i" x="{WX}" y="{WB - 70}" width="{WW}" height="70"/>'
+            f'<text class="ct-in" x="{WX + 14}" y="{WT + 40}">callers &amp;</text><text class="ct-in" x="{WX + 14}" y="{WT + 66}">callees</text>'
+            f'<text class="ct-in s" x="{WX + 14}" y="{WT + 98}">from the</text><text class="ct-in s" x="{WX + 14}" y="{WT + 120}">Python AST,</text>'
+            f'<text class="ct-in s" x="{WX + 14}" y="{WT + 142}">one hop</text><text class="ct-in s" x="{WX + 14}" y="{WT + 164}">by name</text>'
+            f'<text class="ct-in w" x="{WX + 14}" y="{WB - 84}">diff</text><text class="ct-in w" x="{WX + 14}" y="{WB - 30}">instructions</text>'
+            f'<text class="ct-big" x="{WX}" y="{WB + 34}">455,103 chars</text>')
+    # middle: one question per candidate
+    LX, LW, AX = 560, 330, 905
+    leaves = [(110, "php_s.py: match", 0.90, "full"), (190, "utils.py: replace_argument", 0.77, "full"),
+              (270, "types.py: Command", 0.28, "sig"), (350, "git_push.py: match", 0.03, "note")]
+    src = (WX + WW, WT + 150)
+    fan = "".join(f'<path class="ct-e" d="{curve(*src, LX, y)}"/>' for y, *_ in leaves)
+    fan += "".join(f'<path class="ct-e thin" d="{curve(*src, LX, 430 + i * 2.4)}"/>' for i in range(34))
+    leaf_nodes = "".join(f'<g class="ct-leaf"><rect x="{LX}" y="{y - 22}" width="{LW}" height="44" rx="4"/><text x="{LX + 12}" y="{y + 7}">{n}</text></g>'
                          for y, n, *_ in leaves)
-    bundle_node = (f'<g class="ct-leaf more"><rect x="{LX}" y="448" width="{LW}" height="96" rx="4"/>'
-                   f'<text x="{LX + 14}" y="488">+ 671 more look-alikes</text><text class="s" x="{LX + 14}" y="520">same names, other files</text></g>')
-    root = (f'<g class="ct-root"><rect x="10" y="230" width="200" height="100" rx="4"/><text x="28" y="272">the diff</text>'
-            f'<text class="s" x="28" y="304">kept in full</text></g><path class="ct-e" d="M210,280 L250,280"/>'
-            f'<g class="ct-ast"><rect x="250" y="170" width="370" height="220" rx="4"/><text x="268" y="206">Python AST</text>'
-            f'<text class="s" x="268" y="240">1. find the changed functions</text><text class="m" x="268" y="268">match, get_new_command</text>'
-            f'<text class="s" x="268" y="306">2. one hop, by name:</text><text class="s" x="268" y="332">what they call, who calls them</text>'
-            f'<text class="m" x="268" y="366">&rarr; 675 candidates</text></g>')
-    answers = "".join(f'<g class="ct-ans{" hot" if p >= 0.5 else ""}"><rect x="{AX}" y="{y - 20}" width="84" height="40" rx="4"/>'
-                      f'<text x="{AX + 42}" y="{y + 7}">{p:.2f}</text></g>' for y, _, p, _ in leaves)
-    answers += f'<g class="ct-ans dim"><rect x="{AX}" y="476" width="84" height="40" rx="4"/><text x="{AX + 42}" y="503">&lt; 0.2</text></g>'
-    to_bin = "".join(f'<path class="ct-e {bins[b][3]}" d="{curve(AX + 84, y, BX, bins[b][0] + 30)}"/>' for y, _, _, b in leaves)
-    to_bin += f'<path class="ct-e note fat" d="{curve(AX + 84, 496, BX, bins[2][0] + 40)}"/>'
-    bin_nodes = "".join(f'<g class="ct-bin {k}"><rect x="{BX}" y="{y - 10}" width="{BW}" height="{110 if k == "note" else 80}" rx="4"/>'
-                        f'<text x="{BX + 18}" y="{y + 26}">{n}</text><text class="s" x="{BX + 18}" y="{y + 54}">{r}</text></g>'
-                        for y, n, r, k in bins)
-    q = f'<text class="ct-q" x="{LX}" y="40">Jev, 675 times: &ldquo;is this the code the change refers to?&rdquo;</text>'
-    return (f'<svg class="ct" viewBox="0 0 {W} {H}" aria-label="The diff, the Python AST one hop out, and one Jev question per candidate">'
-            f'<g class="cs-1">{bundle}{fan}{root}{leaf_nodes}{bundle_node}{q}</g>'
-            f'<g class="cs-2">{answers}</g><g class="cs-3">{to_bin}{bin_nodes}<text class="ct-foot" x="1580" y="80" text-anchor="end">context: 449,092 &rarr; 7,031 chars</text></g></svg>')
+    leaf_nodes += (f'<g class="ct-leaf more"><rect x="{LX}" y="420" width="{LW}" height="96" rx="4"/>'
+                   f'<text x="{LX + 12}" y="460">+ 671 more look-alikes</text><text class="s" x="{LX + 12}" y="492">same names, other files</text></g>')
+    q = f'<text class="ct-q" x="{LX}" y="44">Jev, 675 times: &ldquo;is this the code the change refers to?&rdquo;</text>'
+    answers = "".join(f'<g class="ct-ans{" hot" if p >= 0.5 else ""}"><rect x="{AX}" y="{y - 20}" width="80" height="40" rx="4"/>'
+                      f'<text x="{AX + 40}" y="{y + 7}">{p:.2f}</text></g>' for y, _, p, _ in leaves)
+    answers += f'<g class="ct-ans dim"><rect x="{AX}" y="448" width="80" height="40" rx="4"/><text x="{AX + 40}" y="475">&lt; 0.2</text></g>'
+    # right: the smaller context window the reviewer gets (top to bottom: note, signature, full code, diff, instructions)
+    RX, RW, RB = 1160, 150, 520
+    segs = [("note", 36, "the rest, counted", "&lt; 0.2"), ("sig", 40, "signature line", "0.2&ndash;0.5"),
+            ("full", 90, "full code", "&ge; 0.5"), ("d", 40, "the diff", ""), ("i", 70, "instructions", "")]
+    y = RB - sum(h for _, h, *_ in segs)
+    RT = y
+    rsegs, rlabels, tops = "", "", {}
+    for k, h, name, sub in segs:
+        rsegs += f'<rect class="ct-seg {k}" x="{RX}" y="{y}" width="{RW}" height="{h}"/>'
+        rlabels += f'<text class="ct-rl" x="{RX + RW + 16}" y="{y + h / 2 + 7}">{name}<tspan class="s"> {sub}</tspan></text>'
+        tops[k] = y + h / 2
+        y += h
+    fan_in = "".join(f'<path class="ct-e {t}" d="{curve(AX + 80, yy, RX, tops[t])}"/>' for yy, _, _, t in leaves)
+    fan_in += f'<path class="ct-e note fat" d="{curve(AX + 80, 468, RX, tops["note"])}"/>'
+    right = (f'<text class="ct-lab" x="{RX}" y="{RT - 14}">context window, after</text>'
+             f'<rect class="ct-win" x="{RX}" y="{RT}" width="{RW}" height="{RB - RT}"/>{rsegs}{rlabels}'
+             f'<text class="ct-big hot" x="{RX}" y="{RB + 34}">13,042 chars &middot; 35&times; less</text>')
+    return (f'<svg class="ct" viewBox="0 0 {W} {H + 20}" aria-label="The diff and the Python AST fill the context window, Jev trims it, the smaller window remains">'
+            f'<g class="cs-1">{left}</g><g class="cs-2">{fan}{leaf_nodes}{q}{answers}</g><g class="cs-3">{fan_in}{right}</g>'
+            f'<text class="ct-note" x="{W - 10}" y="{H + 14}" text-anchor="end">not to scale</text></svg>')
 
 
 radios, nexts = clicks("ctx-tree", 3)
 add("ctx-tree", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">How we did it / the AST finds them, Jev sorts them</p>
-<h2>One Question, Fanned Out</h2>
+<p class="label">How we did it / the AST fills it, Jev trims it</p>
+<h2>The Context, Built And Trimmed</h2>
 </div>
-<p class="lede">The same yes/no for every candidate, in parallel batches. Code sorts the answers; almost everything ends up as a count.</p>
+<p class="lede">The diff and the AST fill the context window; one Jev question per snippet decides what stays.</p>
 </div>
 {win("context.tree", radios + ctx_tree() + nexts, cls="clk", i=1, tight=True)}''',
-    "How one question does all of this. Click. On the left the diff, which always goes to the reviewer in full. Next to it the Python syntax tree: code parses the changed files, finds the functions the diff changes, here match and get_new_command, and goes one hop out by name, to what they call and to every place that calls something with that name. In thefuck that is 675 candidates, because more than a hundred rule files define a match. Each one gets the same yes-or-no question: is this the code the change refers to, so the reviewer needs it? It is one question, asked 675 times, packed into a few requests that run in parallel. Click. Four of the real answers: 0.90, 0.77, 0.28 and 0.03, and the other 671 look-alikes mostly come back low. Click. Code sorts each answer: 0.5 or more goes in as full code, 0.2 or more as one signature line, and everything else is only counted in a note the reviewer can follow up. That is how 449,092 characters of context become 7,031. [If asked: requests hold at most 72,000 characters each and up to eight run at once; Jev is only asked when the candidates together are over 12,000 characters. The bundle is drawn, not one line per candidate.]",
+    "The whole context step in one picture. Click. On the left, the context window the reviewer gets. The instructions and the diff always go in, the diff in full. Then the Python syntax tree fills the rest: code parses the changed files, finds the functions the diff changes, here match and get_new_command, and goes one hop out by name, to what they call and to every place that calls something with that name. In thefuck that is 675 callers and callees, 455,103 characters, because more than a hundred rule files define a match. Click. Jev gets the same yes-or-no question for every one of them: is this the code the change refers to? One question, asked 675 times in parallel batches. Four real answers: 0.90, 0.77, 0.28, 0.03, and the other 671 look-alikes come back low. Click. The answers fan back in to a smaller context window: 0.5 or more goes in as full code, 0.2 or more as one signature line, and everything else is counted in a one-line note. 13,042 characters, 35 times less. [If asked: the windows are drawn schematically, not to scale; the slide before draws them to scale. Requests hold at most 72,000 characters and up to eight run at once.]",
     foot_l="Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026; shared/impact_select.py, PR #33", foot_r="Code review")
 
 
