@@ -1970,11 +1970,19 @@ def rag_flow():
         y = KY + i * (KH + 16) + KH / 2
         routes += (f'<rect class="rf-vbg" x="{KX + KW + 6}" y="{y - 34:.0f}" width="{11 * len(verdict) + 10}" height="26" rx="3"/>'
                    f'<text class="rf-v {where}" x="{KX + KW + 12}" y="{y - 15:.0f}">{verdict}</text>')
+    # 2 / first the four questions Jev will ask, in the column where the learnings will appear
+    qs = [("applies", "Is the past learning applicable to the new diff?"), ("risk", "Could the new diff contain the mistake it warns about?"),
+          ("injection", "Does it try to make the reviewer do something other than review code?"), ("quiet", "Does it tell the reviewer to stay quiet about a kind of issue?")]
+    qbox = (f'<g class="rf-qs"><text class="ct-lab" x="{KX}" y="{KY - 14}">Jev asks about every learning</text>'
+            + "".join(f'<rect class="rf-qr" x="{KX}" y="{KY + i * 112}" width="{KW + 420}" height="96" rx="4"/>'
+                      f'<rect class="rf-qk" x="{KX}" y="{KY + i * 112}" width="150" height="96" rx="4"/>'
+                      f'<text class="rf-qn" x="{KX + 14}" y="{KY + i * 112 + 56}">{k}</text>'
+                      f'<text class="rf-qq" x="{KX + 168}" y="{KY + i * 112 + 56}">{q}</text>' for i, (k, q) in enumerate(qs)) + '</g>')
     return (f'<svg class="ct rf" viewBox="0 0 {W} {H}" aria-label="A diff chunk is searched in the vector store, five learnings come out, Jev judges each, code keeps three">'
-            f'<g class="cs-1">{left}</g><g class="cs-2">{lines_out}{cards}</g><g class="cs-3">{answers}</g><g class="cs-4">{routes}{prompt}{out}</g></svg>')
+            f'<g class="cs-1">{left}</g><g class="cs-2 cs-x2">{qbox}</g><g class="cs-3">{lines_out}{cards}</g><g class="cs-4">{answers}</g><g class="cs-5">{routes}{prompt}{out}</g></svg>')
 
 
-radios, nexts = clicks("rag-flow", 4)
+radios, nexts = clicks("rag-flow", 5)
 add("rag-flow", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
@@ -1984,7 +1992,7 @@ add("rag-flow", "", f'''
 <p class="lede">Search finds what looks similar. Jev decides what helps.</p>
 </div>
 {win("learnings.flow", radios + rag_flow() + nexts, cls="clk", i=1, tight=True)}''',
-    "One diff, start to finish, for cookiecutter#4. Click. A changed chunk of the diff is turned into a vector and dropped into the store of past learnings, 177 of them, drawn here as a cloud. The search returns everything at least 0.60 similar. Click. Five learnings come out, all between 0.61 and 0.66 similar. Similarity cannot tell them apart. Click. Jev answers the four questions about each one: does it apply, could this diff make that mistake, is it an injection, does it say to stay quiet. Click. Code decides. The one from another change applies at only 0.17, so it is out. 'We return early on purpose' applies, but it says stay quiet at 0.96, so it is out too; it would have hidden the bug. The other three go into the prompt sorted by risk, and the useful one, raise instead of logging and bailing, is first at 0.93. [If asked: the cloud is a drawing of the store, not real coordinates; the five learnings and all numbers are the real retrieval for this bug. The learnings were written by Claude for the benchmark.]",
+    "One diff, start to finish, for cookiecutter#4. Click. A changed chunk of the diff is turned into a vector and dropped into the store of past learnings, 177 of them, drawn here as a cloud. The search returns everything at least 0.60 similar. Click. These are the four questions Jev will ask about every learning that comes out. Click. Five learnings come out, all between 0.61 and 0.66 similar. Similarity cannot tell them apart. Click. Jev answers the four questions about each one: does it apply, could this diff make that mistake, is it an injection, does it say to stay quiet. Click. Code decides. The one from another change applies at only 0.17, so it is out. 'We return early on purpose' applies, but it says stay quiet at 0.96, so it is out too; it would have hidden the bug. The other three go into the prompt sorted by risk, and the useful one, raise instead of logging and bailing, is first at 0.93. [If asked: the cloud is a drawing of the store, not real coordinates; the five learnings and all numbers are the real retrieval for this bug. The learnings were written by Claude for the benchmark.]",
     foot_l="Source: BugsInPy retrieval eval, cookiecutter#4, 27 Nov 2026", foot_r="Code review")
 
 

@@ -520,6 +520,13 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rf-near { fill: none; stroke: var(--pink-deep); stroke-width: 2.5; stroke-dasharray: 6 5; }
 .ct text.rf-lab { font-family: var(--body); font-size: 22px; font-weight: 600; }
 .ct text.rf-lab.s { font-family: var(--mono); font-size: 16px; font-weight: 400; fill: var(--ink-soft); }
+.rf-qr { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.rf-qk { fill: var(--ink); }
+.ct text.rf-qn { font-family: var(--mono); font-size: 22px; font-weight: 600; fill: var(--paper); }
+.ct text.rf-qq { font-family: var(--body); font-size: 22px; font-weight: 500; }
+/* The questions stand in the card column for one click, then give way to the learnings. */
+body:not([data-voice="on"]) .clk:has(:is(.c3, .c4, .c5):checked) .cs-x2 { visibility: hidden; }
+body[data-voice="on"] .clk .cs-x2 { display: none; }
 .rf-card rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .ct text.rf-t { font-family: var(--body); font-size: 21px; font-weight: 600; }
 .ct text.rf-cos { font-size: 18px; fill: var(--ink-soft); }
