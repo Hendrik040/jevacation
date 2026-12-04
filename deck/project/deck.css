@@ -472,7 +472,9 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rs-arrow::after { content: ""; position: absolute; top: 14px; left: -12px; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 18px solid var(--pink-deep); }
 .rs-arrow span { position: absolute; top: 40%; left: 14px; font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--pink-deep); white-space: nowrap; background: var(--paper); padding: 0 4px; line-height: 1.25; }
 .rs-m.sq.lr { background: var(--pink-deep); }
-.rs-m.tri.lr { border-bottom-color: var(--ink); }
+.rs-m.tri.lr { border-bottom-color: var(--pink-deep); }
+/* On the learnings chart the newer setup is the pink one: plain triage turns ink there. */
+#results-rag .rs-t .rs-m.tri { border-bottom-color: var(--ink); }
 /* Jev asks, the context shrinks: the full prompt, the question with four answers, the prompt that is left. */
 .cs { display: grid; grid-template-columns: 300px 1fr 300px; gap: 48px; height: 540px; }
 .cs .n { margin: 0; font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
