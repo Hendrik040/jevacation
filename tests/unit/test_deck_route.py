@@ -19,7 +19,7 @@ ORDER = [entry["id"] for entry in OUTLINE]
 INDEX = json.loads((DECK / "project" / "deck.json").read_text(encoding="utf-8"))
 
 # slide id, the stop it lights, the slide it opens
-ROUTE = [("map", 2, "what-jev"), ("route-3", 3, "review-why"), ("route-4", 4, "chain"),
+ROUTE = [("map", 1, "hook"), ("route-3", 3, "review-why"), ("route-4", 4, "chain"),
          ("route-5", 5, "not-for"), ("route-6", 6, "coderabbit")]
 
 
@@ -32,9 +32,9 @@ def states(slide_id: str) -> list[str]:
 
 
 def test_the_map_follows_the_opening_and_has_six_stops_and_a_goal() -> None:
-    # One call (what Jev is) comes first, then the route.
+    # The route is the agenda: right after the cover. One call (what Jev is) closes the opening.
+    assert ORDER.index("map") == ORDER.index("cover") + 1
     assert ORDER.index("one-call") == ORDER.index("you") + 1
-    assert ORDER.index("map") == ORDER.index("one-call") + 1
     assert len(states("map")) == 6
     assert html("map").count('class="route-goal in"') == 1
     assert "Your one decision" in html("map")

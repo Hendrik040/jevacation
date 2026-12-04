@@ -284,7 +284,7 @@ async def test_two_runs_never_reuse_an_utterance_number(tmp_path: Path) -> None:
 
 async def test_deck_follows_the_real_run_through_by_rule(tmp_path: Path) -> None:
     """The first parts of deck/rehearsal.json, spoken at 150 words a minute on a clock ten times faster than real
-    time, to a director whose timers and windows are ten times shorter. The deck goes cover, hook, why, by rule."""
+    time, to a director whose timers and windows are ten times shorter. The deck goes cover, map, hook, on to why, by rule."""
     scale = 10.0
     settings = make_settings(
         tick={"floor_s": 0.4 / scale, "timeout_s": 2.0},
@@ -309,16 +309,16 @@ async def test_deck_follows_the_real_run_through_by_rule(tmp_path: Path) -> None
     assert run.code == 0, run.text
     assert on_screen == "why", run.text
     assert [(s["slide"], s["cause"]) for s in shows] == [
-        ("hook", "rule"), ("money", "rule"), ("automation", "rule"), ("why", "rule")], run.text
-    assert any(line.startswith('  >> now on "hook": by rule') for line in run.out), run.text
-    assert "Came up by rule: 4 of 4 slides that had to come up." in run.out
+        ("map", "rule"), ("hook", "rule"), ("money", "rule"), ("automation", "rule"), ("why", "rule")], run.text
+    assert any(line.startswith('  >> now on "map": by rule') for line in run.out), run.text
+    assert "Came up by rule: 5 of 5 slides that had to come up." in run.out
     assert any(line.startswith("Lag after the first word of the part: median +") for line in run.out)
 
 
 async def test_from_and_to_press_no_key_when_the_director_is_on_the_part_before(tmp_path: Path) -> None:
     rig, recording = await real_rig(tmp_path, make_settings(**QUIET_SETTINGS))
     try:
-        run = await run_speak(args(rig.url(""), from_slide="hook", to_slide="hook"))
+        run = await run_speak(args(rig.url(""), from_slide="map", to_slide="map"))
         keys = recorded(recording, "key")
         texts = [line["text"] for line in recorded(recording, "transcript") if line["final"]]
     finally:
@@ -326,9 +326,9 @@ async def test_from_and_to_press_no_key_when_the_director_is_on_the_part_before(
     assert run.code == 0, run.text
     assert keys == []
     script = json.loads((DECK / "rehearsal.json").read_text(encoding="utf-8"))
-    hook = next(part for part in script["parts"] if part["slide"] == "hook")
-    assert texts == hook["say"]
-    assert any(line.startswith("== hook (part 2 of ") and "1 of 1 in this run" in line for line in run.out)
+    spoken = next(part for part in script["parts"] if part["slide"] == "map")
+    assert texts == spoken["say"]
+    assert any(line.startswith("== map (part 2 of ") and "1 of 1 in this run" in line for line in run.out)
 
 
 async def test_from_goes_to_the_first_slide_of_the_range_when_the_director_is_elsewhere(tmp_path: Path) -> None:

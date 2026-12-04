@@ -60,6 +60,20 @@
       "topic": "the opening title of the talk, Judgment as a Primitive, and who is speaking",
       "listen": false
     },
+    "map": {
+      "topic": "the route with six stops and one destination, from why Jev to your one decision",
+      "points": [
+        {
+          "id": "map.stops",
+          "text": "The route has six stops, from why Jev through what Jev is, seven examples, one chain live and the warnings to one real story."
+        },
+        {
+          "id": "map.goal",
+          "text": "The route ends on one destination, your one decision.",
+          "must": false
+        }
+      ]
+    },
     "hook": {
       "topic": "these slides being picked live by Jev while the speaker just talks, with no button or clicker",
       "points": [
@@ -172,20 +186,6 @@
         {
           "id": "one-call.policy",
           "text": "Each answer feeds one line of your code, so urgency 0.94 pages the payments team, and changing the policy changes the if, not the questions."
-        }
-      ]
-    },
-    "map": {
-      "topic": "the route with six stops and one destination, from why Jev to your one decision",
-      "points": [
-        {
-          "id": "map.stops",
-          "text": "The route has six stops, from why Jev through what Jev is, seven examples, one chain live and the warnings to one real story."
-        },
-        {
-          "id": "map.goal",
-          "text": "The route ends on one destination, your one decision.",
-          "must": false
         }
       ]
     },

@@ -274,8 +274,9 @@ def road_length_to(x, y):
     raise ValueError(f"({x}, {y}) is not on the road")
 
 
-def route_map(here):
+def route_map(here, plain=()):
     """The map with stop `here` (1 to 6) lit. Stops before it are passed, stops after it still ahead.
+    Stops named in `plain` show their title only, without the hint under it.
     The ink part of the road grows from the stop before to this one when the slide comes up."""
     path = "M " + " L ".join(f"{x} {y}" for x, y in ROAD)
     hill = ", ".join(f"{x}px {y}px" for x, y in [(0, 1080), *ROAD, (1920, 430), (1920, 1080)])
@@ -294,27 +295,28 @@ def route_map(here):
         state = "passed" if n < here else "here" if n == here else "ahead"
         pin = '<span class="route-pin">you are here</span>' if n == here else ""
         tiles.append(f'<div class="route-stop {state} in" style="left:{x}px;top:{y}px;--i:{n}">'
-                     f'<div class="route-label">{pin}<span class="chip">{title}</span><span class="route-hint">{hint}</span></div>'
+                     f'<div class="route-label">{pin}<span class="chip">{title}</span><span class="route-hint">{"" if n in plain else hint}</span></div>'
                      f'<span class="route-tile">{n}</span></div>')
     goal = (f'<div class="route-goal in" style="left:{GOAL[0]}px;top:{GOAL[1]}px;--i:7">'
             '<span class="route-flag"></span><span class="route-goal-name">Your one decision</span></div>')
     return f'<div class="route">{art}{"".join(tiles)}{goal}</div>'
 
 
-def route(sid, here, title, notes, foot_r):
+def route(sid, here, title, notes, foot_r, agenda=False):
     """A slide with the map and stop `here` lit, opening that part of the talk."""
-    # The first map (stop 2) carries no label and no footer; the later ones keep "Stop N of 6".
-    label = "" if here == 2 else f'<p class="label">Stop {here} of 6</p>\n'
+    # The agenda (the first map, right after the cover) carries no label and no footer, and its first
+    # two stops show their titles only; the later maps keep "Stop N of 6".
+    label = "" if agenda else f'<p class="label">Stop {here} of 6</p>\n'
     add(sid, "", f'''
 <div class="head">
 {label}<h2>{title}</h2>
 </div>
-{route_map(here)}''', notes, foot_l="" if here == 2 else "Judgment As A Primitive", foot_r="" if here == 2 else foot_r)
+{route_map(here, plain=(1, 2) if agenda else ())}''', notes, foot_l="" if agenda else "Judgment As A Primitive", foot_r="" if agenda else foot_r)
 
 
-route("map", 2, "Six Stops, One Destination",
-      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. And you have just seen what Jev is, in one call; that is stop two, where we are. Then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
-      "Opening")
+route("map", 1, "Six Stops, One Destination",
+      "The agenda, right after the cover: the route of the talk as a road. We start at stop one, why Jev: the money arrived, the automation did not. Stop two is what Jev is, in one call. Then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "Opening", agenda=True)
 
 # ---------------------------------------------------------------- what Jev is
 # A decision opened up is wiring: inputs on the left, judgment chips (Jev, pink) and plain logic (code,
@@ -3050,7 +3052,8 @@ def move_after(anchor, sid):
             item["section"] = next(e for e in box if e["id"] == anchor)["section"]
 
 
-move_after("you", "one-call")  # what Jev is, in one call, comes before the route
+move_after("cover", "map")  # the agenda comes right after the cover
+move_after("you", "one-call")  # what Jev is, in one call, closes the opening
 move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
 move_after("siege-run", "framing-one")
 # Where To Start comes before the closing page; the thank-you slide follows the closing page.
