@@ -2652,7 +2652,7 @@ results_slide(
 # Jev triage with Jev-judged learnings. Recall axis 30 to 54.
 results_slide(
     "results-rag", "hsotOT", "Back to the results / with learnings", "With Learnings: More Bugs, Same Cost",
-    "Learnings raise recall: Opus 42 &rarr; 51 of 100, triage 42 &rarr; 48. The share of findings on the known bug goes up too.",
+    "",  # no subtitle on the precision view (review note n123); the box stays so the chart does not move
     "At about the same cost: Opus $16.33 &rarr; $16.16, triage $14.15 &rarr; $14.29. Triage with learnings finds 48 for less than Opus alone finds 42.",
     "Back to the chart from the triage slides, now with learnings. First view, precision against recall: Opus with Jev-judged learnings finds 51 of 100 known bugs instead of 42, and Jev triage with learnings 48 instead of 42. The share of findings that are the known bug goes up as well, from 0.45 to 0.48 for Opus. Second view, bugs against cost: the learnings points move straight up. Opus costs 16.16 instead of 16.33, triage 14.29 instead of 14.15. So triage plus learnings finds 48 bugs for less than Opus alone paid for 42. [Caveats if asked: one run per setup, noise about two bugs; the learnings were written by Claude for this test, so this is a best case. Precision is the share of findings that match the one known bug per PR.]",
     span=24, gap=False, arrows=(("t", "T"), ("o", "O")))
