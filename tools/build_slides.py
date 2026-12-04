@@ -902,6 +902,23 @@ def pl_board(n):
     return f'<div class="pl-board pl-in" style="--t:0.15s">{board_plain(1612, 270, p, label)}</div>'
 
 
+def pr_arrives():
+    """A pull request comes in: the card lands, a packet travels to code, the repository fills the sandbox.
+    The title and the two changed files are cookiecutter#4 from the benchmark."""
+    diff = "".join(f'<i class="{c}" style="--w:{w}%;--d:{0.35 + 0.1 * k:.2f}s"></i>'
+                   for k, (c, w) in enumerate((("", 72), ("del", 58), ("add", 84), ("add", 66), ("", 45))))
+    files = "".join(f'<p class="{c}" style="--d:{2.0 + 0.22 * k:.2f}s">{f}</p>'
+                    for k, (c, f) in enumerate((("", "cookiecutter/"), ("hot", "&#160;&#160;generate.py"),
+                                                ("hot", "&#160;&#160;hooks.py"), ("", "tests/"),
+                                                ("", "setup.py"), ("", "README.md"))))
+    return ('<div class="pa">'
+            '<div class="pa-pr"><p class="pa-k">pull request</p><p class="pa-t">stop project generation if pre hook script fails</p>'
+            f'<div class="pa-diff">{diff}</div><p class="pa-n">2 files &middot; <b class="add">+10</b> <b class="del">&minus;5</b></p></div>'
+            '<div class="pa-wire"><span class="pa-lab">GitHub API &middot; git clone</span><span class="pa-line"></span><span class="pa-dot"></span></div>'
+            f'<div class="pa-box"><p class="pa-k">sandbox &middot; local folder or Daytona</p><div class="pa-files">{files}</div></div>'
+            '</div>')
+
+
 def pipeline():
     """Six step tiles in a row, then the panel of the step that is picked. A Jev step shows its logic
     blocks; the others say in words who decides."""
@@ -916,6 +933,8 @@ def pipeline():
         head = f'<div class="pl-in" style="--t:0s"><h3>{title}</h3><p class="say">{say}{extra}</p></div>'
         if who == "jev":
             panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pl_board(n)}</div>'
+        elif n == "1":
+            panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pr_arrives()}</div>'
         else:
             panels += (f'<div class="pl-panel pl-p-{n}">{head}<div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
                        f'<span class="chip">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>')
