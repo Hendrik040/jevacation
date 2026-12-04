@@ -558,20 +558,10 @@ add("primitives", "", f'''
     "Noul is a calibrated yes/no. Choice picks from options where each option has a description. Score places something on ordered levels that you describe in words. You write the question and the answer space; Jev fills in the answer with probabilities.",
     foot_l="Sources: TypeSafe docs and SDK", foot_r="The paradigm")
 
-def types_board():
-    """Inside the Jev box: the state comes in on one wire and reaches three chips, one per answer type."""
-    p = [bb_wire([(0, 150), (26, 150)], i=1), bb_wire([(26, 50), (26, 250)], i=1)]
-    for k, name in enumerate(["Noul", "Choice", "Score"]):
-        y = 18 + k * 100
-        p += [bb_wire([(26, y + 32), (60, y + 32)], i=2), bb_chip(60, y, 168, 64, name, pins=3),
-              bb_wire([(228, y + 32), (288, y + 32)], j=True, i=4 + k)]
-    return board("types", 288, 300, p, "The state reaches three chips, a Noul, a Choice and a Score, answered in one pass")
-
-
 # one-call: what Jev is, in one call, disclosed step by step. Five steps (state, questions, Jev, answers,
 # your code) are radio buttons: the step row and a click anywhere on the slide move to the next one, and
 # each step keeps what came before on screen. No script. It merges the "What Jev is" slide: its three
-# numbers sit under the Jev box.
+# numbers sit in the Jev panel of the flow.
 ONE_CALL_STEPS = ["state", "questions", "Jev", "answers", "your code"]
 
 
@@ -583,49 +573,82 @@ def one_call_steps():
     return f'<div class="oc-steps">{chips}</div>{advance}'
 
 
-def oc_tag(n=""):
-    """The number that follows one answer from its question to the line of code that uses it."""
-    return f'<span class="oc-n{"" if n else " x"}">{n}</span>'
+def oc_wire(pts, cls=""):
+    """A wire of the one-call flow, ending in an arrow head. No ids: the stage page strips them."""
+    d = "M " + " L ".join(f"{x} {y}" for x, y in pts)
+    (px, py), (x, y) = pts[-2], pts[-1]
+    if px == x:
+        k = 1 if y > py else -1
+        head = f"{x},{y} {x - 8},{y - 13 * k} {x + 8},{y - 13 * k}"
+    else:
+        k = 1 if x > px else -1
+        head = f"{x},{y} {x - 13 * k},{y - 8} {x - 13 * k},{y + 8}"
+    return f'<path class="ocf-w {cls}" d="{d}"/><polygon class="ocf-h {cls}" points="{head}"/>'
 
 
-def oc_answers():
-    """The three answers as their types look: a probability bar, one option of a set, a level on a scale."""
-    return ('<div class="oc-a">' + oc_tag(1) + '<span class="k">urgent</span><span class="oc-bar"><span style="width:94%"></span></span><b>0.94</b></div>'
-            '<div class="oc-a">' + oc_tag(2) + '<span class="k">team</span><span class="oc-opts"><b>payments</b><span>support</span><span>infra</span></span></div>'
-            '<div class="oc-a">' + oc_tag(3) + '<span class="k">severity</span><span class="oc-scale"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b>3 of 4</b></div>')
+def oc_box(x, y, w, h, cls=""):
+    return f'<rect class="ocf-box {cls}" x="{x}" y="{y}" width="{w}" height="{h}"/>'
 
 
-def oc_code():
-    """The policy, each line tagged with the answer it reads; the branch this message takes is lit."""
-    rows = [("hit", 1, '<span class="k">if</span> a.urgent &gt;= 0.7:'), ("hit", 2, "&#160;&#160;page(a.team)"),
-            ("", 3, '<span class="k">elif</span> a.severity &gt;= 2:'), ("", 2, "&#160;&#160;queue(a.team)"),
-            ("", "", '<span class="k">else</span>:'), ("", "", "&#160;&#160;auto_reply()")]
-    lines = "".join(f'<p{" class=" + chr(34) + c + chr(34) if c else ""}>{oc_tag(n)}{code}</p>' for c, n, code in rows)
-    return f'<div class="code mini">{lines}</div><p class="oc-out">&rarr; 0.94 &ge; 0.7: page payments</p>'
+def oc_text(x, y, text, cls="", anchor="start"):
+    return f'<text class="ocf-t {cls}" x="{x}" y="{y}" text-anchor="{anchor}">{text}</text>'
+
+
+def oc_flow():
+    """One call drawn as a snake: state, questions and Jev run left to right, the flow turns down, and
+    the typed answers run back through your code into three routes, one of them taken."""
+    top, low = (86, 154, 222), (406, 474, 542)
+    state = (oc_box(0, 0, 390, 262) + oc_text(22, 38, "1 state", "k")
+             + oc_text(22, 126, "message: &ldquo;Checkout is") + oc_text(22, 160, "down for every EU")
+             + oc_text(22, 194, "customer&rdquo;"))
+    asked = oc_text(480, 38, "2 questions", "k")
+    for y, q, kind in zip(top, ("is it urgent?", "which team?", "how severe?"), ("Noul", "Choice", "Score")):
+        asked += (oc_wire([(390, 154), (434, 154), (434, y), (480, y)]) + oc_box(480, y - 28, 430, 56)
+                  + oc_text(502, y + 8, q) + oc_text(890, y + 7, kind, "s", "end"))
+    jev = '<rect class="ocf-jev" x="1010" y="0" width="654" height="262"/>' + oc_text(1032, 38, "3 jev", "k")
+    for y, kind in zip(top, ("Noul", "Choice", "Score")):
+        jev += oc_wire([(910, y), (1048, y)]) + bb_chip(1048, y - 26, 200, 52, kind, pins=0)
+    for k, (big, rest) in enumerate((("~100 ms", " per call"), ("$0.042", " per M input tokens"),
+                                     ("typed", " output"))):
+        jev += f'<text class="ocf-t s" x="1290" y="{86 + 36 * k}"><tspan class="ocf-b">{big}</tspan>{rest}</text>'
+    jev += ('<line class="ocf-rule" x1="1290" y1="184" x2="1642" y2="184"/>'
+            + oc_text(1290, 214, "trained with RLCD: reinforcement", "xs")
+            + oc_text(1290, 238, "learning for calibrated decisions", "xs"))
+    got = (oc_wire([(1337, 262), (1337, 320)], "j") + oc_box(1010, 320, 654, 262)
+           + oc_text(1032, 358, "4 typed answers", "k"))
+    got += (oc_text(1040, low[0] + 8, "urgent:") + '<rect class="ocf-bar" x="1200" y="399" width="200" height="16"/>'
+            '<rect class="ocf-fill" x="1200" y="399" width="188" height="16"/>' + oc_text(1420, low[0] + 8, "0.94", "p")
+            + oc_text(1040, low[1] + 8, "team:") + '<rect class="ocf-pick" x="1194" y="458" width="140" height="34"/>'
+            + oc_text(1202, low[1] + 8, "payments") + oc_text(1352, low[1] + 8, "support &middot; infra", "dim")
+            + oc_text(1040, low[2] + 8, "severity:")
+            + "".join(f'<rect class="{"ocf-fill" if i < 3 else "ocf-bar"}" x="{1200 + 34 * i}" y="531" width="24" height="22"/>'
+                      for i in range(4)) + oc_text(1352, low[2] + 8, "3 of 4", "p"))
+    code = ('<rect class="ocf-code" x="480" y="320" width="430" height="262"/>' + oc_text(502, 358, "5 your code", "k")
+            + oc_wire([(1010, 451), (958, 451), (958, 406), (910, 406)], "hit"))
+    rules = (("if urgent &ge; 0.7", "page payments", "hit"), ("elif severity &ge; 2", "queue payments", "off"),
+             ("else", "auto reply", "off"))
+    for y, (rule, route, cls) in zip(low, rules):
+        taken = cls == "hit"
+        code += (oc_box(500, y - 28, 390, 56, cls) + oc_text(522, y + 8, rule, "" if taken else "dim")
+                 + oc_wire([(500, y), (392, y)], cls)
+                 + (f'<rect class="ocf-act" x="0" y="{y - 28}" width="390" height="56"/>' if taken else oc_box(0, y - 28, 390, 56, "off"))
+                 + oc_text(195, y + 8, route, "inv" if taken else "dim", "middle"))
+    code += oc_text(866, low[0] + 7, "yes", "p", "end")
+    groups = "".join(f'<g class="oc-b b-{k}">{g}</g>' for k, g in enumerate((state, asked, jev, got, code), 1))
+    return ('<svg class="ocf" viewBox="0 0 1664 584" role="img" aria-label="One message flows into three questions and '
+            f'into Jev, comes out as typed answers and is routed by your code, which pages the payments team">{groups}</svg>')
 
 
 add("one-call", "", f'''
 <div class="oc">
 <div class="head">
-<p class="label">What Jev is / one call</p>
 <h2>Jev Makes Judgments. Code Makes Decisions.</h2>
 </div>
 {one_call_steps()}
-<div class="flow types-flow">
-<div class="stack">
-<div class="node oc-b b-1"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
-<div class="node oc-b b-2"><span class="chip">questions</span><p class="q">{oc_tag(1)}urgent: Noul</p><p class="q">{oc_tag(2)}team: Choice</p><p class="q">{oc_tag(3)}severity: Score</p></div>
-</div>
-<p class="arrow oc-b b-3">&rarr;</p>
-<div class="node hot oc-b b-3"><span class="chip">jev</span>{types_board()}<div class="oc-stats"><p><b>~100 ms</b> per call</p><p><b>$0.042</b> per M input tokens</p><p><b>typed</b>, nothing to parse</p></div></div>
-<p class="arrow oc-b b-4">&rarr;</p>
-<div class="node oc-b b-4"><span class="chip">answers</span>{oc_answers()}</div>
-<p class="arrow oc-b b-5">&rarr;</p>
-<div class="node dash oc-b b-5"><span class="chip">your code</span>{oc_code()}</div>
-</div>
+{oc_flow()}
 </div>''',
-    "What Jev is, in one call. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens, with free output, and the answer is always typed, so there is nothing to parse. The answers, each in its own shape: a probability, 0.94; one option of a set, payments; a level, 3 of 4. Then follow the numbers into your code: answer 1 decides the if, answer 2 says who gets paged or queued, answer 3 decides whether to queue. Here urgency is 0.94, over the 0.7 line, so payments gets paged. Six lines turn three judgments into one action. That is the whole idea: Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed and price are TypeSafe's own numbers; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
-    foot_l="Question types, speed and price: TypeSafe docs; answers illustrative", foot_r="The paradigm")
+    "Jev takes in a semantic state and allows you to evaluate that state through questions, returning a probability distribution over the possible answers. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens. It is trained with what TypeSafe calls RLCD, reinforcement learning for calibrated decisions. The answers come back each in its own shape: a probability, 0.94; one option of a set, payments; a level, 3 of 4. That is very powerful, because the output is typed: there is nothing to parse, and your code can read it directly. Now your code routes it. Three routes: urgency 0.94 is over the 0.7 line, and the team answer says who, so payments gets paged. Had it been under the line, severity would decide between the queue and an automatic reply. Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed, price and RLCD are TypeSafe's own claims; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
+    foot_l="", foot_r="")
 
 add("parts", "", f'''
 <div class="head">

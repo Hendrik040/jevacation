@@ -692,7 +692,6 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .oc-chip input, .oc-adv input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .oc-chip .chip { font-size: 26px; background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
 .oc-chip:hover .chip { background: var(--pink); }
-.oc-adv { display: none; position: absolute; inset: 0; z-index: 2; cursor: pointer; }
 .oc .oc-b { opacity: 0; transition: opacity 450ms ease-out; }
 .oc .b-1 { opacity: 1; }
 .oc:has(.o-2:checked) :is(.b-2),
@@ -704,26 +703,32 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .oc:not(:has(input:checked)) .c-1 .chip,
 .oc:has(.o-1:checked) .c-1 .chip, .oc:has(.o-2:checked) .c-2 .chip, .oc:has(.o-3:checked) .c-3 .chip,
 .oc:has(.o-4:checked) .c-4 .chip, .oc:has(.o-5:checked) .c-5 .chip { background: var(--ink); color: var(--paper); box-shadow: 4px 4px 0 var(--pink-deep); }
-.oc-stats { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--ink); padding-top: 10px; margin-top: 4px; }
-.oc-stats p { margin: 0; font-family: var(--mono); font-size: 20px; line-height: 1.3; }
-.oc-stats b { font-family: var(--display); font-size: 26px; font-weight: 600; }
 /* One-call answers keep their type's shape, and a number follows each from its question to its line of code. */
-.oc-n { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 10px; vertical-align: -3px; font-family: var(--pixel); font-size: 22px; line-height: 1; background: var(--ink); color: var(--paper); }
-.oc-n.x { visibility: hidden; }
-.code .oc-n { background: var(--pink); color: var(--ink); }
-.oc-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-family: var(--mono); font-size: 22px; line-height: 1.3; }
-.oc-a .oc-n { margin-right: 0; }
-.oc-a b { font-weight: 500; color: var(--pink-deep); }
-.oc-bar { position: relative; width: 84px; height: 14px; border: 2px solid var(--ink); background: var(--paper); }
-.oc-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pink-deep); }
-.oc-opts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.oc-opts span { color: var(--mute); }
-.oc-opts b { background: var(--pink); color: var(--ink); padding: 0 6px; }
-.oc-scale { display: flex; gap: 4px; }
-.oc-scale i { width: 16px; height: 16px; border: 2px solid var(--ink); background: var(--paper); }
-.oc-scale i.on { background: var(--pink-deep); }
-.oc .code p.hit { background: rgba(243, 134, 161, 0.22); box-shadow: inset 4px 0 0 var(--pink); }
-.oc-out { margin: 0; font-family: var(--mono); font-size: 20px; line-height: 1.3; color: var(--ink); }
+.ocf { display: block; width: 100%; height: auto; overflow: visible; }
+.ocf-box { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.ocf-box.hit { stroke: var(--pink-deep); stroke-width: 5; }
+.ocf-box.off { stroke: var(--mute); }
+.ocf-jev { fill: var(--pink); stroke: var(--ink); stroke-width: 3; }
+.ocf-code { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 8 8; }
+.ocf-act { fill: var(--ink); }
+.ocf-w { fill: none; stroke: var(--ink); stroke-width: 3; }
+.ocf-h { fill: var(--ink); }
+.ocf-w.j, .ocf-w.hit { stroke: var(--pink-deep); stroke-width: 5; }
+.ocf-h.j, .ocf-h.hit { fill: var(--pink-deep); }
+.ocf-w.off { stroke: var(--mute); }
+.ocf-h.off { fill: var(--mute); }
+.ocf-t { font-family: var(--mono); font-size: 25px; fill: var(--ink); }
+.ocf-t.k { font-family: var(--pixel); font-size: 32px; }
+.ocf-t.s { font-size: 19px; }
+.ocf-t.xs { font-size: 18px; }
+.ocf-t.p { fill: var(--pink-deep); font-size: 22px; }
+.ocf-t.dim { fill: var(--ink-soft); }
+.ocf-t.inv { fill: var(--paper); }
+.ocf-b { font-family: var(--display); font-size: 25px; font-weight: 600; }
+.ocf-rule { stroke: var(--ink); stroke-width: 2; }
+.ocf-bar { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.ocf-fill { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 2; }
+.ocf-pick { fill: var(--pink); }
 .jv-mini .oc .oc-b { opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) { .oc .oc-b { transition: none; } }
 
@@ -1076,11 +1081,6 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 
 /* One call with the three answer types (tools/build_slides.py: one-call). The flow slide's layout, with
    three chips on a small breadboard inside the Jev box and a short policy in code in the last box. */
-.types-flow { align-items: stretch; }
-.types-flow > .arrow { align-self: center; }
-.types-flow .node .q { font-family: var(--mono); font-size: 24px; line-height: 1.4; }
-.types-flow .node .q b { font-weight: 500; color: var(--pink-deep); }
-.types-flow .node.hot { flex: 0.95; align-items: flex-start; }
 .code.mini { padding: 18px 20px; }
 .code.mini p { font-size: 21px; line-height: 1.5; }
 
