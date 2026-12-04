@@ -468,6 +468,9 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rn-sum { margin: 8px 0 0; font-size: 22px; line-height: 1.35; color: var(--ink-soft); }
 .rn-sum b { color: var(--ink); }
 /* Results with learnings: the learnings points are pink squares and ink triangles. */
+.rs-arrow { position: absolute; width: 0; border-left: 4px solid var(--pink-deep); transform: translateX(-2px); transition: opacity 400ms; }
+.rs-arrow::after { content: ""; position: absolute; top: 14px; left: -12px; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 18px solid var(--pink-deep); }
+.rs-arrow span { position: absolute; top: 40%; left: 14px; font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--pink-deep); white-space: nowrap; background: var(--paper); padding: 0 4px; line-height: 1.25; }
 .rs-m.sq.lr { background: var(--pink-deep); }
 .rs-m.tri.lr { border-bottom-color: var(--ink); }
 /* Jev asks, the context shrinks: the full prompt, the question with four answers, the prompt that is left. */

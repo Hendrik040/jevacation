@@ -844,7 +844,7 @@ RESULTS = [
 RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l")}
 
 
-def results_chart(keys="hsot", span=16, gap=True):
+def results_chart(keys="hsot", span=16, gap=True, arrows=()):
     """The chart with the setups in `keys`; the "13% cheaper" bracket only when Jev triage is on it."""
     pts = []
     for k, name, shape, rec, prec, cost, bugs in RESULTS:
@@ -857,6 +857,12 @@ def results_chart(keys="hsot", span=16, gap=True):
                    f'<span class="rs-m {shape}"></span>'
                    f'<span class="rs-l v1 {s1}"><b>{name}</b>{rec}% &middot; {prec:.2f}</span>'
                    f'<span class="rs-l v2 {s2}"><b>{name}</b>{bugs} bugs &middot; ${cost:.2f}</span></div>')
+    # Arrows in the bugs-vs-cost view from a setup to the same setup with learnings, labelled with the gain.
+    at = {k: (cost / 20 * 100, (bugs - 30) / span * 100, bugs, cost) for k, _, _, _, _, cost, bugs in RESULTS}
+    arrow_html = "".join(
+        f'<div class="rs-arrow v2" style="left:{at[b][0]:.2f}%;bottom:{at[a][1]:.2f}%;height:{at[b][1] - at[a][1]:.2f}%">'
+        f'<span>+{at[b][2] - at[a][2]} bugs<br>{"+" if at[b][3] >= at[a][3] else "&minus;"}${abs(at[b][3] - at[a][3]):.2f}</span></div>'
+        for a, b in arrows if a in keys and b in keys)
     step = span // 4
     ticks_x1 = "".join(f'<span style="left:{i * 25}%">{30 + step * i}%</span>' for i in range(5))
     ticks_x2 = "".join(f'<span style="left:{i * 25}%">${5 * i}</span>' for i in range(5))
@@ -869,10 +875,10 @@ def results_chart(keys="hsot", span=16, gap=True):
             f'<p class="rs-ax x v1">Recall: known bugs found (of 100)</p><p class="rs-ax x v2">Review cost for 100 bugs</p>'
             f'<p class="rs-ax y v1">Share of findings that are the known bug</p><p class="rs-ax y v2">Bugs found (of 100)</p>'
             + (f'<div class="rs-gap v2"><span>13% cheaper</span></div>' if "t" in keys and gap else "")
-            + "".join(pts) + '</div>')
+            + arrow_html + "".join(pts) + '</div>')
 
 
-def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1, span=16, gap=True):
+def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1, span=16, gap=True, arrows=()):
     """The results chart as a slide. Its radio group is named after the slide: on the stage every
     slide shares one page, and two slides with one group name would switch each other."""
     tabs = "".join(f'<label class="rs-tab"><input type="radio" name="rs-{sid}" class="v-{n}"{" checked" if n == start else ""}>'
@@ -889,7 +895,7 @@ def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1, span=16, 
 </div>
 <p class="rs-cap v1">{cap1}</p>
 <p class="rs-cap v2">{cap2}</p>
-{results_chart(keys, span, gap)}
+{results_chart(keys, span, gap, arrows)}
 </div>''', notes, foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Code review")
 
 
@@ -1902,7 +1908,7 @@ results_slide(
     "Learnings raise recall: Opus 42 &rarr; 51 of 100, triage 42 &rarr; 48. The share of findings on the known bug goes up too.",
     "At about the same cost: Opus $16.33 &rarr; $16.16, triage $14.15 &rarr; $14.29. Triage with learnings finds 48 for less than Opus alone finds 42.",
     "Back to the chart from the triage slides, now with learnings. First view, precision against recall: Opus with Jev-judged learnings finds 51 of 100 known bugs instead of 42, and Jev triage with learnings 48 instead of 42. The share of findings that are the known bug goes up as well, from 0.45 to 0.48 for Opus. Second view, bugs against cost: the learnings points move straight up. Opus costs 16.16 instead of 16.33, triage 14.29 instead of 14.15. So triage plus learnings finds 48 bugs for less than Opus alone paid for 42. [Caveats if asked: one run per setup, noise about two bugs; the learnings were written by Claude for this test, so this is a best case. Precision is the share of findings that match the one known bug per PR.]",
-    span=24, gap=False)
+    span=24, gap=False, arrows=(("t", "T"), ("o", "O")))
 
 
 # ---------------------------------------------------------------- the context builder, how and results
