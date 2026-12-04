@@ -204,7 +204,10 @@ add("automation", "", f'''
 <h2>Where Is All The Automation?</h2>
 </div>
 <div class="auto-two">
-<div class="stat in" style="animation-delay:0.8s"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
+<div class="wd in" style="animation-delay:0.8s" aria-label="An 8-hour workday drawn as a column; a thin slice at the bottom, 2.1%, is the time saved through GenAI">
+<div class="wd-col"><p class="wd-cap">8-hour workday</p><div class="wd-day"><i class="wd-save"></i></div></div>
+<div class="wd-read"><p class="num">2.1%</p><p class="what">time saved through GenAI out of every workday</p><p class="wd-min">about 10 minutes</p></div>
+</div>
 <div class="stat in" style="animation-delay:1.6s"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
 </div>''',
     "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists, and assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the hours are workers' own estimates.",
@@ -239,13 +242,13 @@ add("you", "", f'''
 # The route of the talk: an 8-bit road that climbs in three steps from the bottom left to the goal at the
 # top right, with two stops on each step. The same map opens every part of the talk, with the stop the
 # talk is arriving at lit pink and the road drawn in ink up to it. Everything is in slide pixels.
-STOPS = [  # (title, hint, x, y): the stop's tile sits on the road at (x, y), its label above it
-    ("Why Jev", "money in, automation missing", 160, 830),
-    ("What Jev is", "a judgment chip, logic in code", 450, 830),
-    ("One real agent", "code review with Jev", 740, 630),
-    ("One chain, live", "chain, security, demo", 1000, 630),
-    ("Warnings", "when not to use it", 1290, 430),
-    ("One real story", "CodeRabbit", 1540, 430),
+STOPS = [  # (title, x, y): the stop's tile sits on the road at (x, y), its label above it
+    ("Why Jev", 160, 830),
+    ("What Jev", 450, 830),
+    ("Practical Jev", 740, 630),
+    ("Dreamer Jev", 1000, 630),
+    ("Warnings", 1290, 430),
+    ("Learnings", 1540, 430),
 ]
 ROAD = [(0, 830), (600, 830), (600, 630), (1160, 630), (1160, 430), (1700, 430)]  # corners, left to right
 GOAL = (1752, 430)
@@ -274,14 +277,13 @@ def road_length_to(x, y):
     raise ValueError(f"({x}, {y}) is not on the road")
 
 
-def route_map(here, plain=()):
+def route_map(here):
     """The map with stop `here` (1 to 6) lit. Stops before it are passed, stops after it still ahead.
-    Stops named in `plain` show their title only, without the hint under it.
     The ink part of the road grows from the stop before to this one when the slide comes up."""
     path = "M " + " L ".join(f"{x} {y}" for x, y in ROAD)
     hill = ", ".join(f"{x}px {y}px" for x, y in [(0, 1080), *ROAD, (1920, 430), (1920, 1080)])
-    reached = road_length_to(*STOPS[here - 1][2:])
-    grown = reached - (road_length_to(*STOPS[here - 2][2:]) if here > 1 else 0)
+    reached = road_length_to(*STOPS[here - 1][1:])
+    grown = reached - (road_length_to(*STOPS[here - 2][1:]) if here > 1 else 0)
     art = (f'<div class="route-glow" style="clip-path:polygon({stepped_half_circle(*SUN, 190)})"></div>'
            f'<div class="route-sun" style="clip-path:polygon({stepped_half_circle(*SUN, 130)})"></div>'
            f'<div class="route-hill" style="clip-path:polygon({hill})"></div>'
@@ -291,32 +293,29 @@ def route_map(here, plain=()):
            f'<path class="route-lane" d="{path}"/>'
            '</svg>')
     tiles = []
-    for n, (title, hint, x, y) in enumerate(STOPS, start=1):
+    for n, (title, x, y) in enumerate(STOPS, start=1):
         state = "passed" if n < here else "here" if n == here else "ahead"
         pin = '<span class="route-pin">you are here</span>' if n == here else ""
         tiles.append(f'<div class="route-stop {state} in" style="left:{x}px;top:{y}px;--i:{n}">'
-                     f'<div class="route-label">{pin}<span class="chip">{title}</span><span class="route-hint">{"" if n in plain else hint}</span></div>'
+                     f'<div class="route-label">{pin}<span class="chip">{title}</span></div>'
                      f'<span class="route-tile">{n}</span></div>')
     goal = (f'<div class="route-goal in" style="left:{GOAL[0]}px;top:{GOAL[1]}px;--i:7">'
-            '<span class="route-flag"></span><span class="route-goal-name">Your one decision</span></div>')
+            '<span class="route-flag"></span><span class="route-goal-name">Yay</span></div>')
     return f'<div class="route">{art}{"".join(tiles)}{goal}</div>'
 
 
-def route(sid, here, title, notes, foot_r, agenda=False):
-    """A slide with the map and stop `here` lit, opening that part of the talk."""
-    # The agenda (the first map, right after the cover) carries no label and no footer, and its first
-    # two stops show their titles only; the later maps keep "Stop N of 6".
-    label = "" if agenda else f'<p class="label">Stop {here} of 6</p>\n'
+def route(sid, here, notes):
+    """A slide with the map and stop `here` lit, opening that part of the talk. Every copy shows the same
+    thing: the headline, the six stops and the goal, with no stop label, hints or footer."""
     add(sid, "", f'''
 <div class="head">
-{label}<h2>{title}</h2>
+<h2>Our Journey today.</h2>
 </div>
-{route_map(here, plain=(1, 2) if agenda else ())}''', notes, foot_l="" if agenda else "Judgment As A Primitive", foot_r="" if agenda else foot_r)
+{route_map(here)}''', notes, foot_l="", foot_r="")
 
 
-route("map", 1, "Six Stops, One Destination",
-      "The agenda, right after the cover: the route of the talk as a road. We start at stop one, why Jev: the money arrived, the automation did not. Stop two is what Jev is, in one call. Then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
-      "Opening", agenda=True)
+route("map", 1,
+      "The agenda, right after the cover: the route of the talk as a road. We start at stop one, why Jev: the money arrived, the automation did not. Stop two is what Jev is, in one call. Then practical Jev, a code reviewer with Jev inside, dreamer Jev, where it could go, the warnings and the learnings, and the road ends at the flag. The same map comes back at the start of each part, with the stop we are arriving at lit.")
 
 # ---------------------------------------------------------------- what Jev is
 # A decision opened up is wiring: inputs on the left, judgment chips (Jev, pink) and plain logic (code,
@@ -771,9 +770,8 @@ add("split", "", f'''
 
 # ---------------------------------------------------------------- examples
 section("Code review")
-route("route-3", 3, "One Real Agent: Code Review",
-      "Back on the map. The paradigm is done; stop three is one real agent: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.",
-      "Code review")
+route("route-3", 3,
+      "Back on the map. The paradigm is done; stop three is practical Jev: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.")
 
 # Why the code-review example: an abstract pull request with one inline review comment on the
 # left, the three problems that make code review a good home for Jev on the right. The comment is
@@ -1297,9 +1295,8 @@ example("ex-breakdown", 7, "Breaking it down", "One Fuzzy Question Becomes Four 
 
 # ---------------------------------------------------------------- together
 section("Putting it together")
-route("route-4", 4, "One Chain, Running Live",
-      "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
-      "Putting it together")
+route("route-4", 4,
+      "Back on the map. Stop four, dreamer Jev, puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.")
 add("chain", "", f'''
 <div class="head">
 <p class="label">Putting it together</p>
@@ -1725,9 +1722,8 @@ add("demo", "dark", f'''
 
 # ---------------------------------------------------------------- warnings
 section("Warnings")
-route("route-5", 5, "Where Not To Use It",
-      "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
-      "Warnings")
+route("route-5", 5,
+      "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.")
 def rows(items):
     return '<div class="rows">' + "".join(
         f'<div class="row in" style="--i:{i}"><p class="n">{i+1}</p><h3>{h}</h3><div><p>{p}</p><p class="fix">{f}</p></div></div>'
@@ -1933,9 +1929,8 @@ add("measure", "", '''
 
 # ---------------------------------------------------------------- closer
 section("Closer")
-route("route-6", 6, "The Last Stop Is A Story",
-      "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
-      "Closer")
+route("route-6", 6,
+      "Back on the map. Last stop, the learnings: one real story, and after it the road ends at the flag.")
 add("coderabbit", "", f'''
 <div class="split">
 <div class="col">

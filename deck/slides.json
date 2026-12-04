@@ -27,10 +27,10 @@
   },
   {
    "id": "map",
-   "title": "Six Stops, One Destination",
+   "title": "Our Journey today.",
    "section": "Opening",
-   "text": "Six Stops, One Destination you are here Why Jev 1 What Jev is 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "The agenda, right after the cover: the route of the talk as a road. We start at stop one, why Jev: the money arrived, the automation did not. Stop two is what Jev is, in one call. Then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+   "text": "Our Journey today. you are here Why Jev 1 What Jev 2 Practical Jev 3 Dreamer Jev 4 Warnings 5 Learnings 6 Yay",
+   "notes": "The agenda, right after the cover: the route of the talk as a road. We start at stop one, why Jev: the money arrived, the automation did not. Stop two is what Jev is, in one call. Then practical Jev, a code reviewer with Jev inside, dreamer Jev, where it could go, the warnings and the learnings, and the road ends at the flag. The same map comes back at the start of each part, with the stop we are arriving at lit.",
    "index": 1
   },
   {
@@ -53,7 +53,7 @@
    "id": "automation",
    "title": "Where Is All The Automation?",
    "section": "Opening",
-   "text": "Why Jev Where Is All The Automation? 2.1% of US work hours saved by AI. A person still sits in every loop. 6% of 28,675 new n8n workflows have an LLM step. 73% have a code step.",
+   "text": "Why Jev Where Is All The Automation? 8-hour workday 2.1% time saved through GenAI out of every workday about 10 minutes 6% of 28,675 new n8n workflows have an LLM step. 73% have a code step.",
    "notes": "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists, and assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the hours are workers' own estimates.",
    "index": 4
   },
@@ -163,10 +163,10 @@
   },
   {
    "id": "route-3",
-   "title": "One Real Agent: Code Review",
+   "title": "Our Journey today.",
    "section": "Code review",
-   "text": "Stop 3 of 6 One Real Agent: Code Review Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 you are here One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "Back on the map. The paradigm is done; stop three is one real agent: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.",
+   "text": "Our Journey today. Why Jev 1 What Jev 2 you are here Practical Jev 3 Dreamer Jev 4 Warnings 5 Learnings 6 Yay",
+   "notes": "Back on the map. The paradigm is done; stop three is practical Jev: a code reviewer with Jev inside, and how well it does. Keep it to one sentence and move on.",
    "index": 18
   },
   {
@@ -419,10 +419,10 @@
   },
   {
    "id": "route-4",
-   "title": "One Chain, Running Live",
+   "title": "Our Journey today.",
    "section": "Putting it together",
-   "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
-   "notes": "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
+   "text": "Our Journey today. Why Jev 1 What Jev 2 Practical Jev 3 you are here Dreamer Jev 4 Warnings 5 Learnings 6 Yay",
+   "notes": "Back on the map. Stop four, dreamer Jev, puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
    "index": 50
   },
   {
@@ -539,9 +539,9 @@
   },
   {
    "id": "route-5",
-   "title": "Where Not To Use It",
+   "title": "Our Journey today.",
    "section": "Warnings",
-   "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
+   "text": "Our Journey today. Why Jev 1 What Jev 2 Practical Jev 3 Dreamer Jev 4 you are here Warnings 5 Learnings 6 Yay",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
    "index": 65
   },
@@ -587,10 +587,10 @@
   },
   {
    "id": "route-6",
-   "title": "The Last Stop Is A Story",
+   "title": "Our Journey today.",
    "section": "Closer",
-   "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
-   "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
+   "text": "Our Journey today. Why Jev 1 What Jev 2 Practical Jev 3 Dreamer Jev 4 Warnings 5 you are here Learnings 6 Yay",
+   "notes": "Back on the map. Last stop, the learnings: one real story, and after it the road ends at the flag.",
    "index": 71
   },
   {
