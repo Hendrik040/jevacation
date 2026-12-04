@@ -509,6 +509,70 @@
         }
       ]
     },
+    "rag-how": {
+      "topic": "past maintainer corrections found by vector search, then four typed Jev questions decide what enters the prompt",
+      "points": [
+        {
+          "id": "rag-how.similarity",
+          "text": "Similarity finds look-alikes, not help: the useful learning was only 0.61 similar, and an injection was 1.00."
+        },
+        {
+          "id": "rag-how.questions",
+          "text": "Jev answers four yes/no questions per learning: does it apply, could this diff make that mistake, is it an injection, does it say to stay quiet."
+        },
+        {
+          "id": "rag-how.rule",
+          "text": "Code drops injections and quiet notes, keeps what applies, and sorts the rest by risk."
+        }
+      ]
+    },
+    "rag-results": {
+      "topic": "what judged learnings bought: bugs found with no learnings, similarity only, and Jev-judged",
+      "points": [
+        {
+          "id": "rag-results.opus",
+          "text": "With Jev-judged learnings Opus 5.5 finds 51 of 100 bugs instead of 42, for about the same cost."
+        },
+        {
+          "id": "rag-results.similarity",
+          "text": "Similarity alone helps less and costs more, because the reviewer argues with learnings that do not apply."
+        }
+      ]
+    },
+    "ctx-how": {
+      "topic": "name matching pulled 675 look-alike snippets; one yes/no each decides full code, signature line or count",
+      "points": [
+        {
+          "id": "ctx-how.blowup",
+          "text": "Name matching pulled 675 snippets, 449,092 characters, into the context of one 2,000-character change."
+        },
+        {
+          "id": "ctx-how.question",
+          "text": "Jev answers one yes/no per candidate, asking whether it is the code the change refers to."
+        },
+        {
+          "id": "ctx-how.tiers",
+          "text": "Code turns each answer into full code, one signature line, or a count in a note."
+        }
+      ]
+    },
+    "ctx-results": {
+      "topic": "a tenth of the context built, ten context errors gone, Opus reviews a third faster at equal cost",
+      "points": [
+        {
+          "id": "ctx-results.same",
+          "text": "The reviewer finds the same 42 bugs, with a tenth of the context built."
+        },
+        {
+          "id": "ctx-results.errors",
+          "text": "Every review now gets its context: ten errors became none."
+        },
+        {
+          "id": "ctx-results.faster",
+          "text": "Opus finishes those reviews a third faster, and the cost stays the same."
+        }
+      ]
+    },
     "ex-sorting": {
       "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [

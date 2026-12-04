@@ -251,6 +251,41 @@
       ]
     },
     {
+      "slide": "rag-how",
+      "say": [
+        "How we did it: the learnings.",
+        "Similarity finds look-alikes, not help: the useful learning is only 0.61 similar, the injection 1.00.",
+        "Jev answers four yes or no questions about each learning.",
+        "Code drops injections and quiet notes, and sorts the rest by risk."
+      ]
+    },
+    {
+      "slide": "rag-results",
+      "say": [
+        "What the learnings bought.",
+        "With Jev-judged learnings Opus finds 51 of 100 bugs instead of 42, for about the same cost.",
+        "Similarity alone helps less and costs more."
+      ]
+    },
+    {
+      "slide": "ctx-how",
+      "say": [
+        "How we did it: the context.",
+        "Name matching pulled 675 snippets of look-alike code into one review.",
+        "Jev answers one yes or no per snippet: is this the code the change refers to?",
+        "Code turns each answer into full code, a signature line, or a count."
+      ]
+    },
+    {
+      "slide": "ctx-results",
+      "say": [
+        "What the context builder bought.",
+        "The same 42 bugs found, with a tenth of the context built.",
+        "Ten reviews used to get no context at all; now none do.",
+        "And Opus finishes those reviews a third faster, at the same cost."
+      ]
+    },
+    {
       "slide": "ex-sorting",
       "say": [
         "Thought example one is sorting.",
