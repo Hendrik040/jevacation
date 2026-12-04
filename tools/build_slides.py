@@ -301,12 +301,13 @@ def route_map(here):
 
 def route(sid, here, title, notes, foot_r):
     """A slide with the map and stop `here` lit, opening that part of the talk."""
+    # The first map (stop 2) carries no label and no footer; the later ones keep "Stop N of 6".
+    label = "" if here == 2 else f'<p class="label">Stop {here} of 6</p>\n'
     add(sid, "", f'''
 <div class="head">
-<p class="label">{"The route" if here == 2 else f"Stop {here} of 6"}</p>
-<h2>{title}</h2>
+{label}<h2>{title}</h2>
 </div>
-{route_map(here)}''', notes, foot_r=foot_r)
+{route_map(here)}''', notes, foot_l="" if here == 2 else "Judgment As A Primitive", foot_r="" if here == 2 else foot_r)
 
 
 route("map", 2, "Six Stops, One Destination",
