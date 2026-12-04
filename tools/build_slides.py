@@ -924,6 +924,32 @@ def pr_arrives():
             '</div>')
 
 
+def review_loop():
+    """The review as an orbit, after the harness map: the model in the middle, a packet going think, tool,
+    result around it, the tools circling outside, and a turn counter that keeps climbing."""
+    stations = "".join(f'<span class="lo-st s{k}">{name}</span>' for k, name in enumerate(("think", "tool", "result"), 1))
+    tools = "".join(f'<span class="lo-tool" style="--a:{a}deg"><b>{name}</b></span>'
+                    for a, name in ((45, "read"), (135, "grep"), (225, "AST"), (315, "bash")))
+    return ('<div class="lo"><i class="lo-ring out"></i><i class="lo-ring in"></i>'
+            f'<div class="lo-orbit">{tools}</div><div class="lo-arm"><i></i></div>{stations}'
+            '<div class="lo-core"><span>Model</span></div></div>')
+
+
+def review_posted():
+    """The review lands, after the one on the Why Code Review slide (thefuck#1), smaller: the changed
+    line, the inline comment dropping under it, then the summary that goes with it."""
+    return ('<div class="po">'
+            '<div class="po-diff"><p class="po-file">thefuck/rules/pip_unknown_command.py</p>'
+            '<span class="rw-bar" style="width:46%"></span>'
+            '<span class="rw-line add">+ broken_cmd = re.findall(r\'ERROR: unknown command "([a-z]+)"\', ...)</span>'
+            '<div class="rw-comment"><span class="chip">review</span>'
+            '<p><b>[a-z]+</b> misses command names with capitals, digits or dashes, so this rule crashes on them.</p></div>'
+            '<span class="rw-bar tail" style="width:34%"></span></div>'
+            '<div class="po-sum"><p class="k">one GitHub review</p><p class="n">1 inline comment</p>'
+            '<p class="n">+ a summary</p><span class="po-stamp">posted</span></div>'
+            '</div>')
+
+
 def pipeline():
     """Six step tiles in a row, then the panel of the step that is picked. A Jev step shows its logic
     blocks; the others say in words who decides."""
@@ -940,6 +966,12 @@ def pipeline():
             panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pl_board(n)}</div>'
         elif n == "1":
             panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pr_arrives()}</div>'
+        elif n == "6":
+            panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{review_posted()}</div>'
+        elif n == "5":
+            panels += (f'<div class="pl-panel pl-loop pl-p-{n}">{head}{review_loop()}<div class="lo-side pl-in" style="--t:0.25s">'
+                       '<p class="k">turn</p><p class="lo-turn" aria-hidden="true"></p>'
+                       '<p class="d">stops at submit_findings,<br>or after 100 turns</p></div></div>')
         else:
             panels += (f'<div class="pl-panel pl-p-{n}">{head}<div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
                        f'<span class="chip">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>')
