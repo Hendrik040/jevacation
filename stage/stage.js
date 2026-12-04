@@ -19,6 +19,7 @@ import { createTray, parseSection } from "./ui-tray.js";
 import { createLiveWindows } from "./ui-live.js";
 import { connect, socketUrl } from "./ui-socket.js";
 import { createSpeech, speechOptions } from "./ui-speech.js";
+import { applyEdits, editsOf, fetchEdits } from "./edits.js";
 import { audienceAllows, isAudience, openAudience } from "./ui-audience.js";
 
 /** The size every slide is designed at. */
@@ -292,6 +293,8 @@ async function loadDeck() {
     await settled(css, 4000);
   }
 
+  // Text typed onto the slides on the review page (deck/edits.json) is shown here as well.
+  const edits = await fetchEdits();
   const ids = [];
   slidesBox.replaceChildren();
   for (const slide of deck.slides) {
@@ -302,6 +305,7 @@ async function loadDeck() {
       continue;
     }
     section.id = id;
+    applyEdits(section, editsOf(edits, id));
     slidesBox.append(section);
     ids.push(id);
   }

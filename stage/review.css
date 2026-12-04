@@ -50,6 +50,9 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 /* The Play tool: clicks reach the slide itself (tabs, steps, charts) and the drawing layer steps aside. */
 body[data-tool="play"] .frame iframe { pointer-events: auto; }
 body[data-tool="play"] .frame svg { pointer-events: none; }
+/* The Edit tool: the slide's own text takes the clicks and the typing. */
+body[data-tool="edit"] .frame iframe { pointer-events: auto; }
+body[data-tool="edit"] .frame svg { pointer-events: none; }
 
 /* ------------------------------------------------------------------ the slide */
 main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
@@ -103,11 +106,12 @@ body[data-tool="text"] .frame svg { cursor: text; }
 .notes { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: #161616; border-left: 1px solid #2C2C2C; overflow-y: auto; }
 .notes h2 { font: 600 13px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--pink); }
 .banner { background: #3A2A00; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; padding: 8px 10px; }
-#notes-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-#notes-list li { background: #1F1F1F; border: 1px solid #2E2E2E; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+#notes-list, #edits-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#notes-list li, #edits-list li { background: #1F1F1F; border: 1px solid #2E2E2E; border-radius: 6px; padding: 8px 10px; cursor: pointer; }
+#edits-list li { cursor: default; }
 #notes-list li:hover, #notes-list li.hot { border-color: var(--pink); }
 #notes-list li.done { opacity: 0.55; }
-#notes-list li.unsaved { border-color: var(--warn); }
+#notes-list li.unsaved, #edits-list li.unsaved { border-color: var(--warn); }
 .note-head { display: flex; gap: 8px; align-items: baseline; font: 12px var(--mono); color: var(--mute); }
 .note-head .n { color: var(--pink); font-weight: 600; }
 .note-head .grow { flex: 1; }

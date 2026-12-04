@@ -6,7 +6,8 @@
 <title>Review</title>
 <!--
   The review page: page through the real slides, pin comments, draw on them, ask for a text
-  change or comment on a slide as a whole. Every note is saved at once to review/notes.json
+  change, comment on a slide as a whole, or type straight into the slide's text (the Edit tool,
+  saved to deck/edits.json through /api/review/edits). Every note is saved at once to review/notes.json
   through /api/review/notes (director/review.py), where Claude reads it and answers.
 
   The slide is drawn in an iframe of this origin, so the deck's global selectors (section, h1,
@@ -29,6 +30,7 @@
     <button type="button" data-tool="text" title="Ask for a text change (3)">3 Text</button>
     <button type="button" data-tool="slide" title="Comment on the whole slide (4)">4 Slide note</button>
     <button type="button" data-tool="play" title="Click through the slide and play its animations (5)">5 Play</button>
+    <button type="button" data-tool="edit" title="Click any text on the slide and type. Saved at once, no model needed (6)">6 Edit text</button>
   </div>
   <button type="button" id="cut" class="cut" title="Cut this slide from this version (X)">✂ Cut</button>
   <label class="show-done"><input type="checkbox" id="show-done"> Show done</label>
@@ -56,12 +58,14 @@
     <div id="banner" class="banner" hidden></div>
     <h2 id="notes-title">Notes</h2>
     <ol id="notes-list"></ol>
+    <h2 id="edits-title">Text edits</h2>
+    <ol id="edits-list"></ol>
     <form id="slide-note" class="slide-note">
       <label for="slide-note-text">Note on the whole slide</label>
       <textarea id="slide-note-text" rows="3" placeholder="Anything about this slide…"></textarea>
       <button type="submit">Add note</button>
     </form>
-    <p class="hint">Saved to review/notes.json. Arrows walk each slide's clicks, then change the slide; a note remembers its click. 1 to 4 pick a tool, 5 plays the slide (click through it), X cuts the slide from this version, P presents this version from this slide, Escape cancels.</p>
+    <p class="hint">Saved to review/notes.json. Arrows walk each slide's clicks, then change the slide; a note remembers its click. 1 to 4 pick a tool, 5 plays the slide (click through it), 6 edits text: click any text and type, Enter keeps it, Escape puts it back, Shift+Enter breaks the line; edits are saved to deck/edits.json. X cuts the slide from this version, P presents this version from this slide, Escape cancels.</p>
   </aside>
 </main>
 <noscript>This page needs JavaScript.</noscript>

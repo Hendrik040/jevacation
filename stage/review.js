@@ -5,6 +5,11 @@
  *   Pen         draw by hand; a comment is optional
  *   Text        click a piece of text, type what it should say
  *   Slide note  a comment on the slide as a whole
+ *   Edit        click a piece of text on the slide and type: the text itself changes, at once
+ *
+ * An edit is not a note for someone else to act on. It is kept in deck/edits.json through
+ * /api/review/edits (director/edits.py, stage/edits.js) and put onto the slide every time the
+ * slide is drawn, here and on the stage, so it survives a rebuild of the deck and needs no model.
  *
  * Versions: the list at the far left picks the version of the deck. Version 1 is the whole deck.
  * A later version is the whole deck minus the slides cut from it with the Cut button (X), and is
@@ -22,11 +27,14 @@
  * styles and the deck's never meet. Every coordinate is in the 1920 by 1080 slide frame.
  */
 import { FRAME, boxOf, capStroke, clip, cssPath, cutsOf, keepOnLeave, newNote, overlaps, slideCounts, toFrame, unsavedWork, versionLabel, versionNumbers } from "./review-core.js";
+import { applyEdits, cleanHtml, editsOf, findByPath } from "./edits.js";
 import { parseSection } from "./ui-tray.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const KIND_LABEL = { pin: "pin", stroke: "drawing", text: "text change", slide: "slide note" };
-const TOOLS = ["pin", "pen", "text", "slide", "play"];
+const TOOLS = ["pin", "pen", "text", "slide", "play", "edit"];
+/** What typing never reaches into: controls, pictures, and anything a click-through is wired to. */
+const NO_EDIT = "input, svg, iframe, img, label, button, select, textarea, video, canvas, [id]";
 const MAX_UNDER = 5;
 
 const $ = (id) => document.getElementById(id);
@@ -55,7 +63,19 @@ const ui = {
   version: $("version"),
   cut: $("cut"),
   cutMark: $("cut-mark"),
+  editsTitle: $("edits-title"),
+  edits: $("edits-list"),
 };
+
+/** The tool that was in use the last time, so a reload in the middle of editing goes on editing. */
+function rememberedTool() {
+  try {
+    const tool = localStorage.getItem("review-tool");
+    return tool === "edit" || tool === "pin" ? tool : "pin";
+  } catch {
+    return "pin";
+  }
+}
 
 const state = {
   ids: [],
@@ -63,7 +83,7 @@ const state = {
   slide: "",
   notes: [],
   unsaved: [],
-  tool: "pin",
+  tool: rememberedTool(),
   showDone: false,
   loadError: "",
   notesError: "",
@@ -76,9 +96,15 @@ const state = {
   version: Number(new URLSearchParams(location.search).get("v")) || 1,
   versionsError: "",
   click: 0, // how many of the slide's own clicks (steps, nodes, views, reveals) are taken
+  edits: [], // every text edit of the deck (deck/edits.json)
+  stale: new Set(), // ids of edits that could not be put onto their slide: its text was rebuilt
+  editsError: "",
+  editing: null, // {slide, element, start, popup}: the element being typed in, and its HTML before
 };
 
 let idoc = null; // the iframe's document
+/** Every slide's section as it was built, before any edit: what an edit is measured against. */
+const pristine = new Map();
 
 // ------------------------------------------------------------------ the server
 
@@ -151,6 +177,217 @@ async function change(op) {
   } catch (error) {
     state.notesError = error instanceof Error ? error.message : String(error);
   }
+  render();
+}
+
+// ------------------------------------------------------------------ text edits
+
+async function editCall(op) {
+  const options = op
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(op) }
+    : { cache: "no-store" };
+  let response;
+  try {
+    response = await fetch("/api/review/edits", options);
+  } catch {
+    throw new Error("The server could not be reached. Is director serve still running?");
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) throw new Error(body?.error || `The server answered ${response.status}.`);
+  return body;
+}
+
+/** Note which of a slide's edits could not be applied. */
+function setStale(slide, staleIds) {
+  for (const edit of state.edits) if (edit.slide === slide) state.stale.delete(edit.id);
+  for (const id of staleIds) state.stale.add(id);
+}
+
+/** Draw a slide again from how it was built, with the edits there are now. */
+function rebuildSection(id) {
+  const old = sectionOf(id);
+  const clean = pristine.get(id);
+  if (!old || !clean || !idoc) return;
+  const fresh = idoc.importNode(clean, true);
+  setStale(id, applyEdits(fresh, editsOf(state.edits, id), idoc).stale);
+  old.replaceWith(fresh);
+  state.hover = null;
+  if (id === state.slide) {
+    fresh.classList.add("jv-on");
+    settle();
+    setClick(state.click);
+  }
+}
+
+/** Entrance animations are shown finished; looping ones keep going. */
+function settle() {
+  if (!idoc) return;
+  for (const animation of idoc.getAnimations()) {
+    const end = animation.effect?.getComputedTiming().endTime;
+    if (Number.isFinite(end)) animation.finish();
+  }
+}
+
+/** The element a click in the Edit tool would type into: the block of text under it, or null. */
+function editTarget(node) {
+  const section = sectionOf(state.slide);
+  let element = node?.nodeType === 3 ? node.parentElement : node;
+  if (!section || !element || element === section || !section.contains(element)) return null;
+  // In a drawing a piece of text is one <text> or <tspan>; it is edited in the box, not in place.
+  if (element.namespaceURI === SVG) return ownText(element) && element.children.length === 0 ? element : null;
+  if (!ownText(element)) return null;
+  const view = idoc.defaultView;
+  // A bold word or a number inside a sentence: the whole sentence is what gets edited.
+  while (
+    element.parentElement && element.parentElement !== section
+    && view.getComputedStyle(element).display === "inline" && !element.parentElement.querySelector(NO_EDIT)
+  ) element = element.parentElement;
+  return element.closest("button, select, textarea") ? null : element;
+}
+
+/**
+ * The text a click at a point of the slide would type into. Some slides lay an invisible layer
+ * over themselves that takes the click (a reveal, a "next step"); the text under it is still found.
+ */
+function editTargetAt(x, y) {
+  for (const element of idoc.elementsFromPoint(x, y)) {
+    const target = editTarget(element);
+    if (target) return target;
+  }
+  return null;
+}
+
+/** The controls and pictures inside an element, as text: typing may change the words, never these. */
+function fixtures(element) {
+  return [...element.querySelectorAll(NO_EDIT)].map((node) => node.outerHTML).join("\n");
+}
+
+function onEditBlur() {
+  finishEdit();
+}
+
+/** Start typing in an element of the slide. In a drawing, the text opens in the box instead. */
+function startEdit(element, event) {
+  state.hover = null;
+  if (element.namespaceURI === SVG) {
+    const rect = ui.ink.getBoundingClientRect();
+    const at = { clientX: rect.left + (event.clientX / FRAME.w) * rect.width, clientY: rect.top + (event.clientY / FRAME.h) * rect.height };
+    state.editing = { slide: state.slide, element, start: element.innerHTML, popup: true };
+    openEditor({ kind: "edit" }, at, "Edit this text", element.textContent);
+    return;
+  }
+  // A layer that lies over the text (a reveal, a "next step") lets the mouse through while typing,
+  // so the caret can be placed and words selected. It takes its clicks again afterwards.
+  const lifted = [];
+  for (const over of idoc.elementsFromPoint(event.clientX, event.clientY)) {
+    if (over === element || element.contains(over)) break;
+    if (over.contains(element)) continue;
+    lifted.push([over, over.getAttribute("style")]);
+    over.style.pointerEvents = "none";
+  }
+  state.editing = { slide: state.slide, element, start: element.innerHTML, fixed: fixtures(element), lifted, popup: false };
+  element.setAttribute("data-jv-editing", "");
+  element.contentEditable = "plaintext-only";
+  if (element.contentEditable !== "plaintext-only") element.contentEditable = "true";
+  element.addEventListener("blur", onEditBlur);
+  element.focus();
+  const range = idoc.caretRangeFromPoint?.(event.clientX, event.clientY);
+  if (range && element.contains(range.startContainer)) {
+    const selection = idoc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  render();
+}
+
+function stopTyping({ element, lifted = [] }) {
+  element.removeEventListener("blur", onEditBlur);
+  element.removeAttribute("contenteditable");
+  element.removeAttribute("data-jv-editing");
+  for (const [over, style] of lifted) {
+    if (style === null) over.removeAttribute("style");
+    else over.setAttribute("style", style);
+  }
+}
+
+/** Done typing: keep what the element reads now. */
+function finishEdit() {
+  const editing = state.editing;
+  if (!editing || editing.popup) return Promise.resolve();
+  state.editing = null;
+  stopTyping(editing);
+  // An emptied element is left with a lone line break by the browser.
+  if (editing.element.innerHTML === "<br>") editing.element.innerHTML = "";
+  if (fixtures(editing.element) !== editing.fixed) {
+    // A checkbox, a tab or a picture inside the text was deleted or changed along with the words.
+    editing.element.innerHTML = editing.start;
+    state.editsError = "That edit would have removed a control or a picture of the slide, so the text is back as it was. Edit only the words.";
+    render();
+    return Promise.resolve();
+  }
+  return commitEdit(editing);
+}
+
+/** Escape: the element reads again what it read before the typing. */
+function cancelEdit() {
+  const editing = state.editing;
+  if (!editing) return;
+  state.editing = null;
+  if (editing.popup) return;
+  stopTyping(editing);
+  editing.element.innerHTML = editing.start;
+  render();
+}
+
+/** Save what an element reads now as its edit. Typing inside an edited element changes that element's edit. */
+async function commitEdit({ slide, element, start }) {
+  const section = sectionOf(slide);
+  if (!section || !section.contains(element) || element.innerHTML === start) return render();
+  let target = element;
+  let path = pathOf(element);
+  try {
+    // An edit that no longer fits its slide gives way to the new one.
+    for (const edit of state.edits) {
+      if (edit.slide === slide && state.stale.has(edit.id) && (edit.path === path || path.startsWith(`${edit.path} > `))) {
+        state.edits = (await editCall({ op: "delete", id: edit.id })).edits;
+      }
+    }
+    const outer = editsOf(state.edits, slide).find((edit) => path.startsWith(`${edit.path} > `));
+    let before;
+    if (outer && findByPath(section, outer.path)) {
+      target = findByPath(section, outer.path);
+      path = outer.path;
+      before = outer.before;
+    } else {
+      const own = state.edits.find((edit) => edit.slide === slide && edit.path === path);
+      before = own ? own.before : findByPath(pristine.get(slide), path)?.innerHTML ?? start;
+    }
+    const body = await editCall({ op: "set", slide, path, before, html: cleanHtml(target.innerHTML, idoc) });
+    state.edits = body.edits;
+    state.editsError = "";
+  } catch (error) {
+    // Nothing half-saved stays on screen: the slide is drawn again from what is on disk.
+    state.editsError = `The edit was not saved: ${error instanceof Error ? error.message : error}`;
+    rebuildSection(slide);
+  }
+  render();
+}
+
+/** Put one edited element back as it was built. */
+async function revertEdit(edit) {
+  try {
+    state.edits = (await editCall({ op: "delete", id: edit.id })).edits;
+    state.stale.delete(edit.id);
+    state.editsError = "";
+  } catch (error) {
+    state.editsError = `The edit could not be removed: ${error instanceof Error ? error.message : error}`;
+  }
+  rebuildSection(edit.slide);
   render();
 }
 
@@ -286,13 +523,18 @@ async function loadDeck() {
     render();
     return;
   }
+  try {
+    state.edits = (await editCall(null)).edits;
+  } catch (error) {
+    state.editsError = `The text edits could not be read: ${error instanceof Error ? error.message : error}`;
+  }
   if (deck.title) document.title = `Review · ${deck.title}`;
   const links = [
     '<link rel="stylesheet" href="/stage/stage.css">',
     ...(Array.isArray(deck.fonts) ? deck.fonts : []).map((href) => `<link rel="stylesheet" href="${attr(href)}">`),
     deck.css ? `<link rel="stylesheet" href="${attr(deck.css)}">` : "",
   ].join("");
-  await frameLoaded(ui.iframe, `<!doctype html><html><head><meta charset="utf-8">${links}</head><body><div class="jv-slides"></div></body></html>`);
+  await frameLoaded(ui.iframe, `<!doctype html><html><head><meta charset="utf-8">${links}<style>[data-jv-editing]{outline:4px solid #E8608A;outline-offset:6px;cursor:text;min-width:24px;animation:none!important;transition:none!important}</style></head><body><div class="jv-slides"></div></body></html>`);
   idoc = ui.iframe.contentDocument;
   // With the Play tool a click puts the focus inside the slide. The page's keys (arrows, tools,
   // cut, present) still work from there, except on the slide's own controls, where arrows step
@@ -305,7 +547,48 @@ async function loadDeck() {
       render();
     }
   });
+  // The Edit tool: a click on a piece of text makes it typeable; a click elsewhere ends the typing.
+  idoc.addEventListener("mousemove", (event) => {
+    if (state.tool !== "edit" || state.editing) return;
+    const target = editTargetAt(event.clientX, event.clientY);
+    if (target !== state.hover) {
+      state.hover = target;
+      drawMarks();
+    }
+  });
+  idoc.addEventListener("mousedown", (event) => {
+    if (state.tool !== "edit") return;
+    // Inside the element being typed in, the press places the caret. Anywhere else it must not
+    // move the focus, select text or drag.
+    if (state.editing && !state.editing.popup && state.editing.element.contains(event.target)) return;
+    event.preventDefault();
+  }, true);
+  idoc.addEventListener("click", (event) => {
+    if (state.tool !== "edit") return;
+    if (state.editing && !state.editing.popup && state.editing.element.contains(event.target)) return;
+    // The slide's own tabs and steps do not react while its text is edited.
+    event.preventDefault();
+    event.stopPropagation();
+    const target = editTargetAt(event.clientX, event.clientY);
+    leaveEditor();
+    finishEdit();
+    if (target) startEdit(target, event);
+  }, true);
   idoc.addEventListener("keydown", (event) => {
+    if (state.editing && !state.editing.popup) {
+      // Typing stays in the slide: Enter keeps the text, Escape puts it back, Shift+Enter breaks the line.
+      if (event.key === "Enter" && event.shiftKey) {
+        event.preventDefault();
+        idoc.execCommand("insertLineBreak");
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        finishEdit();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        cancelEdit();
+      }
+      return;
+    }
     if (event.target instanceof idoc.defaultView.HTMLInputElement) return;
     document.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey }));
   });
@@ -315,6 +598,8 @@ async function loadDeck() {
     if (!section || !slide.id || state.ids.includes(slide.id)) continue;
     for (const note of section.querySelectorAll("aside")) note.remove();
     section.id = slide.id;
+    pristine.set(slide.id, section.cloneNode(true));
+    setStale(slide.id, applyEdits(section, editsOf(state.edits, slide.id)).stale);
     box.append(idoc.adoptNode(section));
     state.ids.push(slide.id);
     state.titles[slide.id] = slide.title || "";
@@ -334,6 +619,7 @@ function sectionOf(id) {
 /** Show a slide (or a removed slide's notes) and read the notes again. */
 async function show(id, click = 0) {
   leaveEditor();
+  finishEdit();
   state.slide = id;
   state.hover = null;
   const section = sectionOf(id);
@@ -342,12 +628,7 @@ async function show(id, click = 0) {
   // click-throughs start on their first step. Otherwise it is shown as it ends up: entrance
   // animations are finished, looping ones keep going.
   if (section && state.tool === "play") replay(section);
-  else if (section && idoc) {
-    for (const animation of idoc.getAnimations()) {
-      const end = animation.effect?.getComputedTiming().endTime;
-      if (Number.isFinite(end)) animation.finish();
-    }
-  }
+  else if (section) settle();
   setClick(click);
   history.replaceState(null, "", `#${encodeURIComponent(id)}`);
   render();
@@ -502,8 +783,14 @@ function pointOf(event) {
 function setTool(tool) {
   if (!TOOLS.includes(tool)) return;
   leaveEditor();
+  finishEdit();
   state.tool = tool;
   state.hover = null;
+  try {
+    localStorage.setItem("review-tool", tool);
+  } catch {
+    // Without storage the page simply opens on the Pin tool.
+  }
   render();
   if (tool === "slide") ui.slideNoteText.focus();
   if (tool === "play" && sectionOf(state.slide)) {
@@ -593,6 +880,7 @@ function leaveEditor() {
 }
 
 function closeEditor() {
+  if (state.pending?.kind === "edit") state.editing = null;
   state.pending = null;
   ui.editor.hidden = true;
   render();
@@ -602,6 +890,16 @@ function saveEditor() {
   const pending = state.pending;
   if (!pending) return;
   const text = ui.editorText.value.trim();
+  if (pending.kind === "edit") {
+    // A piece of text in a drawing: what was typed in the box is what it reads now.
+    const editing = state.editing;
+    closeEditor();
+    if (editing && text !== editing.element.textContent.trim()) {
+      editing.element.textContent = text;
+      commitEdit(editing);
+    }
+    return;
+  }
   const fields = { slide_title: state.titles[state.slide] || "" };
   if (pending.kind === "pin") {
     if (!text) return ui.editorText.focus();
@@ -697,7 +995,8 @@ function drawMarks() {
   }
   if (state.pending?.kind === "pin") label(svg("g", { class: "pin" }), state.pending.at.x, state.pending.at.y, "+");
   if (state.pending?.kind === "stroke") svg("polyline", { class: "drawing", points: state.pending.points.map((p) => p.join(",")).join(" ") });
-  const hover = state.tool === "text" ? state.pending?.target && targetOf({ slide: state.slide, target: state.pending.target }) || state.hover : null;
+  const hover = state.tool === "edit" ? (state.editing ? null : state.hover)
+    : state.tool === "text" ? state.pending?.target && targetOf({ slide: state.slide, target: state.pending.target }) || state.hover : null;
   if (hover) {
     const r = frameRect(hover);
     svg("rect", { class: "hover", x: r.x - 6, y: r.y - 6, width: r.w + 12, height: r.h + 12 });
@@ -843,9 +1142,35 @@ function drawSlideList() {
   ui.count.textContent = (index >= 0 ? `${index + 1}/${kept.length}` : "removed") + (clicks ? ` · click ${state.click}/${clicks}` : "");
 }
 
+/** The text of a piece of HTML, on one line. */
+function plain(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html ?? "").replace(/<br\s*\/?>/gi, " ");
+  return clip(template.content.textContent, 300);
+}
+
+/** The text edits of the slide on screen, each with a way back. */
+function drawEdits() {
+  const here = editsOf(state.edits, state.slide);
+  ui.editsTitle.textContent = `Text edits on this slide · ${here.length}${state.edits.length > here.length ? `, ${state.edits.length} in the deck` : ""}`;
+  ui.edits.replaceChildren();
+  for (const edit of here) {
+    const stale = state.stale.has(edit.id);
+    const item = el("li", stale ? "unsaved" : "");
+    const head = el("div", "note-head");
+    head.append(el("span", "n", "✎"), el("span", "", stale ? "not shown: this text was rebuilt" : "edited"), el("span", "grow"), el("span", "", edit.id));
+    const body = el("div", "note-body");
+    body.append(el("span", "from", plain(edit.before) || "(empty)"), document.createTextNode(" → "), document.createTextNode(plain(edit.html) || "(empty)"));
+    const actions = el("div", "note-actions");
+    actions.append(button(stale ? "Remove" : "Put back", () => revertEdit(edit)));
+    item.append(head, body, actions);
+    ui.edits.append(item);
+  }
+}
+
 function drawBanner() {
   const failed = state.unsaved.filter((entry) => entry.error).length;
-  const lines = [state.loadError, state.notesError, state.versionsError, failed ? `${failed} note${failed === 1 ? " is" : "s are"} not saved yet. Retry when the server is back.` : ""];
+  const lines = [state.loadError, state.notesError, state.versionsError, state.editsError, failed ? `${failed} note${failed === 1 ? " is" : "s are"} not saved yet. Retry when the server is back.` : ""];
   const text = lines.filter(Boolean).join("\n");
   ui.banner.textContent = text;
   ui.banner.hidden = !text;
@@ -861,6 +1186,7 @@ function render() {
   drawMarks();
   if (state.drawing) drawLive();
   drawList();
+  drawEdits();
   drawBanner();
 }
 
@@ -882,12 +1208,13 @@ document.addEventListener("keydown", (event) => {
   if (target instanceof HTMLElement && target.closest("textarea, input[type=text], select")) return;
   if (event.key === "ArrowRight") step(1);
   else if (event.key === "ArrowLeft") step(-1);
-  else if (["1", "2", "3", "4", "5"].includes(event.key)) setTool(TOOLS[Number(event.key) - 1]);
+  else if (["1", "2", "3", "4", "5", "6"].includes(event.key)) setTool(TOOLS[Number(event.key) - 1]);
   else if (event.key === "p" || event.key === "P") present();
   else if (event.key === "x" || event.key === "X") toggleCut();
   else if (event.key === "Escape") {
     state.drawing = null;
     closeEditor();
+    cancelEdit();
   } else return;
   event.preventDefault();
 });
@@ -904,7 +1231,7 @@ ui.showDone.addEventListener("change", () => {
 window.addEventListener("resize", fit);
 // Closing or reloading the page would lose a note that is not on disk yet: the browser asks first.
 window.addEventListener("beforeunload", (event) => {
-  if (!unsavedWork(state.unsaved, state.pending, ui.editorText.value)) return;
+  if (!unsavedWork(state.unsaved, state.pending, ui.editorText.value) && !state.editing) return;
   event.preventDefault();
   event.returnValue = "";
 });

@@ -4,6 +4,7 @@
     GET /present     the same page
     GET /review      the review page (stage/review.html): edit and review mode
     POST /api/present/version   present another version of the deck: {"version": n}
+    GET, POST /api/review/edits   text typed onto the slides on the review page (director/edits.py)
     GET /stage/...   the page's own files
     GET /deck/...    the deck's stylesheet, slides and images
     GET /api/deck    everything the page needs to draw the slides, as JSON
@@ -29,7 +30,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSMsgType, web
 
-from . import protocol, review, versions
+from . import edits, protocol, review, versions
 from .deck import DeckError, deck_page
 from .loop import Director
 
@@ -446,6 +447,50 @@ def build_app(
                 return web.json_response({"error": str(error)}, status=400)
         return web.json_response({"note": note, "notes": doc})
 
+    # ---------------------------------------------------------------- text typed onto the slides
+
+    edits_lock = asyncio.Lock()
+    edits_path = deck_dir / "edits.json"
+
+    async def deck_edits(request: web.Request) -> web.Response:
+        """The text edits of the deck. The review page and the stage both put them onto the slides."""
+        try:
+            return web.json_response(await asyncio.to_thread(edits.load, edits_path))
+        except edits.EditError as error:
+            return web.json_response({"error": str(error)}, status=500)
+
+    async def deck_edit_change(request: web.Request) -> web.Response:
+        if not same_origin(request):
+            raise web.HTTPForbidden(text="Slides are only edited from the review page itself.")
+        if request.content_type != "application/json":
+            raise web.HTTPUnsupportedMediaType(text="Send the operation as application/json.")
+        limit = edits.MAX_REQUEST_BYTES
+        if (request.content_length or 0) > limit:
+            raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=request.content_length or 0)
+        body = b""
+        while len(body) <= limit:
+            chunk = await request.content.read(limit + 1 - len(body))
+            if not chunk:
+                break
+            body += chunk
+        if len(body) > limit:
+            raise web.HTTPRequestEntityTooLarge(max_size=limit, actual_size=len(body))
+        try:
+            op = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return web.json_response({"error": "The operation is not valid JSON."}, status=400)
+        async with edits_lock:
+            try:
+                doc = await asyncio.to_thread(edits.load, edits_path)
+            except edits.EditError as error:
+                return web.json_response({"error": str(error)}, status=500)
+            try:
+                doc, edit = edits.apply(doc, op, now())
+                await asyncio.to_thread(edits.save, edits_path, doc)
+            except edits.EditError as error:
+                return web.json_response({"error": str(error)}, status=400)
+        return web.json_response({"edit": edit, "edits": doc["edits"]})
+
     # ---------------------------------------------------------------- present another version
 
     switch_lock = asyncio.Lock()
@@ -500,6 +545,8 @@ def build_app(
     app.router.add_post("/api/review/notes", review_change)
     app.router.add_get("/api/review/versions", review_versions)
     app.router.add_post("/api/review/versions", review_version_change)
+    app.router.add_get("/api/review/edits", deck_edits)
+    app.router.add_post("/api/review/edits", deck_edit_change)
     app.router.add_static("/stage/", stage_dir, show_index=False, follow_symlinks=False)
     app.router.add_static("/deck/", deck_dir, show_index=False, follow_symlinks=False)
     app.on_startup.append(start_loop)
