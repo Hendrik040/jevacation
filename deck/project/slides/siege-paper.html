@@ -1,0 +1,27 @@
+<section id="siege-paper" class="siege">
+<div class="head">
+<p class="label">Putting it together / the paper</p>
+<h2>The Paper Behind The Siege</h2>
+</div>
+<p class="lede">A System One model judging network traffic: close to an LLM on accuracy, at a fraction of the time and price.</p>
+<div class="siege-cols paper">
+<div class="col siege-col">
+<p class="label">The paper</p>
+<p class="siege-title">Jev-IDS: A System One Model for Network Intrusion Detection in Label-Scarce and Zero-Day Scenarios</p>
+<p class="siege-sub">Severo, Quincozes and Dias, arXiv 2610.01079, October 2026</p>
+<p>2,000 network flows from NSL-KDD: 874 normal, 1,126 attacks, 300 of them attack types never seen in training.</p>
+<p>Jev against a structured-output LLM (Gemini 3.6 Flash), a Random Forest and an Isolation Forest, each given 0 to 8 labelled examples per category.</p>
+</div>
+<div class="col siege-col">
+<p class="label">What it measured</p>
+<div class="siege-fig sec-step" style="--t:0.3s"><p class="label">F1, Jev vs Gemini</p><p class="siege-big">0.856 <span class="siege-vs">vs</span> 0.880</p><p class="siege-sub">close</p></div><div class="siege-fig sec-step" style="--t:0.8s"><p class="label">per decision</p><p class="siege-big">315 ms <span class="siege-vs">vs</span> 2.42 s</p><p class="siege-sub">7.7 times faster</p></div><div class="siege-fig sec-step" style="--t:1.3s"><p class="label">per million decisions</p><p class="siege-big">$74 <span class="siege-vs">vs</span> $1,651</p><p class="siege-sub">22 times cheaper</p></div>
+<p class="siege-small sec-step" style="--t:1.6s">Recall on unseen attack types: Jev 0.747, Gemini 0.713, Random Forest trained on all labels 0.263.</p>
+</div>
+<div class="col siege-col">
+<p class="label">What I did with it</p>
+<ol class="siege-steps"><li class="sec-step" style="--t:1.8s"><b>The idea.</b> If one decision takes 300 ms and $74 per million, you can afford to judge every request. What happens when the lookout has to keep pace with the traffic?</li><li class="sec-step" style="--t:2.3s"><b>A siege.</b> Every look costs gold, every late answer lets the attacker through; four lookouts (Jev and three LLMs) on our own 200 web requests.</li><li class="sec-step" style="--t:2.8s"><b>A check on real data.</b> 300 requests from the public CSIC 2010 set. Jev raised the alarm on 46 of 51 visible attacks with no false alarm; Gemini 3.6 Flash was a little more accurate at about 20 times the time and price.</li></ol>
+</div>
+</div>
+<p class="foot"><span>Numbers from the paper's Tables 2 and 4. Its abstract names GPT-5.6 Luna; its tables compare Gemini 3.6 Flash.</span><span></span></p>
+<aside>The siege is built on a paper. Jev-IDS, by Severo, Quincozes and Dias, October 2026, tests Jev as a network intrusion detector on 2,000 flows from NSL-KDD, 300 of them attack types never seen in training, against Gemini 3.6 Flash with structured output, a Random Forest and an Isolation Forest. With one labelled example per category, Tables 2 and 4 give three numbers: F1 0.856 for Jev against 0.880 for Gemini, so close; 315 milliseconds against 2.42 seconds per decision, 7.7 times faster; and 74 dollars against 1,651 dollars per million decisions, 22 times cheaper. That gave me the idea: at 300 milliseconds and 74 dollars per million you can afford to judge every request, so what happens when the lookout has to keep pace with the traffic? That became the siege. I also checked Jev on 300 real requests from the public CSIC 2010 set: it raised the alarm on 46 of 51 visible attacks with no false alarm, and Gemini was a little more accurate at about 20 times the time and price. One caution: the paper's abstract quotes another model and other ratios; I cite its tables only.</aside>
+</section>

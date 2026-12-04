@@ -219,3 +219,23 @@ export function pointGroups({ tick, slide, outline, done }) {
     .map((point) => ({ id: point.id, text: point.text, must: point.must !== false, done: point.done === true || done.has(point.id) }));
   return { must: rows.filter((row) => row.must), nice: rows.filter((row) => !row.must) };
 }
+
+/** The hosts whose pages a slide may embed: this machine only. */
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
+/**
+ * The address a slide's iframe may load, or null. Only a page served over plain http on this machine is
+ * kept (the siege page of the siege-run slide, http://127.0.0.1:8770/siege/...); every other iframe is
+ * removed from the slide, as before.
+ */
+export function localFrame(src) {
+  if (typeof src !== "string" || !/^http:\/\//i.test(src)) return null;
+  let url;
+  try {
+    url = new URL(src);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" || url.username || url.password || !LOCAL_HOSTS.has(url.hostname)) return null;
+  return src;
+}

@@ -1,0 +1,27 @@
+<section id="siege-setup" class="siege">
+<div class="head">
+<p class="label">Putting it together / the simulation</p>
+<h2>Four Lookouts Guard One Shop</h2>
+</div>
+<p class="lede">200 visitors walk up to one online shop. Four lookouts judge each one; plain code turns their answers into defenders.</p>
+<div class="siege-cols">
+<div class="col siege-col">
+<p class="label">Attackers and their remedies</p>
+<div class="siege-pair sec-step" style="--t:0.30s"><span class="siege-tile"><img src="/_blob/siege-ladder_crew" width="94" height="84" alt=""></span><p class="arrow">&rarr;</p><span class="siege-tile"><img src="/_blob/siege-def_archers" width="112" height="60" alt=""></span><div class="siege-words"><p><b>Ladder crew</b> SQL injection, web exploit</p><p><b>Wall archers and mason</b> block and patch</p></div></div><div class="siege-pair sec-step" style="--t:0.65s"><span class="siege-tile"><img src="/_blob/siege-swarm" width="72" height="80" alt=""></span><p class="arrow">&rarr;</p><span class="siege-tile"><img src="/_blob/siege-barricade" width="120" height="60" alt=""></span><div class="siege-words"><p><b>Swarm</b> flood from many sources (DDoS)</p><p><b>Barricade</b> filter upstream</p></div></div><div class="siege-pair sec-step" style="--t:1.00s"><span class="siege-tile"><img src="/_blob/siege-impostor" width="74" height="82" alt=""></span><p class="arrow">&rarr;</p><span class="siege-tile"><img src="/_blob/siege-gatekeeper" width="70" height="58" alt=""></span><div class="siege-words"><p><b>Impostor</b> stolen login or session</p><p><b>Gatekeeper</b> end the session</p></div></div><div class="siege-pair sec-step" style="--t:1.35s"><span class="siege-tile"><img src="/_blob/siege-catapult" width="104" height="96" alt=""></span><p class="arrow">&rarr;</p><span class="siege-tile"><img src="/_blob/siege-sortie" width="78" height="98" alt=""></span><div class="siege-words"><p><b>Catapult</b> remote code execution</p><p><b>Sortie and mason</b> isolate and patch</p></div></div>
+<div class="siege-more sec-step" style="--t:1.8s"><span class="siege-tile"><img src="/_blob/siege-villager" width="38" height="58" alt=""></span><p>8 kinds of attack, 72 attackers, 128 harmless visitors: villager and a sale crowd</p></div>
+</div>
+<div class="col siege-col">
+<p class="label">The lookouts</p>
+<div class="siege-who"><p><b>Jev</b></p><p class="siege-sub">jev-1.14.0, typed questions</p></div><div class="siege-who"><p><b>Claude Haiku 5.5</b></p><p class="siege-sub">claude-haiku-5-5</p></div><div class="siege-who"><p><b>Claude Sonnet 5.5</b></p><p class="siege-sub">claude-sonnet-5-5</p></div><div class="siege-who"><p><b>GPT-6.2 Sol</b></p><p class="siege-sub">gpt-6.2-sol</p></div>
+<p class="label siege-gap">What decides the game</p>
+<ol class="siege-rules"><li>A look costs gold at its list price.</li><li>An answer after the attacker reaches the wall is too late.</li><li>A castle out of gold cannot look.</li><li>A missed attacker damages the walls, then the king.</li></ol>
+</div>
+<div class="col siege-col">
+<p class="label">What each is asked</p>
+<div class="win "><div class="win-bar"><span class="chip">Jev: narrow questions, one call</span></div><div class="win-body tight"><p class="q">Does a value carry code or a command where plain data belongs?</p><p class="q">Does it ask for a page or file no shopper needs?</p><p class="q">Does it carry values no real customer would enter?</p><p class="q">Does it change how the account is signed in to?</p><p class="q">Does it send money or goods somewhere new?</p><p class="q">Does it download the account&rsquo;s data in bulk?</p><p class="q siege-plus">+ one pick (what the code is meant to do) and one score, 0 to 4</p><p class="siege-sub">code counts requests and failed logins itself</p></div></div>
+<div class="win "><div class="win-bar"><span class="chip">The LLMs: one prompt, four questions, JSON back</span></div><div class="win-body tight"><p class="q">Is it part of an attack? <span class="siege-range">0 to 1</span></p><p class="q">Is the sender acting against the shop? <span class="siege-range">0 to 1</span></p><p class="q">Which kind of attack? <span class="siege-range">one of eight</span></p><p class="q">How much harm? <span class="siege-range">0 to 4</span></p></div></div>
+</div>
+</div>
+<p class="foot"><span>Recorded on our own hand-written test set, not the paper's. Jev's questions were tuned on this scenario.</span><span></span></p>
+<aside>This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.</aside>
+</section>
