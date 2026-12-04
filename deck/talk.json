@@ -398,6 +398,23 @@
         }
       ]
     },
+    "pipeline": {
+      "topic": "how one pull request moves through the code-review agent, from the link to the posted review",
+      "points": [
+        {
+          "id": "pipeline.six-steps",
+          "text": "A pull request link goes in and one GitHub review comes out, in six steps."
+        },
+        {
+          "id": "pipeline.three-decisions",
+          "text": "Jev makes three small decisions on the way: which model reviews, which past corrections it sees, and which code goes into its context."
+        },
+        {
+          "id": "pipeline.model-reviews",
+          "text": "The model does the reviewing: it reads, searches and runs code in a sandbox until it submits its findings."
+        }
+      ]
+    },
     "ex-sorting": {
       "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [
@@ -867,23 +884,6 @@
         {
           "id": "harness.jev",
           "text": "Jev shows up in the harness as cheap side calls: it picks the model, filters the learnings and picks the context."
-        }
-      ]
-    },
-    "pipeline": {
-      "topic": "how one pull request moves through the code-review agent, from the link to the posted review",
-      "points": [
-        {
-          "id": "pipeline.six-steps",
-          "text": "A pull request link goes in and one GitHub review comes out, in six steps."
-        },
-        {
-          "id": "pipeline.three-decisions",
-          "text": "Jev makes three small decisions on the way: which model reviews, which past corrections it sees, and which code goes into its context."
-        },
-        {
-          "id": "pipeline.model-reviews",
-          "text": "The model does the reviewing: it reads, searches and runs code in a sandbox until it submits its findings."
         }
       ]
     },

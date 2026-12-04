@@ -694,6 +694,62 @@ section("Thought examples")
 route("route-3", 3, "Seven Examples, One Idea Each",
       "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
       "Thought examples")
+
+# The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
+# button, so clicking through needs no script. Three of the six are Jev decisions; the slides after
+# this one zoom into them. Facts from the code-review-agent repository, main at 82351ea (3 Dec 2026),
+# and its open PR #33 for the context step.
+PIPE = [
+    ("1", "PR in", "code", "A Pull Request Arrives",
+     "Code fetches the diff and clones the repository into a sandbox.",
+     "GitHub API &middot; git clone<br>local folder or Daytona"),
+    ("2", "Triage", "jev", "Pick The Reviewer",
+     "Jev reads the title and the diff and picks the cheapest model it trusts with this PR.",
+     "two typed questions<br>&rarr; Haiku, Sonnet or Opus 5.5"),
+    ("3", "Learnings", "jev", "Pick Past Corrections",
+     "Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions.",
+     "yes/no questions per candidate<br>&rarr; the top 5 go into the prompt"),
+    ("4", "Context", "jev", "Pick The Context",
+     "Jev decides which callers and callees the reviewer sees, and how much of each.",
+     "one yes/no per candidate<br>&rarr; a tenth of the context, same bugs found"),
+    ("5", "Review", "model", "The Model Reviews, In A Loop",
+     "Each turn the model calls a tool, reads the result and picks the next step. It stops at submit_findings, or after 100 turns.",
+     "one turn: think &rarr; tool &rarr; result<br>tools: read, grep, AST search, bash<br>stop: submit_findings, or 100 turns"),
+    ("6", "Post", "code", "One GitHub Review",
+     "The findings land on the changed lines as one review, with inline comments and a summary.",
+     "inline comments + summary"),
+]
+PIPE_WHO = {"code": "Code", "jev": "Jev", "model": "Model"}
+
+
+def pipeline():
+    """Six step tiles in a row, then the panel of the step that is picked."""
+    tiles = "".join(
+        f'<label class="pl-tile{" jev" if who == "jev" else ""}{" loop" if n == "5" else ""}"><input type="radio" name="pl" class="s-{n}"'
+        f'{" checked" if n == "1" else ""}>{'<span class="lp" aria-hidden="true"></span>' if n == "5" else ""}<span class="n">{n}</span><span class="t">{short}</span>'
+        f'<span class="by">{PIPE_WHO[who]}</span></label>'
+        for n, short, who, *_ in PIPE)
+    panels = "".join(
+        f'<div class="pl-panel pl-p-{n}"><div class="pl-in" style="--t:0s"><h3>{title}</h3>'
+        f'<p class="say">{say}</p></div><div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
+        f'<span class="chip{" jev" if who == "jev" else ""}">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>'
+        for n, short, who, title, say, detail in PIPE)
+    return (f'<div class="pl-flow">{tiles}</div>{panels}'
+            f'<p class="pl-hint">click a step &middot; three of the six are a Jev decision</p>')
+
+
+add("pipeline", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">The code-review agent / one PR, end to end</p>
+<h2>What Happens To One Pull Request?</h2>
+</div>
+<p class="lede">Six steps from a PR link to a review. Jev makes three small decisions on the way; the model does the reviewing.</p>
+</div>
+{win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
+    "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
+    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Thought examples")
+
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
         "Part: sorter. Score per item, sort in code. Mine: krackedtools.dev",
@@ -1213,62 +1269,6 @@ add("harness", "", f'''
 {harness_map()}
 </div>''',
     "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
-    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Closer")
-
-
-# The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
-# button, so clicking through needs no script. Three of the six are Jev decisions; the slides after
-# this one zoom into them. Facts from the code-review-agent repository, main at 82351ea (3 Dec 2026),
-# and its open PR #33 for the context step.
-PIPE = [
-    ("1", "PR in", "code", "A Pull Request Arrives",
-     "Code fetches the diff and clones the repository into a sandbox.",
-     "GitHub API &middot; git clone<br>local folder or Daytona"),
-    ("2", "Triage", "jev", "Pick The Reviewer",
-     "Jev reads the title and the diff and picks the cheapest model it trusts with this PR.",
-     "two typed questions<br>&rarr; Haiku, Sonnet or Opus 5.5"),
-    ("3", "Learnings", "jev", "Pick Past Corrections",
-     "Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions.",
-     "yes/no questions per candidate<br>&rarr; the top 5 go into the prompt"),
-    ("4", "Context", "jev", "Pick The Context",
-     "Jev decides which callers and callees the reviewer sees, and how much of each.",
-     "one yes/no per candidate<br>&rarr; a tenth of the context, same bugs found"),
-    ("5", "Review", "model", "The Model Reviews, In A Loop",
-     "Each turn the model calls a tool, reads the result and picks the next step. It stops at submit_findings, or after 100 turns.",
-     "one turn: think &rarr; tool &rarr; result<br>tools: read, grep, AST search, bash<br>stop: submit_findings, or 100 turns"),
-    ("6", "Post", "code", "One GitHub Review",
-     "The findings land on the changed lines as one review, with inline comments and a summary.",
-     "inline comments + summary"),
-]
-PIPE_WHO = {"code": "Code", "jev": "Jev", "model": "Model"}
-
-
-def pipeline():
-    """Six step tiles in a row, then the panel of the step that is picked."""
-    tiles = "".join(
-        f'<label class="pl-tile{" jev" if who == "jev" else ""}{" loop" if n == "5" else ""}"><input type="radio" name="pl" class="s-{n}"'
-        f'{" checked" if n == "1" else ""}>{'<span class="lp" aria-hidden="true"></span>' if n == "5" else ""}<span class="n">{n}</span><span class="t">{short}</span>'
-        f'<span class="by">{PIPE_WHO[who]}</span></label>'
-        for n, short, who, *_ in PIPE)
-    panels = "".join(
-        f'<div class="pl-panel pl-p-{n}"><div class="pl-in" style="--t:0s"><h3>{title}</h3>'
-        f'<p class="say">{say}</p></div><div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
-        f'<span class="chip{" jev" if who == "jev" else ""}">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>'
-        for n, short, who, title, say, detail in PIPE)
-    return (f'<div class="pl-flow">{tiles}</div>{panels}'
-            f'<p class="pl-hint">click a step &middot; three of the six are a Jev decision</p>')
-
-
-add("pipeline", "", f'''
-<div class="tri-head in" style="--i:0">
-<div class="col gap-s">
-<p class="label">The code-review agent / one PR, end to end</p>
-<h2>What Happens To One Pull Request?</h2>
-</div>
-<p class="lede">Six steps from a PR link to a review. Jev makes three small decisions on the way; the model does the reviewing.</p>
-</div>
-{win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
-    "Before the routing slide, the whole agent in one picture. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev picks the reviewer, the cheapest model it trusts with this PR; that is the next slide. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
     foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Closer")
 
 

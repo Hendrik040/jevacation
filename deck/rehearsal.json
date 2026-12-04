@@ -196,6 +196,14 @@
       ]
     },
     {
+      "slide": "pipeline",
+      "say": [
+        "One pull request goes in, one GitHub review comes out, in six steps.",
+        "Jev makes three small decisions on the way.",
+        "The model does the reviewing."
+      ]
+    },
+    {
       "slide": "ex-sorting",
       "say": [
         "Thought example one is sorting.",
@@ -454,14 +462,6 @@
         "The model is the core, and everything around it is the harness.",
         "The inner ring is the computer we hand the model.",
         "Jev shows up in the harness as cheap side calls."
-      ]
-    },
-    {
-      "slide": "pipeline",
-      "say": [
-        "One pull request goes in, one GitHub review comes out, in six steps.",
-        "Jev makes three small decisions on the way.",
-        "The model does the reviewing."
       ]
     },
     {
