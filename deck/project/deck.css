@@ -1365,3 +1365,11 @@ body:not([data-voice="on"]) .sv:has(.s0:checked) .sv-next { display: block; }
 .s12-dots i { width: 22px; height: 22px; border: 2px solid var(--ink); background: var(--paper); }
 .s12-dots i.on { background: var(--pink-deep); }
 .s12-n { font-size: 19px; color: var(--ink-soft); }
+
+/* system-one: the RLCD strip comes in on a click; with the microphone on, by itself after a few seconds. */
+.s12-wrap { position: relative; }
+.s12-wrap input.s12-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.s12-wrap .s12-next { display: none; position: absolute; inset: -400px -200px -800px -200px; z-index: 2; cursor: pointer; }
+body:not([data-voice="on"]) .s12-wrap:has(.r0:checked) .s12-next { display: block; }
+body:not([data-voice="on"]) .s12-wrap:has(.r0:checked) .s12-rlcd { visibility: hidden; }
+body[data-voice="on"] .s12-rlcd { animation: walk-in 500ms 8s ease-out both; }
