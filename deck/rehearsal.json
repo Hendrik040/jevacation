@@ -712,6 +712,15 @@
       ]
     },
     {
+      "slide": "start",
+      "say": [
+        "Where to start.",
+        "Talk to your users and find the step that is slow or keeps breaking.",
+        "Start with one decision, ship it, then the next.",
+        "Split fuzzy questions, and measure on your own data."
+      ]
+    },
+    {
       "slide": "wrap",
       "say": [
         "So, to wrap up: find your one decision.",
@@ -721,15 +730,6 @@
         "That's where you start."
       ],
       "pause_s": 2.0
-    },
-    {
-      "slide": "start",
-      "say": [
-        "Where to start.",
-        "Talk to your users and find the step that is slow or keeps breaking.",
-        "Start with one decision, ship it, then the next.",
-        "Split fuzzy questions, and measure on your own data."
-      ]
     },
     {
       "slide": "connect",

@@ -33,6 +33,8 @@ for _fig in SIEGE_FIGURES:
 # The logo of the Federal University of Pampa (UNIPAMPA), from its own site's header
 # (unipampa.edu.br/portal/sites/all/themes/unipampa/logo.png), for the siege-paper shout-out.
 ASSETS["/_blob/unipampa-logo"] = "assets/unipampa-logo.png"
+# Hendrik's screen recording of the CodeRabbit settings assistant (Jev picks the settings to show), cut to 1080p.
+ASSETS["/_blob/coderabbit-settings"] = "assets/coderabbit-settings.mp4"
 
 slides = []  # (id, html)
 outline = []  # one entry per slide, for deck/slides.json
@@ -1800,16 +1802,32 @@ def avoid_body():
 add("avoid", "", avoid_body(),
     "These are the mistakes that come straight from the prompt habit. Each pattern folds out into an example: a click opens the next one, and a click on a pattern's line opens or closes that one. One: one giant decision. Asking which model should review this PR as a single question hides two decisions; our triage asks how deep a review it needs and whether the code is high stakes, and code combines the answers, so a wrong pick points at one answer or one threshold. Two: no plan for the middle. NetworkSentinel has one cut at 0.85, so 0.84 is treated like 0.05; the castle demo has three outcomes, and between 0.3 and 0.7 it sends one scout, which is what 9 harmless visitors got instead of an alarm. This one matters most in production: decide what happens between the thresholds before you ship. Three: Jev where a rule would do. Our first version gave Jev the raw counts and asked it to compare them, and it missed floods; now code counts, and 18 of the 72 attackers get their alarm with no question asked. Four, the recommendation: keep it simple. We built an elaborate triage that split every diff into blocks, 878 of them for the 100 pull requests, and asked Jev seven questions about every block. Almost every pull request had one block that looked risky, so 98 of 100 went to Opus and it cost 16 dollars 22, almost the same as Opus on everything. The two questions per pull request we kept send 28 of 100 to a cheaper model and find the same 42 bugs for 14 dollars 15.", foot_r="Warnings")
 
-add("start", "", f'''
-<div class="head">
-<p class="label">Recommendations</p>
-<h2>Where To Start</h2>
-</div>
-{rows([("Talk to your users", "Find the step that is slow, manual or keeps breaking today.", "Like code review: every PR got the priciest model, even a one-line fix."),
-       ("Start with one decision", "One if, one question, one place in your code. Ship it, then look for the next.", "Like this deck: one question, has he started on the next slide?"),
-       ("Split, don&rsquo;t shorten", "Several narrow questions a person can point to, combined in code.", "Two narrow questions caught 83% of attacks; one broad one, 64%."),
-       ("Measure on your own data", "A small labelled set, before and after. Plan for the unsettled middle.", "Facts go in the state; conclusions stay out, they bias the answer.")])}''',
-    "Four things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Four, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
+# Where to start: five rows. "Start simple" folds out into the screen recording of the CodeRabbit
+# settings assistant: one click (or a click on the row) hides the other rows and shows the video; it
+# plays muted in a loop so it can be talked over. Radios and labels, no script.
+START_ROWS = [("Talk to your users", "Find the step that is slow, manual or keeps breaking today.", "Like code review: every PR got the priciest model, even a one-line fix."),
+              ("Start with one decision", "One if, one question, one place in your code. Ship it, then look for the next.", "Like this deck: one question, has he started on the next slide?"),
+              ("Start simple", "The plainest version that answers the user. Add only what you have measured.", "Like CodeRabbit: say what you want, see only those settings, in 0.65 s."),
+              ("Split, don&rsquo;t shorten", "Several narrow questions a person can point to, combined in code.", "Two narrow questions caught 83% of attacks; one broad one, 64%."),
+              ("Measure on your own data", "A small labelled set, before and after. Plan for the unsettled middle.", "Facts go in the state; conclusions stay out, they bias the answer.")]
+START_VIDEO = 3  # the row that folds out
+
+
+def start_body():
+    out = ""
+    for i, (h, p, f) in enumerate(START_ROWS, 1):
+        fold = i == START_VIDEO
+        extra = ('<span class="av-caret"></span>', '<label class="sv-open" for="sv-1" title="Show the video"></label><label class="sv-close" for="sv-0" title="Hide the video"></label>'
+                 '<div class="sv-ex"><video src="/_blob/coderabbit-settings" autoplay muted loop playsinline controls preload="auto"></video>'
+                 '<p class="sv-cap">CodeRabbit&rsquo;s settings page, with one text box: Jev picks which settings to show. No generated UI, no agent.</p></div>') if fold else ("", "")
+        out += (f'<div class="row{" sv-row" if fold else ""} in" style="--i:{i - 1}"><p class="n">{i}</p><h3>{h}{extra[0]}</h3><div><p>{p}</p><p class="fix">{f}</p></div>{extra[1]}</div>')
+    return ('<div class="head">\n<p class="label">Recommendations</p>\n<h2>Where To Start</h2>\n</div>\n'
+            '<div class="sv"><input type="radio" name="sv" id="sv-0" class="sv-r s0" checked><input type="radio" name="sv" id="sv-1" class="sv-r s1">'
+            f'<div class="rows">{out}</div><label for="sv-1" class="sv-next" title="Show the video"></label></div>')
+
+
+add("start", "", start_body(),
+    "Five things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, start simple. Click the row and the recording plays, muted and in a loop, so talk over it: this is CodeRabbit's settings page, which had grown too complicated to find anything in. Instead of a generated interface or an agent, there is one text box; Jev reads what the user typed and picks which of the existing settings to show, and the page shows only those, here in 0.65 seconds. Click the row again to fold it away. Four, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Five, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
     foot_r="Recommendations")
 
 # How the question is worded, measured: Jev on every request of HTTP DATASET CSIC 2010, ten phrasings of
@@ -3035,8 +3053,9 @@ def move_after(anchor, sid):
 move_after("you", "one-call")  # what Jev is, in one call, comes before the route
 move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
 move_after("siege-run", "framing-one")
-move_after("wrap", "start")
-move_after("start", "connect")
+# Where To Start comes before the closing page; the thank-you slide follows the closing page.
+move_after("learnings", "start")
+move_after("wrap", "connect")
 # Reference slides, after the thank-you slide: the simulation's set-up, its questions and their outcome, then
 # the two questions behind the 83%.
 move_after("ref-questions", "siege-setup")

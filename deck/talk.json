@@ -1356,15 +1356,6 @@
         }
       ]
     },
-    "wrap": {
-      "topic": "the wrap: the ask to name one decision before you leave, the repo, and then taking questions",
-      "points": [
-        {
-          "id": "wrap.one-decision",
-          "text": "Before you leave, name one decision in your software that a human or a hardcoded rule makes today."
-        }
-      ]
-    },
     "start": {
       "topic": "where to start: talk to your users, one decision, split questions, measure on your own data",
       "points": [
@@ -1385,6 +1376,15 @@
           "id": "start.measure",
           "text": "Measure on your own data and plan for the unsettled middle.",
           "must": false
+        }
+      ]
+    },
+    "wrap": {
+      "topic": "the wrap: the ask to name one decision before you leave, the repo, and then taking questions",
+      "points": [
+        {
+          "id": "wrap.one-decision",
+          "text": "Before you leave, name one decision in your software that a human or a hardcoded rule makes today."
         }
       ]
     },

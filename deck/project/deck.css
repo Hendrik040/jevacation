@@ -1303,3 +1303,24 @@ body:not([data-voice="on"]) .av:has(.a2:checked) .from-2, body:not([data-voice="
 .av-ex .av-v { font-size: 21px; line-height: 1.25; color: var(--ink-soft); margin-top: auto; }
 .av-box.good .av-v { color: var(--ink); font-weight: 600; }
 .av-arrow { align-self: center; font-size: 34px; text-align: center; }
+
+/* start: five rows; "Start simple" folds out into a screen recording and the other rows step aside. */
+#start .head { margin-bottom: -14px; }
+#start .row { padding: 14px 0; }
+#start .row div p { font-size: 26px; }
+#start .row .fix { font-size: 22px; margin-top: 8px; }
+.sv { position: relative; }
+.sv input.sv-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.sv .sv-next { display: none; position: absolute; inset: -400px -200px -800px -200px; z-index: 2; cursor: pointer; }
+body:not([data-voice="on"]) .sv:has(.s0:checked) .sv-next { display: block; }
+.sv-row { position: relative; }
+.sv-row h3 { display: flex; align-items: baseline; gap: 14px; }
+.sv-open, .sv-close { position: absolute; left: 0; right: 0; top: 0; height: 96px; z-index: 3; cursor: pointer; }
+.sv-close, .sv-ex { display: none; }
+.sv:has(.s1:checked) .row:not(.sv-row) { display: none; }
+.sv:has(.s1:checked) .sv-open { display: none; }
+.sv:has(.s1:checked) .sv-close { display: block; }
+.sv:has(.s1:checked) .av-caret::before { content: "\2212"; }
+.sv:has(.s1:checked) .sv-ex { display: flex; grid-column: 1 / -1; gap: 28px; align-items: flex-end; margin-top: 14px; }
+.sv-ex video { height: 520px; width: auto; border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); background: var(--ink); position: relative; z-index: 4; }
+.sv-cap { font-size: 24px !important; line-height: 1.35; color: var(--ink-soft); max-width: 520px; }

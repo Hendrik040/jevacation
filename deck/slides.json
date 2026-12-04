@@ -13,7 +13,8 @@
   "/_blob/siege-catapult": "assets/siege/catapult.png",
   "/_blob/siege-sortie": "assets/siege/sortie.png",
   "/_blob/siege-villager": "assets/siege/villager.png",
-  "/_blob/unipampa-logo": "assets/unipampa-logo.png"
+  "/_blob/unipampa-logo": "assets/unipampa-logo.png",
+  "/_blob/coderabbit-settings": "assets/coderabbit-settings.mp4"
  },
  "slides": [
   {
@@ -617,19 +618,19 @@
    "index": 74
   },
   {
+   "id": "start",
+   "title": "Where To Start",
+   "section": "Closer",
+   "text": "Recommendations Where To Start 1 Talk to your users Find the step that is slow, manual or keeps breaking today. Like code review: every PR got the priciest model, even a one-line fix. 2 Start with one decision One if, one question, one place in your code. Ship it, then look for the next. Like this deck: one question, has he started on the next slide? 3 Start simple The plainest version that answers the user. Add only what you have measured. Like CodeRabbit: say what you want, see only those settings, in 0.65 s. CodeRabbit’s settings page, with one text box: Jev picks which settings to show. No generated UI, no agent. 4 Split, don’t shorten Several narrow questions a person can point to, combined in code. Two narrow questions caught 83% of attacks; one broad one, 64%. 5 Measure on your own data A small labelled set, before and after. Plan for the unsettled middle. Facts go in the state; conclusions stay out, they bias the answer.",
+   "notes": "Five things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, start simple. Click the row and the recording plays, muted and in a loop, so talk over it: this is CodeRabbit's settings page, which had grown too complicated to find anything in. Instead of a generated interface or an agent, there is one text box; Jev reads what the user typed and picks which of the existing settings to show, and the page shows only those, here in 0.65 seconds. Click the row again to fold it away. Four, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Five, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
+   "index": 75
+  },
+  {
    "id": "wrap",
    "title": "Find Your One Decision.",
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The code github.com/Hendrik040/code-review-agent",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 75
-  },
-  {
-   "id": "start",
-   "title": "Where To Start",
-   "section": "Closer",
-   "text": "Recommendations Where To Start 1 Talk to your users Find the step that is slow, manual or keeps breaking today. Like code review: every PR got the priciest model, even a one-line fix. 2 Start with one decision One if, one question, one place in your code. Ship it, then look for the next. Like this deck: one question, has he started on the next slide? 3 Split, don’t shorten Several narrow questions a person can point to, combined in code. Two narrow questions caught 83% of attacks; one broad one, 64%. 4 Measure on your own data A small labelled set, before and after. Plan for the unsettled middle. Facts go in the state; conclusions stay out, they bias the answer.",
-   "notes": "Four things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Four, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
    "index": 76
   },
   {
