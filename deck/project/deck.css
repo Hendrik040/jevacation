@@ -268,7 +268,7 @@ section.dark .arrow { color: var(--paper); }
 .walk .panel { display: none; grid-template-columns: 1.3fr 0.95fr 1.05fr; gap: 28px; font-family: var(--mono); font-size: 20px; line-height: 1.35; }
 .walk input.wk { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .walk:has(.pa:checked) .p-a, .walk:has(.pb:checked) .p-b, .walk:has(.pc:checked) .p-c, .walk:has(.pd:checked) .p-d { display: grid; }
-.walk:has(.pe:checked) .p-e { display: flex; }
+.wmap .p-e { display: flex; }
 .walk:has(.pa:checked) .tab-a .chip, .walk:has(.pb:checked) .tab-b .chip, .walk:has(.pc:checked) .tab-c .chip, .walk:has(.pd:checked) .tab-d .chip, .walk:has(.pe:checked) .tab-e .chip { background: var(--pink-deep); color: var(--ink); }
 .walk .tabs { align-items: center; }
 .walk .wk-hint { margin-left: auto; font-family: var(--mono); font-size: 16px; color: var(--ink-soft); }
@@ -550,7 +550,7 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .walk .diff .add { color: #9FE0B0; }
 .walk .diff .del { color: var(--pink); }
 .walk .diff .ctx { color: var(--mute); }
-.walk .ask { font-family: var(--body); font-size: 21px; }
+.walk .ask { font-family: var(--body); font-size: 24px; font-weight: 600; background: var(--pink); padding: 2px 8px; align-self: flex-start; box-shadow: 3px 3px 0 var(--ink); }
 .walk .bar { display: grid; grid-template-columns: 128px 1fr 52px; gap: 12px; align-items: center; }
 .walk .bar .k { color: var(--ink-soft); }
 .walk .bar .track { position: relative; height: 18px; background: var(--wash); }

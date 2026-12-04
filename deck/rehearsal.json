@@ -235,6 +235,15 @@
       ]
     },
     {
+      "slide": "triage-map",
+      "say": [
+        "Now a map of dots, one per pull request.",
+        "P(deep) across, P(high stakes) up, and one coloured region per model.",
+        "Each dot sits in the region of the model that got it.",
+        "2 to Haiku, 26 to Sonnet, 72 to Opus."
+      ]
+    },
+    {
       "slide": "results-jev",
       "say": [
         "Back to the chart, now with Jev triage on it.",

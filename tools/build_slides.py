@@ -1585,15 +1585,14 @@ def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
     return f'''<div class="panel p-{key}">
 <div class="stage-col step st-1" style="--t:0.1s;--s:0.1s"><p class="n">1 / what Jev sees</p>
 <p class="pr">{title}</p><div class="files">{fl}</div><pre class="diff">{dl}</pre></div>
-<div class="stage-col step st-2" style="--t:1.2s;--s:1.2s"><p class="n">2 / one Jev call, two typed questions</p>
+<div class="stage-col step st-2" style="--t:1.2s;--s:1.2s"><p class="n">2 / two questions</p>
 <p class="ask">How deep a review does this need?</p>
 {walk_bar("none", none, 1.6, gloss="no behavior change")}{walk_bar("local", local, 1.8, gloss="judge it from the diff")}{walk_bar("deep", deep, 2.0, mark=15, hot=deep > 0.15, gloss="needs code outside the diff")}
 <p class="ask">Auth, payments, data deletion or concurrency?</p>
 {walk_bar("yes", stakes, 2.5, mark=50, hot=stakes >= 0.5)}</div>
-<div class="stage-col step st-3" style="--t:3.0s;--s:3.0s"><p class="n">3 / the rule, in order</p>
+<div class="stage-col step st-3" style="--t:3.0s;--s:3.0s"><p class="n">3 / processing in code</p>
 {"".join(walk_rule(m, txt, 3.3 + 0.4 * i) for i, (m, txt) in enumerate(rules))}
 <div class="tiers">{tiers}</div>
-<p class="outs step st-4" style="--t:5.2s;--s:4.6s"><span class="k">stored review results for this bug:</span>{outs}</p>
 {walk_fanout(stakes, tier)}</div>
 </div>'''
 
@@ -1694,29 +1693,41 @@ def walk():
     end the map of all 100 PRs. Every step is a radio button and the click lands on a label for the
     next one, so it needs no script. With the microphone on (body[data-voice=on]) a PR plays all four
     steps on a timer, as before. A tab jumps to the start of its PR."""
-    states = [(k, n) for k, *_ in WALKS for n in (1, 2, 3, 4)] + [("e", 1)]
+    states = [(k, n) for k, *_ in WALKS for n in (1, 2, 3, 4)]
     radios = "".join(f'<input type="radio" name="walk" id="wk-{k}{n}" class="wk p{k} k{n}"{" checked" if i == 0 else ""}>'
                      for i, (k, n) in enumerate(states))
     nexts = "".join(f'<label for="wk-{b[0]}{b[1]}" class="wk-next from-{a[0]}{a[1]}" title="Next step"></label>'
                     for a, b in zip(states, states[1:]))
     tabs = "".join(f'<label class="tab tab-{k}" for="wk-{k}1"><span class="chip">{pr}</span><span class="to">&rarr; {to}</span></label>'
                    for k, pr, to, _ in WALKS)
-    tabs += '<label class="tab tab-e" for="wk-e1"><span class="chip">all 100 PRs</span></label><span class="wk-hint">click: next step</span>'
+
     return (f'{radios}<div class="tabs">{tabs}</div><div class="wk-box">'
-            + "".join(p for *_, p in WALKS) + walk_map() + nexts + '</div>')
+            + "".join(p for *_, p in WALKS) + nexts + '</div>')
 
 
 add("triage", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">How we did it / Jev triage</p>
 <h2>Which Model Should Review This PR?</h2>
 </div>
-<p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On the 100 bugs it sent 2 PRs to Haiku, 26 to Sonnet and 72 to Opus 5.5.</p>
 </div>
 {win("review.route", walk(), cls="walk", i=1, tight=True)}''',
-    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. With the microphone off, each click shows the next step, then the next PR; with it on, a PR plays on a timer and a tab replays it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. That is the fan-out pattern from earlier: both questions go out in one request, code reads high stakes first, and for black#1 it never reads the depth answer. thefuck#8, slightly more comments, only adds a comment: Jev is fully sure there is no behavior change, so Haiku, for a fifth of a cent. The bug git blame points to sits in the code next to that comment, and no model found it. One more click shows all 100 PRs at their two answers: the high-stakes band at the top goes to Opus however shallow the change, below it everything right of 0.15 deep goes to Opus and the rest to Sonnet. 2 went to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
+    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. With the microphone off, each click shows the next step, then the next PR; with it on, a PR plays on a timer and a tab replays it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. That is the fan-out pattern from earlier: both questions go out in one request, code reads high stakes first, and for black#1 it never reads the depth answer. thefuck#8, slightly more comments, only adds a comment: Jev is fully sure there is no behavior change, so Haiku, for a fifth of a cent. The bug git blame points to sits in the code next to that comment, and no model found it. Across the 100 bugs, 2 went to Haiku, 26 to Sonnet and 72 to Opus. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
+    foot_l="", foot_r="")
+
+# All 100 routing decisions on one map, split from the triage walkthrough so a version can cut it.
+add("triage-map", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / all 100 PRs</p>
+<h2>Where 100 Pull Requests Landed</h2>
+</div>
+<p class="lede">Each dot is one PR at its two Jev answers. The high-stakes check comes first; below it, P(deep) decides.</p>
+</div>
+{win("review.route", walk_map(), cls="walk wmap", i=1, tight=True)}''',
+    "A map of all 100 pull requests: each dot sits at its two answers, and its coloured region says which model got it, one region per model. Across, the chance the PR needs a deep review; up, the chance it touches high-stakes code. The band at the top goes to Opus however shallow the change; below it, everything right of 0.15 deep goes to Opus and the rest to Sonnet, and the two with no behavior change go to Haiku. 2 to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone.",
     foot_l="Source: BugsInPy, 100 bugs, 27 Nov 2026", foot_r="Code review")
+
 
 results_slide(
     "results-jev", "hsot", "Back to the results / with Jev triage", "Same Bugs Found, For 13% Less",
@@ -2188,7 +2199,8 @@ def move_after(anchor, sid):
 
 
 move_after("results", "triage")
-move_after("triage", "results-jev")
+move_after("triage", "triage-map")
+move_after("triage-map", "results-jev")
 move_after("scale", "rag-how")
 move_after("rag-how", "rag-questions")
 move_after("rag-questions", "rag-results")

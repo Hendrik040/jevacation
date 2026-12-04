@@ -479,6 +479,20 @@
         }
       ]
     },
+    "triage-map": {
+      "topic": "a map of dots: P(deep) across, P(high stakes) up, one coloured region per model",
+      "points": [
+        {
+          "id": "triage-map.map",
+          "text": "Each dot sits at its two answers, and its region says which model got it."
+        },
+        {
+          "id": "triage-map.split",
+          "text": "2 went to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone.",
+          "must": false
+        }
+      ]
+    },
     "results-jev": {
       "topic": "back to the results with Jev triage: same 42 bugs found for 13 percent less",
       "points": [
