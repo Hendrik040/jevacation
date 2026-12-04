@@ -217,7 +217,6 @@
         "flow",
         "code",
         "split",
-        "harness",
         "bench-grid",
         "triage-map",
         "scale",
