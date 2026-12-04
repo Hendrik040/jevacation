@@ -357,6 +357,14 @@ def board(sid, w, h, parts, label):
             f'{"".join(parts)}</svg>')
 
 
+def board_plain(w, h, parts, label):
+    """A board without ids, for slides the stage page strips ids from: the holes are drawn one by one."""
+    holes = "".join(f'<rect x="{x + 10}" y="{y + 10}" width="4" height="4" style="fill:var(--rule)"/>'
+                    for x in range(0, w, 24) for y in range(0, h, 24))
+    return (f'<svg class="board" viewBox="0 0 {w} {h}" style="width:{w}px" shape-rendering="crispEdges" role="img" aria-label="{label}">'
+            f'<rect width="{w}" height="{h}" style="fill:var(--paper)"/>{holes}{"".join(parts)}</svg>')
+
+
 def what_board():
     """This deck's own slide change, opened up: Jev judges one thing, code decides the rest."""
     p = [
@@ -1141,14 +1149,14 @@ def sec_stream_picture():
     """NetworkSentinel's shape: plain local rules clear routine traffic, one odd flow drops to a side channel,
     and there one Jev call feeds the alert rule of app/worker.py with the defaults of app/config.py (0.85, 3).
     The road keeps moving: Jev sits beside the traffic, never in front of it."""
-    chain = [("node", "one Jev call"), ("node dash", "if suspicious &ge; 0.85"), ("node dash", "and severity &ge; 3"),
-             ("node dash", "and kind &ne; benign"), ("node hot", "ALERT")]
-    nodes = []
-    for i, (cls, text) in enumerate(chain):
-        t = f"{2.2 + 0.5 * i:.1f}s"
-        if i:
-            nodes.append(f'<p class="arrow sec-step" style="--t:{t}">&rarr;</p>')
-        nodes.append(f'<div class="{cls} sec-step" style="--t:{t}"><p class="sec-code">{text}</p></div>')
+    # Drawn with the breadboard parts of the Chain card on the patterns slide, so the room recognises it:
+    # a pink Jev chip, a judgment wire, three code gates in series, and the output that lights up.
+    parts = [bb_chip(10, 34, 230, 82, "one Jev call", pins=4), bb_wire([(240, 75), (290, 75)], j=True, i=1),
+             bb_gate(290, 47, 330, 56, "if suspicious &ge; 0.85"), bb_wire([(620, 75), (670, 75)], i=2),
+             bb_gate(670, 47, 290, 56, "and severity &ge; 3"), bb_wire([(960, 75), (1010, 75)], i=3),
+             bb_gate(1010, 47, 310, 56, "and kind &ne; benign"), bb_wire([(1320, 75), (1370, 75)], j=True, i=4),
+             bb_io(1370, 51, 180, 48, "ALERT", out=True, i=5)]
+    nodes = [f'<div class="sec-board" style="--base:2200ms">{board_plain(1560, 150, parts, "One Jev call, then three conditions in code, then the alert")}</div>']
     return f'''<div class="sec-pic">
 <div class="sec-stream">
 <div class="sec-stream-top">
