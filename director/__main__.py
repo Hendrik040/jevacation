@@ -261,13 +261,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
     try:
         load_env_file(Path(".env"))
         settings = _settings(args.settings)
-        whole_deck = load_deck(args.deck)
-        # The room sees the stage page, so the speaker notes are cut out before anything is served.
-        whole_payload = without_notes(deck_page(args.deck))
-        whole = len(whole_deck.slides)
+        whole = len(load_deck(args.deck).slides)
 
         def version_of(number: int) -> tuple[Any, dict[str, Any]]:
-            """The deck and the page payload for one version, read fresh from versions.json."""
+            """The deck and the page payload for one version, both read fresh from the deck folder."""
+            whole_deck = load_deck(args.deck)
+            # The room sees the stage page, so the speaker notes are cut out before anything is served.
+            whole_payload = without_notes(deck_page(args.deck))
             if number == versions.WHOLE:
                 return whole_deck, whole_payload
             chosen = versions.load(Path(args.deck) / "versions.json")

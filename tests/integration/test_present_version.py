@@ -82,3 +82,35 @@ async def test_a_bad_body_and_a_foreign_page_are_refused(tmp_path: Path) -> None
     async with running(tmp_path, switch=switcher([])) as rig:
         assert (await post(rig, {"nope": 1})).status == 400
         assert (await post(rig, {"version": 2}, Origin="http://evil.example")).status == 403
+
+
+def edit_deck(root: Path) -> None:
+    """What a rebuild does: one of the deck's slide files changes on disk."""
+    slides = root / "deck" / "project" / "slides"
+    slides.mkdir(parents=True, exist_ok=True)
+    (slides / "edited.html").write_text("<section></section>", encoding="utf-8")
+
+
+async def test_loading_the_page_again_reads_an_edited_deck(tmp_path: Path) -> None:
+    calls: list[int] = []
+    async with running(tmp_path, switch=switcher(calls)) as rig:
+        await rig.get("/api/deck")
+        assert calls == []  # nothing changed, so the running director stays
+        before = await rig.health()
+        edit_deck(tmp_path)
+        deck = json.loads(await (await rig.get("/api/deck")).text())
+        assert calls == [1] and deck == {**V2_PAYLOAD, "version": 1}
+        assert (await rig.health())["instance"] != before["instance"]
+        await rig.get("/api/deck")
+        assert calls == [1]
+
+
+async def test_an_edited_deck_that_cannot_be_loaded_keeps_the_old_one(tmp_path: Path) -> None:
+    def broken(number: int):
+        raise OSError("half written")
+
+    async with running(tmp_path, switch=broken) as rig:
+        before = json.loads(await (await rig.get("/api/deck")).text())
+        edit_deck(tmp_path)
+        response = await rig.get("/api/deck")
+        assert response.status == 200 and json.loads(await response.text()) == before

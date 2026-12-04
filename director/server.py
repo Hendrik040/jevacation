@@ -33,6 +33,7 @@ from aiohttp import WSMsgType, web
 from . import edits, protocol, review, versions
 from .deck import DeckError, deck_page
 from .loop import Director
+from .types import JevError
 
 log = logging.getLogger("director.server")
 
@@ -141,6 +142,22 @@ class Hub:
         await asyncio.gather(*(one(page, transport) for page, transport in pages))
 
 
+def deck_stamp(deck_dir: Path) -> tuple[tuple[str, int, int], ...]:
+    """Which deck files the director reads, and when each was last written. Typed edits (edits.json)
+    are left out: the pages read those themselves."""
+    seen = []
+    for pattern in ("*.json", "project/*.json", "project/slides/*.html"):
+        for path in sorted(deck_dir.glob(pattern)):
+            if path.name == "edits.json":
+                continue
+            try:
+                found = path.stat()
+            except OSError:
+                continue  # a rebuild is replacing it
+            seen.append((path.relative_to(deck_dir).as_posix(), found.st_mtime_ns, found.st_size))
+    return tuple(seen)
+
+
 class _Live:
     """What the server presents right now: the director, its deck payload and the version number.
 
@@ -151,6 +168,7 @@ class _Live:
         self.payload = payload
         self.version = version
         self.task: asyncio.Task[Any] | None = None
+        self.stamp: tuple[tuple[str, int, int], ...] = ()
 
 
 DIRECTOR = web.AppKey("director", Director)
@@ -234,6 +252,7 @@ def build_app(
     hub = Hub()
     live = _Live(director, deck_payload, version)
     director.send = hub.broadcast
+    live.stamp = deck_stamp(deck_dir)
     connections = itertools.count(1)
     # For the pages that gave themselves an id in hello: the number their words are heard under.
     speakers: OrderedDict[str, int] = OrderedDict()
@@ -258,6 +277,8 @@ def build_app(
         return web.FileResponse(stage_dir / "index.html")
 
     async def api_deck(request: web.Request) -> web.Response:
+        # A page that is loaded again shows the deck as it is on disk now, not as it was at start.
+        await reload_edited_deck()
         return web.json_response({**live.payload, "version": live.version})
 
     async def api_health(request: web.Request) -> web.Response:
@@ -506,29 +527,50 @@ def build_app(
         except (ValueError, KeyError, TypeError, json.JSONDecodeError):
             return web.json_response({"error": 'Send {"version": <number>}.'}, status=400)
         async with switch_lock:
-            if number == live.version:
-                return web.json_response({"version": live.version, "slides": len(live.payload.get("slides", []))})
+            if number != live.version or await asyncio.to_thread(deck_stamp, deck_dir) != live.stamp:
+                try:
+                    await replace_director(number)
+                except (DeckError, versions.VersionError, OSError) as error:
+                    return web.json_response({"error": str(error)}, status=400)
+        return web.json_response({"version": live.version, "slides": len(live.payload.get("slides", []))})
+
+    async def reload_edited_deck() -> None:
+        """Start a new director on the same version when the deck's files changed since this one."""
+        if switch is None:
+            return
+        async with switch_lock:
+            if await asyncio.to_thread(deck_stamp, deck_dir) == live.stamp:
+                return
             try:
-                new_director, payload = await asyncio.to_thread(switch, number)
-            except (DeckError, versions.VersionError, OSError) as error:
-                return web.json_response({"error": str(error)}, status=400)
-            old = live.director
-            old.stop()
-            task = live.task
-            if task is not None and not task.done():
-                done, _ = await asyncio.wait({task}, timeout=LOOP_STOP_TIMEOUT_S)
-                if not done:
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
-            # The recording goes on in the same file: only the Jev client of the old run is closed.
-            await old.jev.aclose()
-            new_director.send = hub.broadcast
-            live.director, live.payload, live.version = new_director, payload, number
-            live.task = asyncio.create_task(new_director.run(), name="director-loop")
-            log.info("now presenting version %d (%d slides)", number, len(payload.get("slides", [])))
-            # Every open page says hello again to the new director and loads the new deck.
-            await hub.close()
-        return web.json_response({"version": number, "slides": len(payload.get("slides", []))})
+                await replace_director(live.version)
+            except (DeckError, versions.VersionError, OSError, JevError) as error:
+                # Mid-rebuild or broken: the old deck stays up, and the next load tries again.
+                log.warning("the edited deck could not be loaded, still presenting the old one: %s", error)
+
+    async def replace_director(number: int) -> None:
+        """Put a director for version `number`, read from disk now, in place of the running one.
+        Call with `switch_lock` held."""
+        stamp = await asyncio.to_thread(deck_stamp, deck_dir)
+        new_director, payload = await asyncio.to_thread(switch, number)
+        old = live.director
+        shown = old.rules.on_screen
+        old.stop()
+        task = live.task
+        if task is not None and not task.done():
+            done, _ = await asyncio.wait({task}, timeout=LOOP_STOP_TIMEOUT_S)
+            if not done:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        # The recording goes on in the same file: only the Jev client of the old run is closed.
+        await old.jev.aclose()
+        new_director.send = hub.broadcast
+        live.director, live.payload, live.version, live.stamp = new_director, payload, number, stamp
+        if new_director.deck.has_slide(shown):
+            await new_director.on_key("goto", shown)  # stay where the talk was
+        live.task = asyncio.create_task(new_director.run(), name="director-loop")
+        log.info("now presenting version %d (%d slides)", number, len(payload.get("slides", [])))
+        # Every open page says hello again to the new director and loads the new deck.
+        await hub.close()
 
     app = web.Application(middlewares=[local_guard(host)], client_max_size=MAX_MESSAGE_BYTES)
     app[DIRECTOR] = live.director
