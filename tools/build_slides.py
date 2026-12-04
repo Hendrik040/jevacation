@@ -856,21 +856,26 @@ def pl_card(y, h, lines):
 def pl_board(n):
     """One Jev step as logic blocks: the question, the chip that answers it, the gates in code, what comes out."""
     if n == "2":
-        p = [pl_card(24, 80, [("How deep a review?", "pl-q"), ("none &middot; local &middot; deep", "pl-s")]),
-             pl_card(160, 80, [("Is it high stakes?", "pl-q"), ("auth, money, deletion, concurrency", "pl-s")])]
-        for y, kind, i in ((32, "Score", 0), (168, "Noul", 1)):
-            p += [bb_wire([(522, y + 32), (590, y + 32)], i=i), bb_chip(590, y, 170, 64, kind, pins=3),
-                  bb_wire([(760, y + 32), (850, y + 32)], j=True, i=i + 1)]
-        p += [bb_cmp(850, 64, 170, 84, "&le; .15"), bb_label(850, 16, "safe enough?", "start", "bb-cap small"),
-              bb_cmp(850, 200, 170, 84, "&ge; .50"), bb_label(850, 262, "high stakes", "start", "bb-cap small"),
-              bb_wire([(1020, 64), (1060, 64), (1060, 30), (1380, 30)], i=3),
-              bb_wire([(1060, 64), (1060, 90), (1380, 90)], i=3),
-              bb_wire([(1060, 90), (1060, 182), (1180, 182)], i=3), bb_label(1072, 150, "else", "start", "bb-cap small"),
-              bb_wire([(1020, 200), (1100, 200), (1100, 218), (1180, 218)], i=3),
-              bb_or(1160, 164, 110, 72), bb_wire([(1270, 200), (1380, 200)], i=4),
-              bb_io(1380, 6, 230, 48, "Haiku 5.5", i=4), bb_io(1380, 66, 230, 48, "Sonnet 5.5", i=5),
-              bb_io(1380, 176, 230, 48, "Opus 5.5", i=6)]
-        label = "A Score for depth and a Noul for high stakes; code picks Haiku, Sonnet or Opus"
+        # Code adds up the chance of the levels too deep for each model (shared/routing.py, pick_level).
+        p = [pl_card(40, 66, [("How deep a review?", "pl-q"), ("none &middot; local &middot; deep", "pl-s")]),
+             bb_wire([(522, 73), (590, 73)], i=0), bb_chip(590, 47, 170, 52, "Score", pins=3),
+             bb_wire([(760, 73), (790, 73), (790, 34), (820, 34)], j=True, i=1),
+             bb_wire([(790, 73), (790, 110), (820, 110)], j=True, i=1),
+             bb_gate(820, 10, 240, 48, "&Sigma; local + deep"), bb_gate(820, 86, 240, 48, "&Sigma; deep"),
+             bb_wire([(1060, 34), (1090, 34)], i=2), bb_cmp(1090, 34, 130, 60, "&le; .15"),
+             bb_wire([(1060, 110), (1090, 110)], i=2), bb_cmp(1090, 110, 130, 60, "&le; .15"),
+             bb_wire([(1220, 34), (1380, 34)], i=3), bb_label(1260, 24, "yes", cls="bb-cap small"),
+             bb_wire([(1220, 110), (1380, 110)], i=3), bb_label(1260, 100, "else, yes", cls="bb-cap small"),
+             pl_card(199, 66, [("Is it high stakes?", "pl-q"), ("auth, money, deletion, concurrency", "pl-s")]),
+             bb_wire([(522, 232), (590, 232)], i=0), bb_chip(590, 206, 170, 52, "Noul", pins=0),
+             bb_wire([(760, 232), (1090, 232)], j=True, i=1), bb_cmp(1090, 232, 130, 60, "&ge; .50"),
+             bb_wire([(1140, 128), (1140, 188), (1270, 188)], i=3), bb_label(1150, 160, "neither", "start", "bb-cap small"),
+             bb_wire([(1220, 232), (1270, 232)], i=3),
+             bb_or(1250, 172, 100, 76), bb_wire([(1350, 210), (1380, 210)], i=4),
+             bb_io(1380, 10, 230, 48, "Haiku 5.5", i=4), bb_io(1380, 86, 230, 48, "Sonnet 5.5", i=5),
+             bb_io(1380, 186, 230, 48, "Opus 5.5", i=6)]
+        label = ("A Score gives a chance for each depth; code adds up the levels too deep for Haiku, then for "
+                 "Sonnet, and takes the first at 0.15 or less; neither, or high stakes, means Opus")
     elif n == "3":
         # Four separate Nouls in one request, each wired to the one place code reads it.
         rows = (35, 101, 167, 233)
@@ -946,7 +951,7 @@ add("pipeline", "", f'''
 <h2>The Code Review Pipeline</h2>
 </div>
 {win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
-    "One real agent in one picture: the code reviewer with Jev inside. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
+    "One real agent in one picture: the code reviewer with Jev inside. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. The depth answer is a Score, a chance for each of none, local and deep; code adds up the chances of the levels too deep for a model, and takes the cheapest model where that sum is at most 0.15. High stakes goes to Opus regardless. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
     foot_l="", foot_r="")
 
 # The benchmark: BugsInPy, the open dataset the code-review agent is measured on. Facts from the
