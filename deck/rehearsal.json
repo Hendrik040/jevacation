@@ -449,6 +449,14 @@
       ]
     },
     {
+      "slide": "pipeline",
+      "say": [
+        "One pull request goes in, one GitHub review comes out, in six steps.",
+        "Jev makes three small decisions on the way.",
+        "The model does the reviewing."
+      ]
+    },
+    {
       "slide": "triage",
       "say": [
         "One more decision in the same agent: which model reviews a pull request.",

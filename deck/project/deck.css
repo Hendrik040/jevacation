@@ -306,6 +306,37 @@ section.dark .arrow { color: var(--paper); }
 @keyframes walk-pick { from { background: var(--paper); border-color: var(--rule); box-shadow: none; } to { background: var(--pink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } }
 @media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill { animation: none; } }
 
+/* pipeline: one pull request from link to review (tools/build_slides.py: pipeline). The six tiles are
+   radio buttons, so clicking through needs no script, and showing a panel replays its entrance. The
+   base styles are the final state; the two rules at the end hold it still for reduced motion and in
+   the stage tray's small copies. */
+.pl { flex: 1; min-height: 0; }
+.pl .win-body { padding: 28px 32px 24px; gap: 30px; flex: 1; }
+.pl-flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 34px; }
+.pl-tile { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; border: 3px solid var(--ink); background: var(--paper); cursor: pointer; }
+.pl-tile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pl-tile:not(:last-child)::after { content: "\2192"; position: absolute; right: -30px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 26px; color: var(--ink); }
+.pl-tile .n { font-family: var(--pixel); font-size: 40px; line-height: 1; }
+.pl-tile .t { font-family: var(--display); font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
+.pl-tile .by { font-family: var(--mono); font-size: 18px; line-height: 1.2; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.pl-tile.jev .by { color: var(--pink-deep); }
+.pl-tile:hover, .pl-tile:focus-within { box-shadow: 6px 6px 0 var(--ink); }
+.pl-tile:has(input:checked) { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
+.pl-tile:has(input:checked) .by { color: var(--ink); }
+.pl-panel { display: none; grid-template-columns: 1.55fr 1fr; gap: 64px; align-items: start; border-top: 2px solid var(--ink); padding-top: 26px; }
+.pl:has(.s-1:checked) .pl-p-1, .pl:has(.s-2:checked) .pl-p-2, .pl:has(.s-3:checked) .pl-p-3,
+.pl:has(.s-4:checked) .pl-p-4, .pl:has(.s-5:checked) .pl-p-5, .pl:has(.s-6:checked) .pl-p-6 { display: grid; }
+.pl-panel h3 { margin: 0; font-size: 56px; line-height: 1.02; letter-spacing: -0.03em; }
+.pl-panel .say { margin: 18px 0 0; font-size: 32px; line-height: 1.35; color: var(--ink-soft); max-width: 30ch; }
+.pl-who { display: flex; flex-direction: column; gap: 14px; border-left: 2px solid var(--ink); padding-left: 24px; }
+.pl-who .k { margin: 0; font-family: var(--mono); font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.pl-who .chip.jev { background: var(--pink-deep); color: var(--ink); }
+.pl-who .d { margin: 0; font-family: var(--mono); font-size: 24px; line-height: 1.45; }
+.pl-hint { margin: auto 0 0; font-family: var(--mono); font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.pl-in { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
+@media (prefers-reduced-motion: reduce) { .pl-in { animation: none; } }
+.jv-mini .pl-in { animation: none !important; }
+
 /* The security segment: sec-limit, sec-stream, sec-questions and sec-middle. Motion is CSS only, because
    the stage page restarts nothing else when a slide is shown. Every base style below is the final state
    and the keyframes only say where it comes from, so a still of any of these slides reads complete. The
@@ -405,3 +436,4 @@ section.dark .arrow { color: var(--paper); }
 .types-flow .node.hot { flex: 0.95; align-items: flex-start; }
 .code.mini { padding: 18px 20px; }
 .code.mini p { font-size: 21px; line-height: 1.5; }
+

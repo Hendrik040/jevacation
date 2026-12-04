@@ -1134,6 +1134,62 @@ add("learnings", "", f'''
     "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
     foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Closer")
 
+# The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
+# button, so clicking through needs no script. Three of the six are Jev decisions; the slides after
+# this one zoom into them. Facts from the code-review-agent repository, main at 82351ea (3 Dec 2026),
+# and its open PR #33 for the context step.
+PIPE = [
+    ("1", "PR in", "code", "A Pull Request Arrives",
+     "Code fetches the diff and clones the repository into a sandbox.",
+     "GitHub API &middot; git clone<br>local folder or Daytona"),
+    ("2", "Triage", "jev", "Pick The Reviewer",
+     "Jev reads the title and the diff and picks the cheapest model it trusts with this PR.",
+     "two typed questions<br>&rarr; Haiku, Sonnet or Opus 5.5"),
+    ("3", "Learnings", "jev", "Pick Past Corrections",
+     "Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions.",
+     "yes/no questions per candidate<br>&rarr; the top 5 go into the prompt"),
+    ("4", "Context", "jev", "Pick The Context",
+     "Jev decides which callers and callees the reviewer sees, and how much of each.",
+     "one yes/no per candidate<br>&rarr; a tenth of the context, same bugs found"),
+    ("5", "Review", "model", "The Model Reviews",
+     "The model reads, searches and runs code in the sandbox until it submits its findings.",
+     "Opus 5.5 &middot; up to 100 turns<br>read, grep, AST search, bash"),
+    ("6", "Post", "code", "One GitHub Review",
+     "The findings land on the changed lines as one review, with inline comments and a summary.",
+     "inline comments + summary"),
+]
+PIPE_WHO = {"code": "Code", "jev": "Jev", "model": "Model"}
+
+
+def pipeline():
+    """Six step tiles in a row, then the panel of the step that is picked."""
+    tiles = "".join(
+        f'<label class="pl-tile{" jev" if who == "jev" else ""}"><input type="radio" name="pl" class="s-{n}"'
+        f'{" checked" if n == "1" else ""}><span class="n">{n}</span><span class="t">{short}</span>'
+        f'<span class="by">{PIPE_WHO[who]}</span></label>'
+        for n, short, who, *_ in PIPE)
+    panels = "".join(
+        f'<div class="pl-panel pl-p-{n}"><div class="pl-in" style="--t:0s"><h3>{title}</h3>'
+        f'<p class="say">{say}</p></div><div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
+        f'<span class="chip{" jev" if who == "jev" else ""}">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>'
+        for n, short, who, title, say, detail in PIPE)
+    return (f'<div class="pl-flow">{tiles}</div>{panels}'
+            f'<p class="pl-hint">click a step &middot; three of the six are a Jev decision</p>')
+
+
+add("pipeline", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">The code-review agent / one PR, end to end</p>
+<h2>What Happens To One Pull Request?</h2>
+</div>
+<p class="lede">Six steps from a PR link to a review. Jev makes three small decisions on the way; the model does the reviewing.</p>
+</div>
+{win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
+    "Before the routing slide, the whole agent in one picture. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev picks the reviewer, the cheapest model it trusts with this PR; that is the next slide. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
+    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Closer")
+
+
 # Measured on Hendrik's code-review agent, 26-27 Nov 2026: 30 BugsInPy bugs (10 Opus 4.7 found at low
 # effort, 10 it found only at high or max, 10 it never found), each routed once by shared/routing.py on
 # claude/jev-model-routing (3e69e01) and scored from stored reviews of every tier. The three rows in the

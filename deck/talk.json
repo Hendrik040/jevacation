@@ -853,6 +853,23 @@
         }
       ]
     },
+    "pipeline": {
+      "topic": "how one pull request moves through the code-review agent, from the link to the posted review",
+      "points": [
+        {
+          "id": "pipeline.six-steps",
+          "text": "A pull request link goes in and one GitHub review comes out, in six steps."
+        },
+        {
+          "id": "pipeline.three-decisions",
+          "text": "Jev makes three small decisions on the way: which model reviews, which past corrections it sees, and which code goes into its context."
+        },
+        {
+          "id": "pipeline.model-reviews",
+          "text": "The model does the reviewing: it reads, searches and runs code in a sandbox until it submits its findings."
+        }
+      ]
+    },
     "triage": {
       "topic": "routing each pull request to the cheapest reviewer model that Jev trusts with it",
       "points": [
