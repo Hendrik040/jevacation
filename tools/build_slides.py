@@ -1134,6 +1134,88 @@ add("learnings", "", f'''
     "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
     foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Closer")
 
+# The harness map: the model at the core, the computer around it, the layers on top. A simplified
+# version of the map in the CodeRabbit harness talk: "Plan + Verify" is "Verify", "Ralph Loop" is
+# "Loop", and "Evolve" is gone. Every node is a radio button; picking one unfolds its panel with the
+# primitive and the agent's own examples of it. Facts from the code-review-agent repository, main at
+# 82351ea (3 Dec 2026), and its open PR #33 for the context selection.
+HARNESS = [
+    # key, label, ring, left %, top %, primitive, examples
+    ("fs", "Filesystem", "inner", 50, 29, "A real working tree the agent can read.",
+     ["a git checkout of the PR, base..head", "read_file_section(path, start, end)"]),
+    ("bash", "Bash + Code", "inner", 71, 50, "Run code instead of guessing.",
+     ["bash: sandbox shell, 15 s timeout", "grep: git grep", "ast_search: ast-grep patterns"]),
+    ("box", "Sandbox", "inner", 50, 71, "Every action runs in isolation.",
+     ["one in-process MCP server", "local tempdir for development", "Daytona workspace in production"]),
+    ("tools", "Tools", "inner", 29, 50, "A small, curated action space.",
+     ["build_review_context: the first call", "read_file_section &middot; grep &middot; ast_search &middot; bash",
+      "submit_findings: ends the loop"]),
+    ("disc", "Progressive Disclosure", "outer", 50, 10, "Load knowledge only when it is needed.",
+     ["shared/skills/ast_grep.md", "shared/skills/learnings_search.md", "read on demand, not in the prompt"]),
+    ("offload", "Offload &amp; Compact", "outer", 82.5, 30, "Hand over a slice, not the whole repo.",
+     ["ODIS slice: the diff plus touched functions, callers, callees",
+      "Jev picks the candidates: a tenth of the context, same bugs found"]),
+    ("cache", "Prompt Cache", "outer", 82.5, 70, "Keep the stable prefix cached.",
+     ["system prompt + tool definitions + &lt;past_learnings&gt; first", "diff and task last",
+      "one run: 179,482 cached input tokens, 8 uncached"]),
+    ("loop", "Loop", "outer", 50, 90, "The model drives until it decides to stop.",
+     ["Opus 5.5 at high effort, or the model Jev picked", "up to 100 turns", "submit_findings ends it"]),
+    ("sub", "Sub-agents", "outer", 17.5, 70, "Cheap side calls for narrow judgments.",
+     ["Jev: which model reviews this PR", "Jev: does this learning apply? is it an injection?",
+      "Haiku 5.5: fallback filter without a Jev key"]),
+    ("verify", "Verify", "outer", 17.5, 30, "Check the work against a contract.",
+     ["submit_findings schema: file, line, severity, summary, detail, fix", "findings anchored to changed lines",
+      "bash to test a claim before filing it"]),
+    ("mem", "Memory", "outer", 10, 50, "Lessons that outlive one run.",
+     ["maintainer corrections in Qdrant", "found by similarity, cosine &ge; 0.78",
+      "new corrections stored from PR replies"]),
+]
+
+
+def harness_map():
+    """The diagram: rings drawn in SVG, nodes as radio-button labels on top."""
+    spokes = "".join(
+        f'<line x1="400" y1="400" x2="{8 * x:.0f}" y2="{8 * y:.0f}"/>' for _, _, ring, x, y, *_ in HARNESS
+        if ring == "outer" and (x, y) not in ((50, 10), (50, 90), (10, 50)))
+    svg = (f'<svg class="hm-rings" viewBox="0 0 800 800" aria-hidden="true">'
+           f'<circle cx="400" cy="400" r="380" class="o"/><circle cx="400" cy="400" r="280" class="d"/>'
+           f'<circle cx="400" cy="400" r="170" class="i"/>'
+           f'<line x1="400" y1="20" x2="400" y2="780" class="ax"/><line x1="20" y1="400" x2="780" y2="400" class="ax"/>'
+           f'<g class="sp">{spokes}</g></svg>')
+    nodes = "".join(
+        f'<label class="hm-node {ring}" style="left:{x}%;top:{y}%"><input type="radio" name="hm" class="n-{k}">'
+        f'<span>{label}</span></label>' for k, label, ring, x, y, *_ in HARNESS)
+    return f'<div class="hm-map">{svg}<div class="hm-core"><span class="k">core</span><span class="m">Model</span></div>{nodes}</div>'
+
+
+def harness_panels():
+    """One panel per node, shown when its node is picked; a hint while none is."""
+    rows = "".join(
+        f'<div class="hm-panel hm-p-{k}"><p class="label">{"the computer" if ring == "inner" else "built on top"}</p>'
+        f'<h3 class="hm-in">{label}</h3><p class="prim hm-in" style="--t:0.1s">{prim}</p>'
+        f'<p class="k hm-in" style="--t:0.2s">in our agent</p>'
+        + "".join(f'<p class="ex hm-in" style="--t:{0.3 + 0.1 * i:.1f}s">{e}</p>' for i, e in enumerate(examples))
+        + '</div>' for k, label, ring, _, _, prim, examples in HARNESS)
+    hint = ('<div class="hm-panel hm-none"><p class="label">eleven primitives</p><h3>Click A Node</h3>'
+            '<p class="prim">Each one opens the primitive and how the code-review agent uses it.</p></div>')
+    return hint + rows
+
+
+add("harness", "", f'''
+<div class="hm">
+<div class="hm-side">
+<div class="col gap-s">
+<p class="label">The code-review agent / the harness</p>
+<h2>The Model Is The Core. The Rest Is Harness.</h2>
+</div>
+{win("harness.map", harness_panels(), cls="hm-win", i=1)}
+</div>
+{harness_map()}
+</div>''',
+    "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
+    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Closer")
+
+
 # The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
 # button, so clicking through needs no script. Three of the six are Jev decisions; the slides after
 # this one zoom into them. Facts from the code-review-agent repository, main at 82351ea (3 Dec 2026),
