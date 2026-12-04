@@ -1116,28 +1116,6 @@
         }
       ]
     },
-    "siege-setup": {
-      "topic": "the simulation setup, four lookouts guard one online shop, attackers and their remedies, what each is asked",
-      "points": [
-        {
-          "id": "siege-setup.four-lookouts",
-          "text": "Four lookouts guard the same online shop: Jev and three language models, Claude Haiku, Claude Sonnet and GPT Sol."
-        },
-        {
-          "id": "siege-setup.rules",
-          "text": "Every look costs gold at the list price, and an answer that comes after the attacker reaches the wall is too late."
-        },
-        {
-          "id": "siege-setup.caveat",
-          "text": "This is our own test set, not the paper's, and Jev's questions were tuned on this scenario."
-        },
-        {
-          "id": "siege-setup.code-decides",
-          "text": "Plain code, not the model, turns the answers into defenders.",
-          "must": false
-        }
-      ]
-    },
     "siege-lite": {
       "topic": "ladder crew, swarm, impostor, catapult; Jev, Haiku, Sonnet, Sol; gold pays every look",
       "points": [
@@ -1416,6 +1394,29 @@
         {
           "id": "connect.code",
           "text": "The code-review agent is public, with the benchmark behind every number."
+        }
+      ]
+    },
+    "siege-setup": {
+      "topic": "the simulation setup, four lookouts guard one online shop, attackers and their remedies, what each is asked",
+      "listen": false,
+      "points": [
+        {
+          "id": "siege-setup.four-lookouts",
+          "text": "Four lookouts guard the same online shop: Jev and three language models, Claude Haiku, Claude Sonnet and GPT Sol."
+        },
+        {
+          "id": "siege-setup.rules",
+          "text": "Every look costs gold at the list price, and an answer that comes after the attacker reaches the wall is too late."
+        },
+        {
+          "id": "siege-setup.caveat",
+          "text": "This is our own test set, not the paper's, and Jev's questions were tuned on this scenario."
+        },
+        {
+          "id": "siege-setup.code-decides",
+          "text": "Plain code, not the model, turns the answers into defenders.",
+          "must": false
         }
       ]
     },

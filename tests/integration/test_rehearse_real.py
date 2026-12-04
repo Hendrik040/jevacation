@@ -86,7 +86,7 @@ def _guard_message(report: RehearsalReport, what: str) -> str:
 def test_the_script_covers_every_slide_once_in_deck_order(deck: Deck, script: dict[str, Any]) -> None:
     # the reference slides after the thank-you slide are not spoken: they are shown by a key press only
     assert [part["slide"] for part in script["parts"]] == [slide.id for slide in deck.slides if slide.section != "Reference slides"]
-    assert len(script["parts"]) == 79
+    assert len(script["parts"]) == 78
 
 
 def test_the_script_has_the_shape_the_task_asks_for(deck: Deck, script: dict[str, Any]) -> None:
@@ -163,7 +163,7 @@ def test_regression_guard_the_simulated_run_follows_the_whole_talk(run: tuple[Re
         f"worst {report.worst_lag_s:+.1f} s; {report.ticks} requests; "
         f"audience questions as expected: {sum(1 for result in report.qa if result.ok)} of {len(report.qa)}."
     )
-    assert report.followed == report.transitions == 78, _guard_message(
+    assert report.followed == report.transitions == 77, _guard_message(
         report, "Not every transition was followed by rule."
     )
     assert report.missed == (), _guard_message(report, f"Slides were missed: {', '.join(report.missed)}.")

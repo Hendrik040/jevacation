@@ -1527,7 +1527,7 @@ def siege_setup_body():
         ("Which kind of attack?", "one of eight"), ("How much harm?", "0 to 4")])
     jev_win = win("Jev: narrow questions, one call", jev_q, tight=True)
     llm_win = win("The LLMs: one prompt, four questions, JSON back", llm_q, tight=True)
-    head = sec_head("Putting it together / the simulation", "Four Lookouts Guard One Shop",
+    head = sec_head("Reference slides / the castle demo", "Four Lookouts Guard One Shop",
                     "200 visitors walk up to one online shop. Four lookouts judge each one; plain code turns their "
                     "answers into defenders.")
     return head + f"""
@@ -1592,7 +1592,7 @@ add("siege-paper", "siege", siege_paper_body(),
     foot_l="Numbers from the paper's Tables 2 and 4. Its abstract names GPT-5.6 Luna; its tables compare Gemini 3.6 Flash.", foot_r="")
 
 add("siege-setup", "siege", siege_setup_body(),
-    "This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
+    "Reference slide, for questions after the talk: how the castle demo is set up. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
     foot_l=SIEGE_NOTE, foot_r="")
 
 # The simulation with only a few elements: four attackers, four lookouts, two rules.
@@ -2883,6 +2883,9 @@ move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open
 move_after("siege-run", "framing-one")
 move_after("wrap", "start")
 move_after("start", "connect")
+# Reference slides, after the thank-you slide: the simulation's set-up, then the questions and their outcome.
+move_after("ref-questions", "siege-setup")
+move_after("siege-setup", "ref-questions")
 move_after("review-why", "harness")
 move_after("results", "triage")
 move_after("triage", "triage-map")

@@ -25,7 +25,7 @@ SLIDE_KEYS = {"topic", "listen", "points"}
 POINT_KEYS = {"id", "text", "must"}
 
 # The cover, and the reference slides after the thank-you slide: shown by a key press only.
-SILENT_SLIDES = {"cover", "ref-questions"}
+SILENT_SLIDES = {"cover", "ref-questions", "siege-setup"}
 """The slides Jev is never asked about. The deck starts on the cover and must never jump back to it."""
 SHORT_SLIDES = {"cover", "wrap"}
 """The slides that may have no talking point at all. Every other slide is a content slide."""
@@ -465,7 +465,7 @@ def test_only_the_cover_does_not_listen(entries: dict[str, dict[str, Any]]) -> N
     silent = {slide_id for slide_id, entry in entries.items() if entry.get("listen", True) is False}
     assert silent == SILENT_SLIDES
     # The key is left out wherever it would only repeat the default.
-    assert [slide_id for slide_id, entry in entries.items() if "listen" in entry] == sorted(SILENT_SLIDES)
+    assert {slide_id for slide_id, entry in entries.items() if "listen" in entry} == SILENT_SLIDES
 
 
 def test_the_cover_is_the_first_slide(outline: list[dict[str, Any]]) -> None:
@@ -474,7 +474,7 @@ def test_the_cover_is_the_first_slide(outline: list[dict[str, Any]]) -> None:
     # the thank-you slide closes the talk, after wrap and Where To Start; only reference slides follow it
     talk = [slide["id"] for slide in outline if slide["section"] != "Reference slides"]
     assert talk[-1] == "connect"
-    assert [slide["id"] for slide in outline][len(talk):] == ["ref-questions"]
+    assert [slide["id"] for slide in outline][len(talk):] == ["siege-setup", "ref-questions"]
 
 
 # ----------------------------------------------------------------------------- vocabulary and fixes
@@ -581,7 +581,7 @@ def test_the_deck_loader_accepts_the_file(talk: dict[str, Any]) -> None:
     deck_module = pytest.importorskip("director.deck", reason="The deck loader is not written yet.")
     deck = deck_module.load_deck(DECK)
     assert [slide.id for slide in deck.slides] == list(talk["slides"])
-    assert [slide.id for slide in deck.slides if not slide.listen] == ["cover", "ref-questions"]
+    assert [slide.id for slide in deck.slides if not slide.listen] == ["cover", "siege-setup", "ref-questions"]
     assert sum(len(slide.points) for slide in deck.slides) == sum(
         len(entry.get("points", [])) for entry in talk["slides"].values()
     )

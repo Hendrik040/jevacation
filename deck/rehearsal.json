@@ -579,16 +579,6 @@
       ]
     },
     {
-      "slide": "siege-setup",
-      "say": [
-        "To pull it together, I built a simulation.",
-        "Four lookouts guard the same online shop: Jev and three language models.",
-        "Every look costs gold at the list price, and an answer that comes after the attacker reaches the wall is too late.",
-        "Plain code, not the model, turns the answers into defenders.",
-        "One caveat: this is our own test set, not the paper's, and Jev's questions were tuned on this scenario."
-      ]
-    },
-    {
       "slide": "siege-lite",
       "say": [
         "One simulation to pull it together.",

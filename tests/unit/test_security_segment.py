@@ -68,7 +68,7 @@ def test_the_segment_sits_between_patterns_and_demo() -> None:
     # sec-watch (scan the code, watch the traffic) opens the segment.
     # siege-lite is the simple version of siege-setup; version 7 shows it instead.
     # framing-one (the one-box framing slide) follows the recorded siege.
-    assert ids[at : at + 12] == ["patterns", "sec-watch", *SEC, "siege-paper", "siege-setup", "siege-lite", "siege-run", "framing-one", "demo"]
+    assert ids[at : at + 11] == ["patterns", "sec-watch", *SEC, "siege-paper", "siege-lite", "siege-run", "framing-one", "demo"]
     assert {slide(sid)["section"] for sid in SEC} == {"Putting it together"}
 
 
