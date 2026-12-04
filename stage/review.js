@@ -531,6 +531,8 @@ async function loadDeck() {
   if (deck.title) document.title = `Review · ${deck.title}`;
   const links = [
     '<link rel="stylesheet" href="/stage/stage.css">',
+    // The deck's fonts as files on this computer, first, so the slides look the same with no network.
+    '<link rel="stylesheet" href="/deck/fonts/fonts.css">',
     ...(Array.isArray(deck.fonts) ? deck.fonts : []).map((href) => `<link rel="stylesheet" href="${attr(href)}">`),
     deck.css ? `<link rel="stylesheet" href="${attr(deck.css)}">` : "",
   ].join("");

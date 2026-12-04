@@ -20,6 +20,9 @@ import { createLiveWindows } from "./ui-live.js";
 import { connect, socketUrl } from "./ui-socket.js";
 import { createSpeech, speechOptions } from "./ui-speech.js";
 import { applyEdits, editsOf, fetchEdits } from "./edits.js";
+
+/** The stylesheet of the deck's fonts as files on this computer (deck/fonts/fonts.css). */
+const LOCAL_FONTS = "/deck/fonts/fonts.css";
 import { audienceAllows, isAudience, openAudience } from "./ui-audience.js";
 
 /** The size every slide is designed at. */
@@ -276,7 +279,9 @@ async function loadDeck() {
   if (state.title) document.title = state.title;
 
   // Fonts come from the network and may be missing in the room. The deck names fallbacks, so nothing waits for them.
-  for (const href of Array.isArray(deck.fonts) ? deck.fonts : []) {
+  // The deck's fonts are also kept next to the deck (deck/fonts), so the slides look the same with
+  // no network. That copy is loaded first; where it is missing, the request just fails.
+  for (const href of [LOCAL_FONTS, ...(Array.isArray(deck.fonts) ? deck.fonts : [])]) {
     if (typeof href !== "string" || !href) continue;
     const font = document.createElement("link");
     font.rel = "stylesheet";
