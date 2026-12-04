@@ -841,9 +841,12 @@ RESULTS = [
 RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l")}
 
 
-def results_chart():
+def results_chart(keys="hsot"):
+    """The chart with the setups in `keys`; the "13% cheaper" bracket only when Jev triage is on it."""
     pts = []
     for k, name, shape, rec, prec, cost, bugs in RESULTS:
+        if k not in keys:
+            continue
         x1, y1 = (rec - 30) / 16 * 100, (prec - 0.40) / 0.16 * 100
         x2, y2 = cost / 20 * 100, (bugs - 30) / 16 * 100
         s1, s2 = RESULTS_SIDE[k]
@@ -861,28 +864,38 @@ def results_chart():
             f'<div class="rs-ticks y v1">{ticks_y1}</div><div class="rs-ticks y v2">{ticks_y2}</div>'
             f'<p class="rs-ax x v1">Recall: known bugs found (of 100)</p><p class="rs-ax x v2">Review cost for 100 bugs</p>'
             f'<p class="rs-ax y v1">Share of findings that are the known bug</p><p class="rs-ax y v2">Bugs found (of 100)</p>'
-            f'<div class="rs-gap v2"><span>13% cheaper</span></div>'
+            + (f'<div class="rs-gap v2"><span>13% cheaper</span></div>' if "t" in keys else "")
             + "".join(pts) + '</div>')
 
 
-add("results", "", f'''
+def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1):
+    """The results chart as a slide. Its radio group is named after the slide: on the stage every
+    slide shares one page, and two slides with one group name would switch each other."""
+    tabs = "".join(f'<label class="rs-tab"><input type="radio" name="rs-{sid}" class="v-{n}"{" checked" if n == start else ""}>'
+                   f'<span class="chip">{n} &middot; {t}</span></label>'
+                   for n, t in ((1, "precision vs recall"), (2, "bugs vs cost")))
+    add(sid, "", f'''
 <div class="rs">
 <div class="rs-head">
 <div class="col gap-s">
-<p class="label">How good is it / 100 bugs, one run each</p>
-<h2>Same Bugs Found, For 13% Less</h2>
+<p class="label">{label}</p>
+<h2>{title}</h2>
 </div>
-<div class="rs-tabs">
-<label class="rs-tab"><input type="radio" name="rs" class="v-1" checked><span class="chip">1 &middot; precision vs recall</span></label>
-<label class="rs-tab"><input type="radio" name="rs" class="v-2"><span class="chip">2 &middot; bugs vs cost</span></label>
+<div class="rs-tabs">{tabs}</div>
 </div>
-</div>
-<p class="rs-cap v1">Opus 5.5 finds the most known bugs. About half of every model&rsquo;s findings are the known bug; most of the rest are other real issues.</p>
-<p class="rs-cap v2">Jev triage sends each PR to the cheapest model it trusts and finds the same 42 bugs as Opus 5.5 everywhere, for $14.15 instead of $16.33.</p>
-{results_chart()}
-</div>''',
-    "How good is the agent? Two views of the same four setups: Haiku 5.5 on every PR, Sonnet 5.5 on every PR, Opus 5.5 on every PR, and Jev triage, which picks one of the three per PR. First view, precision against recall. Recall is how many of the 100 known bugs a setup found: Haiku and Sonnet 35, Opus 42. Precision here is the share of findings that are the known bug: about half for every model, because a review often flags a second, different issue too, and the judge rated most of those as real. Click to the second view: the same four points move to bugs found against what the reviews cost. Haiku costs 52 cents for all 100 bugs, Sonnet 5.60, Opus 16.33. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15: 13 percent less. Jev's own calls cost under five cents per 100 PRs. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. Precision only counts the one known bug per PR; by the judge's broader measure, 94 to 96 percent of the Sonnet, Opus and triage findings are real issues, 86 percent of Haiku's. The precision axis starts at 0.40.]",
-    foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Code review")
+<p class="rs-cap v1">{cap1}</p>
+<p class="rs-cap v2">{cap2}</p>
+{results_chart(keys)}
+</div>''', notes, foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Code review")
+
+
+# First the three models alone: the ground truth before any routing. Jev triage joins the chart on
+# results-jev, after the triage slide has shown how it decides.
+results_slide(
+    "results", "hso", "How good is it / 100 bugs, one run each", "Precision Vs Recall: The Ground Truth",
+    "Opus 5.5 finds the most known bugs. About half of every model&rsquo;s findings are the known bug; most of the rest are other real issues.",
+    "Opus 5.5 finds 7 more bugs than Sonnet 5.5, but costs three times as much. Haiku 5.5 is the cheapest by far.",
+    "How good is the agent? Three setups, each model on every PR: Haiku 5.5, Sonnet 5.5 and Opus 5.5, measured against the known answers. First view, precision against recall. Recall is how many of the 100 known bugs a setup found: Haiku and Sonnet 35, Opus 42. Precision here is the share of findings that are the known bug: about half for every model, because a review often flags a second, different issue too, and the judge rated most of those as real. Click to the second view: the same three points move to bugs found against what the reviews cost. Haiku costs 52 cents for all 100 bugs, Sonnet 5.60, Opus 16.33. So the best reviewer is also the most expensive one, and most PRs do not need it. That is the decision the next slide hands to Jev. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. Precision only counts the one known bug per PR; by the judge's broader measure, 94 to 96 percent of the Sonnet and Opus findings are real issues, 86 percent of Haiku's. The precision axis starts at 0.40.]")
 
 
 # At scale: what the 13 percent means at Anthropic's merge volume. Volume from Anthropic Engineering,
@@ -1480,7 +1493,7 @@ def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
     tiers = "".join(f'<div class="tier{" on step" if n == tier else ""}"'
                     + (' style="--t:4.6s"' if n == tier else "")
                     + f'><b>{n}</b><span>{m}</span></div>'
-                    for n, m in (("Light", "Haiku 5.5"), ("Standard", "Sonnet 5.5"), ("Deep", "Opus 4.7 max")))
+                    for n, m in (("Light", "Haiku 5.5"), ("Standard", "Sonnet 5.5"), ("Deep", "Opus 5.5")))
     outs = "".join(f'<span class="{"yes" if ok else "no"}">{"&check;" if ok else "&times;"} {who}</span>'
                    for ok, who in outcomes)
     none, local, deep = depth
@@ -1511,7 +1524,7 @@ WALKS = [
         [("x", "high stakes 0.03 &ge; 0.50? no override"),
          ("x", "P(local or deep) 1.00 &le; 0.15? Haiku not safe"),
          ("x", "P(deep) 0.21 &le; 0.15? misses by 0.06")],
-        "Deep", [(True, "Opus 4.7 max, $0.59"), (True, "Sonnet 5.5, $0.04"), (False, "Haiku 5.5")])),
+        "Deep", [(True, "Opus 5.5, $0.13"), (True, "Sonnet 5.5, $0.04"), (False, "Haiku 5.5")])),
     ("b", "thefuck#7", "Sonnet", walk_panel(
         "b", "&ldquo;quick fix for #655&rdquo;",
         [("+1", "0", "README.md"), ("+20", "0", "tests/rules/test_php_s.py"), ("+13", "0", "thefuck/rules/php_s.py")],
@@ -1523,7 +1536,7 @@ WALKS = [
         [("x", "high stakes 0.03 &ge; 0.50? no override"),
          ("x", "P(local or deep) 1.00 &le; 0.15? Haiku not safe"),
          ("ok", "P(deep) 0.04 &le; 0.15? yes: Sonnet is safe")],
-        "Standard", [(True, "Sonnet 5.5, $0.05"), (False, "Opus 4.7 max, $0.94"), (False, "Haiku 5.5")])),
+        "Standard", [(True, "Sonnet 5.5, $0.05"), (True, "Opus 5.5, $0.12"), (False, "Haiku 5.5")])),
     ("c", "black#1", "Opus", walk_panel(
         "c", "&ldquo;don&rsquo;t run more than 61 workers on Windows&rdquo;",
         [("+2", "0", "README.md"), ("+34", "&minus;16", "black.py")],
@@ -1535,7 +1548,7 @@ WALKS = [
         [("ok", "high stakes 0.90 &ge; 0.50? yes: straight to Opus"),
          ("-", "P(local or deep): not checked"),
          ("-", "P(deep) 0.30: not checked")],
-        "Deep", [(False, "Opus 4.7 max, $0.24"), (False, "Sonnet 5.5"), (False, "Haiku 5.5")])),
+        "Deep", [(False, "Opus 5.5, $0.08"), (False, "Sonnet 5.5"), (False, "Haiku 5.5")])),
 ]
 
 
@@ -1551,14 +1564,21 @@ def walk():
 add("triage", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">One more decision / the same agent&rsquo;s budget</p>
+<p class="label">How we did it / Jev triage</p>
 <h2>Which Model Should Review This PR?</h2>
 </div>
-<p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On 30 real bugs it sent 6 to Sonnet and 24 to Opus: 20 bugs found for $24.61, against 19 for $30.67 with Opus 4.7 on every PR.</p>
+<p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On the 100 bugs it sent 2 PRs to Haiku, 26 to Sonnet and 72 to Opus 5.5.</p>
 </div>
 {win("review.route", walk(), cls="walk", i=1, tight=True)}''',
-    "One more decision in the same agent: which model reviews a pull request. Today every PR gets the most expensive reviewer. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest tier whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to the top tier regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the tier. Click a PR to replay it for that one. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents; Opus 4.7 at max effort had missed it for 94 cents. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across 30 bugs, 6 went to Sonnet and 24 to Opus. With Opus 4.7 max as the senior reviewer that is 20 bugs found for $24.61 against 19 for $30.67 without routing. The bigger lever turned out to be the model: Opus 5.5 at high effort alone found 22 for $4.77, and routing on top of it saves only another 13 percent. [Caveats if asked: 30 bugs, chosen by what Opus 4.7 found in May, so Opus is favoured by design. Two runs of the cheaper models differ by up to four bugs. Jev moved two borderline PRs between tiers on a second pass. Jev's own cost is not included.]",
-    foot_l="Source: BugsInPy pilot, 30 bugs, 26-27 Nov 2026", foot_r="Closer")
+    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. Click a PR to replay it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across the 100 bugs, 2 went to Haiku, 26 to Sonnet and 72 to Opus. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
+    foot_l="Source: BugsInPy, 100 bugs, 27 Nov 2026", foot_r="Code review")
+
+results_slide(
+    "results-jev", "hsot", "Back to the results / with Jev triage", "Same Bugs Found, For 13% Less",
+    "Jev triage keeps Opus 5.5&rsquo;s recall: 42 of 100 known bugs, with the same share of findings on the known bug.",
+    "Jev triage sends each PR to the cheapest model it trusts and finds the same 42 bugs as Opus 5.5 everywhere, for $14.15 instead of $16.33.",
+    "Back to the chart, now with Jev triage on it. It starts on the cost view. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15 instead of 16.33: 13 percent less, because 28 of the 100 PRs went to a cheaper model. Jev's own calls cost under five cents per 100 PRs. Click back to the first view: triage sits right on top of Opus, same recall, the same share of findings on the known bug. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. By the judge's broader measure, 94 to 96 percent of the triage findings are real issues, the same as Opus.]",
+    start=2)
 
 add("wrap", "sky", f'''
 <img class="bg" src="{SKY}" alt="">
@@ -1571,6 +1591,22 @@ add("wrap", "sky", f'''
 </div>
 </div>''',
     "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.", foot_l="")
+
+# ---------------------------------------------------------------- order
+# The triage slide is written with its helpers near the end, but is shown right after the results:
+# results (three models), how triage decides, the results again with triage.
+def move_after(anchor, sid):
+    for box in (slides, outline):
+        key = (lambda e: e[0]) if box is slides else (lambda e: e["id"])
+        item = next(e for e in box if key(e) == sid)
+        box.remove(item)
+        box.insert(next(i for i, e in enumerate(box) if key(e) == anchor) + 1, item)
+        if box is outline:
+            item["section"] = next(e for e in box if e["id"] == anchor)["section"]
+
+
+move_after("results", "triage")
+move_after("triage", "results-jev")
 
 # ---------------------------------------------------------------- write
 os.makedirs(SL, exist_ok=True)

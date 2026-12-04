@@ -222,7 +222,24 @@
       "say": [
         "Opus 5.5 finds the most known bugs, 42 of 100.",
         "About half of every model's findings are the known bug.",
-        "Jev triage finds the same 42 bugs for 13 percent less."
+        "But Opus costs three times as much as Sonnet."
+      ]
+    },
+    {
+      "slide": "triage",
+      "say": [
+        "How we did it: Jev triage picks the reviewer.",
+        "Jev answers two questions about the diff: how deep a review it needs, and whether the stakes are high.",
+        "Code picks the cheapest model with at most a 0.15 chance of needing more.",
+        "On 100 bugs: two to Haiku, 26 to Sonnet, 72 to Opus."
+      ]
+    },
+    {
+      "slide": "results-jev",
+      "say": [
+        "Back to the chart, now with Jev triage on it.",
+        "It finds the same 42 bugs as Opus for 13 percent less.",
+        "Jev's own calls cost under five cents per 100 pull requests."
       ]
     },
     {
@@ -492,15 +509,6 @@
         "The model is the core, and everything around it is the harness.",
         "The inner ring is the computer we hand the model.",
         "Jev shows up in the harness as cheap side calls."
-      ]
-    },
-    {
-      "slide": "triage",
-      "say": [
-        "One more decision in the same agent: which model reviews a pull request.",
-        "Jev answers two questions about the diff: how deep a review it needs, and whether the stakes are high.",
-        "Code picks the cheapest model with at most a 0.15 chance of needing more.",
-        "On 30 real bugs: six went to Sonnet, one more bug found, a fifth less money."
       ]
     },
     {

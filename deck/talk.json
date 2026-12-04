@@ -446,7 +446,7 @@
       ]
     },
     "results": {
-      "topic": "precision against recall, then bugs found against cost, for Haiku, Sonnet, Opus and Jev triage",
+      "topic": "precision against recall, then bugs found against cost, for Haiku, Sonnet and Opus on every pull request",
       "points": [
         {
           "id": "results.recall",
@@ -458,7 +458,37 @@
         },
         {
           "id": "results.cost",
-          "text": "Jev triage finds the same 42 bugs as Opus on every pull request for 13 percent less."
+          "text": "Opus costs three times as much as Sonnet for seven more bugs, and most pull requests do not need it."
+        }
+      ]
+    },
+    "triage": {
+      "topic": "how Jev triage routes each pull request to the cheapest reviewer model it trusts",
+      "points": [
+        {
+          "id": "triage.two-questions",
+          "text": "Jev reads the diff and answers two questions in one request: how deep a review it needs, and whether it touches high-stakes code."
+        },
+        {
+          "id": "triage.cheapest-tier",
+          "text": "Code picks the cheapest model whose chance of needing a deeper review is at most 0.15, and high-stakes code always goes to Opus."
+        },
+        {
+          "id": "triage.result",
+          "text": "On the 100 bugs it sent 2 pull requests to Haiku, 26 to Sonnet and 72 to Opus."
+        }
+      ]
+    },
+    "results-jev": {
+      "topic": "back to the results with Jev triage: same 42 bugs found for 13 percent less",
+      "points": [
+        {
+          "id": "results-jev.cost",
+          "text": "Jev triage finds the same 42 bugs as Opus on every pull request, for 14.15 dollars instead of 16.33."
+        },
+        {
+          "id": "results-jev.jev-cost",
+          "text": "Jev's own calls cost under five cents per 100 pull requests."
         }
       ]
     },
@@ -948,28 +978,6 @@
         {
           "id": "harness.jev",
           "text": "Jev shows up in the harness as cheap side calls: it picks the model, filters the learnings and picks the context."
-        }
-      ]
-    },
-    "triage": {
-      "topic": "routing each pull request to the cheapest reviewer model that Jev trusts with it",
-      "points": [
-        {
-          "id": "triage.two-questions",
-          "text": "Jev reads the diff and answers two questions in one request: how deep a review it needs, and whether it touches high-stakes code."
-        },
-        {
-          "id": "triage.cheapest-tier",
-          "text": "Code picks the cheapest model whose chance of needing a deeper review is at most 0.15, and high-stakes code always goes to the top model."
-        },
-        {
-          "id": "triage.result",
-          "text": "On 30 real bugs it sent 6 to Sonnet and 24 to Opus, and found one more bug for a fifth less money than Opus on every pull request."
-        },
-        {
-          "id": "triage.model",
-          "text": "The newer model was the bigger lever: Opus 5.5 alone found more bugs for a sixth of the cost.",
-          "must": false
         }
       ]
     },
