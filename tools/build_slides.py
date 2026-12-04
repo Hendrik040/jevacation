@@ -625,13 +625,8 @@ def oc_flow():
                   + oc_text(502, y + 8, q) + oc_text(890, y + 7, kind, "s", "end"))
     jev = '<rect class="ocf-jev" x="1010" y="0" width="654" height="262"/>' + oc_text(1032, 38, "3 jev", "k")
     for y, kind in zip(top, ("Noul", "Choice", "Score")):
-        jev += oc_wire([(910, y), (1048, y)]) + bb_chip(1048, y - 26, 200, 52, kind, pins=0)
-    for k, (big, rest) in enumerate((("~100 ms", " per call"), ("$0.042", " per M input tokens"),
-                                     ("typed", " output"))):
-        jev += f'<text class="ocf-t s" x="1290" y="{86 + 36 * k}"><tspan class="ocf-b">{big}</tspan>{rest}</text>'
-    jev += ('<line class="ocf-rule" x1="1290" y1="184" x2="1642" y2="184"/>'
-            + oc_text(1290, 214, "trained with RLCD: reinforcement", "xs")
-            + oc_text(1290, 238, "learning for calibrated decisions", "xs"))
+        # speed, price and RLCD are on the slide before (system-one); the box holds the three chips only
+        jev += oc_wire([(910, y), (1048, y)]) + bb_chip(1048, y - 26, 578, 52, kind, pins=0)
     got = (oc_wire([(1337, 262), (1337, 320)], "j") + oc_box(1010, 320, 654, 262)
            + oc_text(1032, 358, "4 typed answers", "k"))
     got += (oc_text(1040, low[0] + 8, "urgent:") + '<rect class="ocf-bar" x="1200" y="399" width="200" height="16"/>'
@@ -672,7 +667,7 @@ add("one-call", "", f'''
 {one_call_steps()}
 {oc_flow()}
 </div>''',
-    "Jev takes in a semantic state and allows you to evaluate that state through questions, returning a probability distribution over the possible answers. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens. It is trained with what TypeSafe calls RLCD, reinforcement learning for calibrated decisions. The answers come back each in its own shape: a probability, 0.94; one option of a set, payments; a level, 3 of 4. That is very powerful, because the output is typed: there is nothing to parse, and your code can read it directly. Now your code routes it. Three routes: urgency 0.94 is over the 0.7 line, and the team answer says who, so payments gets paged. Had it been under the line, severity would decide between the queue and an automatic reply. Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed, price and RLCD are TypeSafe's own claims; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
+    "Jev takes in a semantic state and allows you to evaluate that state through questions, returning a probability distribution over the possible answers. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds; the speed, the price and the training were on the slide before. The answers come back each in its own shape: a probability, 0.94; one option of a set, payments; a level, 3 of 4. That is very powerful, because the output is typed: there is nothing to parse, and your code can read it directly. Now your code routes it. Three routes: urgency 0.94 is over the 0.7 line, and the team answer says who, so payments gets paged. Had it been under the line, severity would decide between the queue and an automatic reply. Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed, price and RLCD are TypeSafe's own claims; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
     foot_l="", foot_r="")
 
 add("parts", "", f'''
