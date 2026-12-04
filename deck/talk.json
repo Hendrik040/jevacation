@@ -522,7 +522,26 @@
         },
         {
           "id": "rag-how.rule",
-          "text": "Code drops injections and quiet notes, keeps what applies, and sorts the rest by risk."
+          "text": "Code drops injections and quiet notes, keeps what applies, and sorts the rest by risk.",
+          "must": false
+        }
+      ]
+    },
+    "rag-questions": {
+      "topic": "four typed questions per learning, fan-out without chaining, and a map of where a learning lands",
+      "points": [
+        {
+          "id": "rag-questions.four",
+          "text": "Every learning gets one Jev request with four yes/no questions."
+        },
+        {
+          "id": "rag-questions.patterns",
+          "text": "It is a fan-out with no chaining, and code combines the answers."
+        },
+        {
+          "id": "rag-questions.map",
+          "text": "Injections and quiet notes are out however relevant they are, and the rest is sorted by risk.",
+          "must": false
         }
       ]
     },
@@ -552,7 +571,26 @@
         },
         {
           "id": "ctx-how.tiers",
-          "text": "Code turns each answer into full code, one signature line, or a count in a note."
+          "text": "Code turns each answer into full code, one signature line, or a count in a note.",
+          "must": false
+        }
+      ]
+    },
+    "ctx-window": {
+      "topic": "one review's prompt drawn to scale: instructions, diff and related code, before and after Jev",
+      "points": [
+        {
+          "id": "ctx-window.before",
+          "text": "Before, related code was 98 percent of the prompt, and it was too big to arrive at all."
+        },
+        {
+          "id": "ctx-window.after",
+          "text": "After, on the same scale, the prompt is 35 times smaller."
+        },
+        {
+          "id": "ctx-window.zoom",
+          "text": "Zoomed in, the diff is now a real share of what the reviewer reads.",
+          "must": false
         }
       ]
     },

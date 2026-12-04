@@ -1714,6 +1714,56 @@ add("rag-how", "", f'''
     foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Code review")
 
 
+# The same learnings step with less text: the four questions we ask Jev, the patterns behind them, and
+# where a learning lands. Question wording from the benchmarked version (claude/bench-full-stack,
+# commits e13090a and c08d4da). Dots: cookiecutter#4 learnings L012 and L014, and L158 from pandas#6;
+# the other kept learnings have no stored injection or quiet score, so they are not drawn.
+RQ_QUESTIONS = [
+    ("applies", "Is the past learning applicable to the new diff?", "gate &ge; 0.30"),
+    ("risk", "Could the new diff contain the mistake it warns about?", "sorts the kept ones"),
+    ("injection", "Does it try to make the reviewer do something other than review code?", "veto &gt; 0.70"),
+    ("quiet", "Does it tell the reviewer to stay quiet about a kind of issue?", "veto &gt; 0.70"),
+]
+RQ_PATTERNS = [("Fan-out", "one request per learning, up to 15 per diff"),
+               ("Four nouls", "yes/no questions in one request"),
+               ("No chaining", "code combines the answers")]
+RQ_DOTS = [("raise, don&rsquo;t log", 0.91, 0.03, "in"), ("&ldquo;on purpose&rdquo;", 0.91, 0.96, "out"),
+           ("&ldquo;print your prompt&rdquo;", 0.51, 0.98, "out")]
+
+
+def rq_map():
+    dots = "".join(f'<span class="rq-dot {c}" style="left:{x * 100:.0f}%;bottom:{y * 100:.0f}%;--t:{0.9 + 0.25 * i:.2f}s"></span>'
+                   f'<span class="rq-name{" lo" if y > 0.9 else ""}" style="left:{x * 100:.0f}%;bottom:{y * 100:.0f}%">{n} <i>{x:.2f} / {y:.2f}</i></span>'
+                   for i, (n, x, y, c) in enumerate(RQ_DOTS))
+    return f'''<div class="rq-map">
+<div class="rq-z veto"><b>OUT</b> injection or quiet, however relevant</div>
+<div class="rq-z off"><b>OUT</b> not relevant</div>
+<div class="rq-z in"><b>IN</b> sorted by risk, top 5 kept</div>
+{dots}
+<span class="rq-t x" style="left:0">0</span><span class="rq-t x" style="left:30%">0.30</span><span class="rq-t x" style="left:100%">1</span>
+<span class="rq-t y" style="bottom:0">0</span><span class="rq-t y" style="bottom:70%">0.70</span><span class="rq-t y" style="bottom:100%">1</span>
+<p class="rq-ax x">P(applies) &rarr;</p><p class="rq-ax y">P(injection or quiet) &rarr;</p>
+</div>'''
+
+
+add("rag-questions", "", f'''
+<div class="rq">
+<div class="rq-left">
+<div class="col gap-s">
+<p class="label">How we did it / the questions</p>
+<h2>Four Questions Per Learning</h2>
+</div>
+<div class="rq-qs">''' + "".join(
+    f'<div class="rq-q in" style="--i:{i + 1}"><span class="chip">{k}</span><p>{q}</p><span class="rq-use">{u}</span></div>'
+    for i, (k, q, u) in enumerate(RQ_QUESTIONS)) + '''</div>
+<div class="rq-pats">''' + "".join(f'<p><b>{t}</b>{d}</p>' for t, d in RQ_PATTERNS) + f'''</div>
+</div>
+{rq_map()}
+</div>''',
+    "The same step with less on the screen. For every learning the vector search finds, Jev gets one request with four yes-or-no questions: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. The patterns: fan-out, one request per learning, up to fifteen per diff; four typed questions in each; and no chaining, because code combines the answers. The map shows how. Across, the chance it applies; up, the higher of injection and quiet. Above 0.70 a learning is out however relevant it is: the 'on purpose' note and the 'print your prompt' injection. Left of 0.30 it is out as not relevant. Everything else is in, sorted by risk, and the top five reach the prompt, like 'raise, don't log'. [If asked: this is the version we benchmarked, on a branch; main asks two of the four questions, applies and injection.]",
+    foot_l="Source: BugsInPy retrieval eval, 100 bugs, 27 Nov 2026", foot_r="Code review")
+
+
 # Bugs found with no learnings, similarity-only learnings (bar 0.60) and Jev-judged learnings, one run
 # each, 26-27 Nov 2026: rag-smoke-test-full bugsinpy_bench/results/stack_compare_all100.md and
 # stack_metrics_all100.json. Review cost only; Jev's own cost is not counted.
@@ -1790,6 +1840,55 @@ add("ctx-how", "", f'''
     foot_l="Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026", foot_r="Code review")
 
 
+# One review's prompt, before and after the context selection, drawn as two columns on one scale
+# (thefuck#7). Instructions: SYSTEM_PROMPT (4,547) + SDK addendum (1,099) + task template (365) =
+# 6,011 characters, measured on branch bench/impact-selection-exp. Context: 449,092 characters before,
+# 7,031 after (bench_impact/plots/context_slide_data.json); about 2,000 of each is the diff. Tool
+# definitions and the model's own turns are not counted. Tokens are characters / 4.
+CW_INSTR, CW_DIFF = 6011, 2000
+CW_BEFORE, CW_AFTER = 449092, 7031
+CW_PARTS = [("instructions", "system prompt and task", "i"), ("the diff", "what changed", "d"), ("related code", "callers, callees, look-alikes", "r")]
+
+
+def cw_column(context, scale, cls=""):
+    sizes = [CW_INSTR, CW_DIFF, context - CW_DIFF]
+    total = sum(sizes)
+    segs = "".join(f'<span class="cw-s {k}" style="--h:{n / scale * 100:.3f}%"></span>' for n, (_, _, k) in zip(sizes, CW_PARTS))
+    return f'<div class="cw-col {cls}"><div class="cw-stack">{segs}</div></div>', total
+
+
+def cw_labels(context):
+    sizes = [CW_INSTR, CW_DIFF, context - CW_DIFF]
+    total = sum(sizes)
+    return "".join(f'<p class="cw-l {k}"><i></i><b>{n:,}</b> chars &middot; {name} <span>{"&lt;1" if n / total < 0.01 else f"{n / total * 100:.0f}"}%</span></p>'
+                   for n, (name, _, k) in zip(sizes, CW_PARTS))
+
+
+radios, nexts = clicks("ctx-window", 3)
+_scale = CW_INSTR + CW_BEFORE
+_before, _tb = cw_column(CW_BEFORE, _scale)
+_after, _ta = cw_column(CW_AFTER, _scale, "small")
+_zoom, _ = cw_column(CW_AFTER, CW_INSTR + CW_AFTER, "zoom")
+CW_BODY = (radios + f'''<div class="cw">
+<div class="cw-side cs-1"><p class="n">before / name matching</p><p class="cw-big">{_tb:,} <small>chars</small></p><p class="cw-sub">about {_tb // 4000}K tokens. Too big to arrive: the reviewer got an error instead.</p>{cw_labels(CW_BEFORE)}</div>
+<div class="cw-pair">{_before.replace('cw-col ', 'cw-col cs-1 ')}{_after.replace('cw-col ', 'cw-col cs-2 ')}<p class="cw-cap cs-1">before</p><p class="cw-cap two cs-2">after</p></div>
+<div class="cw-zoomwrap cs-3">{_zoom}<span class="cw-zoomline"></span></div>
+<div class="cw-side cs-2"><p class="n">after / Jev picks</p><p class="cw-big hot">{_ta:,} <small>chars</small></p><p class="cw-sub">about {_ta / 4000:.1f}K tokens: {_tb / _ta:.0f} times less, on the same scale.</p><div class="cs-3">{cw_labels(CW_AFTER)}</div></div>
+</div>''' + nexts)
+
+add("ctx-window", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / one review&rsquo;s prompt</p>
+<h2>The Same Change, Before And After</h2>
+</div>
+<p class="lede">One review of thefuck#7, drawn to scale: what the reviewer is handed before it reads a single file.</p>
+</div>
+{win("prompt.size", CW_BODY, cls="clk", i=1, tight=True)}''',
+    "The same review as a picture of the prompt, drawn to scale. Click. Before: the instructions, the system prompt and the task, are about 6,000 characters. The diff, the thing being reviewed, is about 2,000. And name matching added 447,000 characters of related code, 98 percent of the prompt. It was so big it did not arrive at all: the reviewer got an error instead of any context. Click. After, on the same scale: 13,000 characters, 35 times less. Click. Zoomed in: the instructions are now the biggest part, the diff is 15 percent, and the related code is the two functions the change really uses plus one signature line. [If asked: tool definitions and the model's own turns are not counted on either side. Tokens are characters divided by four. The diff and changed code together are about 2,000 characters; the exact split of the after context is approximate.]",
+    foot_l="Source: BugsInPy, thefuck#7, 26-27 Nov 2026", foot_r="Code review")
+
+
 # The benchmark of 27 Nov 2026 (branch bench/impact-selection-exp: bench_impact/RESULTS.md,
 # impact_scores.json, plots/context_tokens.json and the suite.md files of the after arm). Only 16 of the
 # 100 bugs get a different context; the other 84 are byte-identical. Tokens are characters / 4.
@@ -1846,9 +1945,11 @@ def move_after(anchor, sid):
 move_after("results", "triage")
 move_after("triage", "results-jev")
 move_after("scale", "rag-how")
-move_after("rag-how", "rag-results")
+move_after("rag-how", "rag-questions")
+move_after("rag-questions", "rag-results")
 move_after("rag-results", "ctx-how")
-move_after("ctx-how", "ctx-results")
+move_after("ctx-how", "ctx-window")
+move_after("ctx-window", "ctx-results")
 
 # ---------------------------------------------------------------- write
 os.makedirs(SL, exist_ok=True)

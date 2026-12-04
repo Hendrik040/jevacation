@@ -260,6 +260,15 @@
       ]
     },
     {
+      "slide": "rag-questions",
+      "say": [
+        "The same step with less on the screen.",
+        "Every learning gets one Jev request with four yes or no questions.",
+        "A fan-out, no chaining: code combines the answers.",
+        "Injections and quiet notes are out however relevant they are."
+      ]
+    },
+    {
       "slide": "rag-results",
       "say": [
         "What the learnings bought.",
@@ -274,6 +283,14 @@
         "Name matching pulled 675 snippets of look-alike code into one review.",
         "Jev answers one yes or no per snippet: is this the code the change refers to?",
         "Code turns each answer into full code, a signature line, or a count."
+      ]
+    },
+    {
+      "slide": "ctx-window",
+      "say": [
+        "The same review, as a picture of the prompt, drawn to scale.",
+        "Before, related code was 98 percent of it, too big to arrive at all.",
+        "After, on the same scale, the prompt is 35 times smaller."
       ]
     },
     {
