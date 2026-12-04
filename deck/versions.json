@@ -171,6 +171,7 @@
         "triage-map",
         "scale",
         "rag-how",
+        "rag-questions",
         "rag-results",
         "ctx-how",
         "ctx-window",

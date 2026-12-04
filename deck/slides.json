@@ -3,7 +3,16 @@
   "/_blob/24acbfb62050a8124d27e4433d57a2e9": "assets/sky-wash.jpg",
   "/_blob/9f2471d23ebdb825eac726824566f1b9": "assets/dither-blob.png",
   "/_blob/238ce26d548ec39bafcd420feff6aa76": "assets/dither-ramp.png",
-  "/_blob/a164c523d1e971957fe88396d9320ae1": "assets/portrait-hendrik-talk.png"
+  "/_blob/a164c523d1e971957fe88396d9320ae1": "assets/portrait-hendrik-talk.png",
+  "/_blob/siege-ladder_crew": "assets/siege/ladder_crew.png",
+  "/_blob/siege-def_archers": "assets/siege/def_archers.png",
+  "/_blob/siege-swarm": "assets/siege/swarm.png",
+  "/_blob/siege-barricade": "assets/siege/barricade.png",
+  "/_blob/siege-impostor": "assets/siege/impostor.png",
+  "/_blob/siege-gatekeeper": "assets/siege/gatekeeper.png",
+  "/_blob/siege-catapult": "assets/siege/catapult.png",
+  "/_blob/siege-sortie": "assets/siege/sortie.png",
+  "/_blob/siege-villager": "assets/siege/villager.png"
  },
  "slides": [
   {
@@ -471,12 +480,36 @@
    "index": 57
   },
   {
+   "id": "siege-paper",
+   "title": "The Paper Behind The Siege",
+   "section": "Putting it together",
+   "text": "Putting it together / the paper The Paper Behind The Siege A System One model judging network traffic: close to an LLM on accuracy, at a fraction of the time and price. The paper Jev-IDS: A System One Model for Network Intrusion Detection in Label-Scarce and Zero-Day Scenarios Severo, Quincozes and Dias, arXiv 2610.01079, October 2026 2,000 network flows from NSL-KDD: 874 normal, 1,126 attacks, 300 of them attack types never seen in training. Jev against a structured-output LLM (Gemini 3.6 Flash), a Random Forest and an Isolation Forest, each given 0 to 8 labelled examples per category. What it measured F1, Jev vs Gemini 0.856 vs 0.880 close per decision 315 ms vs 2.42 s 7.7 times faster per million decisions $74 vs $1,651 22 times cheaper Recall on unseen attack types: Jev 0.747, Gemini 0.713, Random Forest trained on all labels 0.263. What I did with it The idea. If one decision takes 300 ms and $74 per million, you can afford to judge every request. What happens when the lookout has to keep pace with the traffic?A siege. Every look costs gold, every late answer lets the attacker through; four lookouts (Jev and three LLMs) on our own 200 web requests.A check on real data. 300 requests from the public CSIC 2010 set. Jev raised the alarm on 46 of 51 visible attacks with no false alarm; Gemini 3.6 Flash was a little more accurate at about 20 times the time and price.",
+   "notes": "The siege is built on a paper. Jev-IDS, by Severo, Quincozes and Dias, October 2026, tests Jev as a network intrusion detector on 2,000 flows from NSL-KDD, 300 of them attack types never seen in training, against Gemini 3.6 Flash with structured output, a Random Forest and an Isolation Forest. With one labelled example per category, Tables 2 and 4 give three numbers: F1 0.856 for Jev against 0.880 for Gemini, so close; 315 milliseconds against 2.42 seconds per decision, 7.7 times faster; and 74 dollars against 1,651 dollars per million decisions, 22 times cheaper. That gave me the idea: at 300 milliseconds and 74 dollars per million you can afford to judge every request, so what happens when the lookout has to keep pace with the traffic? That became the siege. I also checked Jev on 300 real requests from the public CSIC 2010 set: it raised the alarm on 46 of 51 visible attacks with no false alarm, and Gemini was a little more accurate at about 20 times the time and price. One caution: the paper's abstract quotes another model and other ratios; I cite its tables only.",
+   "index": 58
+  },
+  {
+   "id": "siege-setup",
+   "title": "Four Lookouts Guard One Shop",
+   "section": "Putting it together",
+   "text": "Putting it together / the simulation Four Lookouts Guard One Shop 200 visitors walk up to one online shop. Four lookouts judge each one; plain code turns their answers into defenders. Attackers and their remedies → Ladder crew SQL injection, web exploit Wall archers and mason block and patch → Swarm flood from many sources (DDoS) Barricade filter upstream → Impostor stolen login or session Gatekeeper end the session → Catapult remote code execution Sortie and mason isolate and patch 8 kinds of attack, 72 attackers, 128 harmless visitors: villager and a sale crowd The lookouts Jev jev-1.14.0, typed questions Claude Haiku 5.5 claude-haiku-5-5 Claude Sonnet 5.5 claude-sonnet-5-5 GPT-6.2 Sol gpt-6.2-sol What decides the game A look costs gold at its list price.An answer after the attacker reaches the wall is too late.A castle out of gold cannot look.A missed attacker damages the walls, then the king. What each is asked Jev: narrow questions, one call Does a value carry code or a command where plain data belongs? Does it ask for a page or file no shopper needs? Does it carry values no real customer would enter? Does it change how the account is signed in to? Does it send money or goods somewhere new? Does it download the account’s data in bulk? + one pick (what the code is meant to do) and one score, 0 to 4 code counts requests and failed logins itself The LLMs: one prompt, four questions, JSON back Is it part of an attack? 0 to 1 Is the sender acting against the shop? 0 to 1 Which kind of attack? one of eight How much harm? 0 to 4",
+   "notes": "This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
+   "index": 59
+  },
+  {
+   "id": "siege-run",
+   "title": "Who Keeps The King",
+   "section": "Putting it together",
+   "text": "Putting it together / the recording Who Keeps The King The same 200 visitors, replayed from the recorded answers. Slower or faster with the buttons.",
+   "notes": "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8770; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
+   "index": 60
+  },
+  {
    "id": "demo",
    "title": "One Sentence In, Three Decisions Out",
    "section": "Putting it together",
    "text": "live One Sentence In, Three Decisions Out A failed build goes in. Route, gate and pick come back from a single call. Watch the time. watch_for 1. the three answers arrive together 2. the rule that fired, in plain code 3. latency and cost for the call 4. what happens in the unsettled middle",
    "notes": "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]",
-   "index": 58
+   "index": 61
   },
   {
    "id": "route-5",
@@ -484,7 +517,7 @@
    "section": "Warnings",
    "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
-   "index": 59
+   "index": 62
   },
   {
    "id": "not-for",
@@ -492,7 +525,7 @@
    "section": "Warnings",
    "text": "Warnings Where Jev Is The Wrong Tool 1 Writing It returns answers, not prose. Instead: let Jev pick from candidates something else wrote. 2 Facts it would have to know It judges what you show it. It is not a knowledge base. Instead: put the facts in the state. 3 Maths, counting, dates Listed weak spots. Keep the arithmetic in code. Instead: one question per item, then count in code. 4 Logic a plain if can do If a rule is exact, the rule is cheaper, faster and clearer. Instead: keep the if. Use Jev where the rule gets fuzzy.",
    "notes": "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
-   "index": 60
+   "index": 63
   },
   {
    "id": "avoid",
@@ -500,7 +533,7 @@
    "section": "Warnings",
    "text": "Warnings Three Patterns To Avoid 1 One giant decision One question hiding four. When it is wrong, you cannot tell why. Instead: one judgment per question. 2 No plan for the middle Treating 0.55 like a yes. The unsettled band is where the bad calls live. Instead: a fallback, a second look, or a person. 3 Jev where a rule would do Reaching for a model because it is there. Instead: start from the decision, not from the tool.",
    "notes": "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]",
-   "index": 61
+   "index": 64
   },
   {
    "id": "framing",
@@ -508,7 +541,7 @@
    "section": "Warnings",
    "text": "Warnings / how you ask, measured Same Requests, 3% Or 83% jev.ask(97,065 web requests) Asked as Attacks caught False alarms “Is there an error in it?” 3% 0.14% “Confirm it is malicious.” 53% 0.36% “Is it part of an attack?” 64% 0.39% “We suspect a breach. Is it part of an attack?” 65% 0.41% “Is it not a harmless request?” 68% 3.02% Two narrow questions, combined in code 83% 0.35% state.note Same question, a note in the state Caught “We suspect a breach.” 71% “Routine customer traffic.” 55% 2,210 answers flip on the note alone Leading words change almost nothing. A new meaning, a double negative or a note in the state do.",
    "notes": "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, ten different ways. Leading words did almost nothing: we suspect a breach, or this is our regular customers, land within a point of the plain question at 64 percent. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The bias lives in the state: the same plain question with a note saying we suspect a breach catches 71 percent, with a note saying routine traffic 55, and 2,210 answers flip on the note alone. The best result is two narrow questions, does a value carry code or a query, and does it ask for a page the shop never links to, combined in code: 83 percent with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one Spanish shop, scanner-made attacks from Paros and w3af; caught means attacks and probes, 11,680 of them, at 0.7 or more; false alarms are normal requests and harmless typos, 84,604. The attack and probe groups come from our own pattern matching of the anomalous file, which only says anomalous. One model version, jev-1.14.0. The language models were not asked the ten phrasings.]",
-   "index": 62
+   "index": 65
   },
   {
    "id": "measure",
@@ -516,7 +549,7 @@
    "section": "Warnings",
    "text": "Warnings Measure The Decision, Not The Demo Right? How often was the decision correct, on cases you did not tune on. Keep a small labelled set per question. How fast? Latency per call, measured from your own server, not from the brochure. How much? Cost per call and per user action. Then compare with what the rule or the human cost. Because every answer is typed, every one of these is a number you can put on a dashboard.",
    "notes": "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]",
-   "index": 63
+   "index": 66
   },
   {
    "id": "route-6",
@@ -524,7 +557,7 @@
    "section": "Closer",
    "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
-   "index": 64
+   "index": 67
   },
   {
    "id": "coderabbit",
@@ -532,7 +565,7 @@
    "section": "Closer",
    "text": "One real story / CodeRabbit Customers Kept Getting Stuck On The Config Page So instead of another page of options, I added one text box. Say what you want, and the config page is built for you on demand. [Hendrik: add what changed for users, and one number if you have it] 1 / Talk to users The stuck spot came from customers, not from a roadmap. 2 / Find where developer experience lags One page, one moment of friction. 3 / Drop a decision into that one spot Start small. Ship it. Then look for the next one.",
    "notes": "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]",
-   "index": 65
+   "index": 68
   },
   {
    "id": "review-context",
@@ -540,7 +573,7 @@
    "section": "Closer",
    "text": "One more decision / a code-review agent Which Of 675 Snippets Does The Reviewer Need? Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all. Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees. context.select diff: a new rule, thefuck/rules/php_s.py php_s.py: match 0.90 utils.py: replace_argument 0.77 types.py: Command 0.28 git_push.py: match 0.03 ≥ 0.5: full code ≥ 0.2: one signature line else: counted in a note",
    "notes": "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
-   "index": 66
+   "index": 69
   },
   {
    "id": "learnings",
@@ -548,7 +581,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s memory Which Past Corrections Should The Reviewer See? Similarity alone let through 32 of 59 useful learnings, plus 8 “don’t flag this” notes that hide the very bug. A lower bar and four yes/no questions per candidate: 49 of 59, and none of those notes. Vectors find candidates. Jev answers four nouls about each. Code drops the unsafe ones and sorts the rest by risk. learnings.select diff: cookiecutter, generate.py raise, don’t log: risk 0.93 “we return early on purpose”: quiet 0.96 hook backup files: risk 0.25 docstring style: risk 0.19 injection or quiet > 0.7: drop applies ≥ 0.3: keep code: sort by risk",
    "notes": "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
-   "index": 67
+   "index": 70
   },
   {
    "id": "harness",
@@ -556,7 +589,7 @@
    "section": "Closer",
    "text": "The code-review agent / the harness The Model Is The Core. The Rest Is Harness. harness.map eleven primitives Click A Node Each one opens the primitive and how the code-review agent uses it. the computer Filesystem A real working tree the agent can read. in our agent a git checkout of the PR, base..head read_file_section(path, start, end) the computer Bash + Code Run code instead of guessing. in our agent bash: sandbox shell, 15 s timeout grep: git grep ast_search: ast-grep patterns the computer Sandbox Every action runs in isolation. in our agent one in-process MCP server local tempdir for development Daytona workspace in production the computer Tools A small, curated action space. in our agent build_review_context: the first call read_file_section · grep · ast_search · bash submit_findings: ends the loop built on top Progressive Disclosure Load knowledge only when it is needed. in our agent shared/skills/ast_grep.md shared/skills/learnings_search.md read on demand, not in the prompt built on top Offload & Compact Hand over a slice, not the whole repo. in our agent ODIS slice: the diff plus touched functions, callers, callees Jev picks the candidates: a tenth of the context, same bugs found built on top Prompt Cache Keep the stable prefix cached. in our agent system prompt + tool definitions + <past_learnings> first diff and task last one run: 179,482 cached input tokens, 8 uncached built on top Loop The model drives until it decides to stop. in our agent Opus 5.5 at high effort, or the model Jev picked up to 100 turns submit_findings ends it built on top Sub-agents Cheap side calls for narrow judgments. in our agent Jev: which model reviews this PR Jev: does this learning apply? is it an injection? Haiku 5.5: fallback filter without a Jev key built on top Verify Check the work against a contract. in our agent submit_findings schema: file, line, severity, summary, detail, fix findings anchored to changed lines bash to test a claim before filing it built on top Memory Lessons that outlive one run. in our agent maintainer corrections in Qdrant found by similarity, cosine ≥ 0.78 new corrections stored from PR replies core Model Filesystem Bash + Code Sandbox Tools Progressive Disclosure Offload & Compact Prompt Cache Loop Sub-agents Verify Memory",
    "notes": "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
-   "index": 68
+   "index": 71
   },
   {
    "id": "wrap",
@@ -564,7 +597,7 @@
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 69
+   "index": 72
   }
  ]
 }

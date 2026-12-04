@@ -1058,6 +1058,73 @@
         }
       ]
     },
+    "siege-paper": {
+      "topic": "the Jev-IDS paper by Severo, Quincozes and Dias, its NSL-KDD flows, and the idea behind the siege",
+      "points": [
+        {
+          "id": "siege-paper.what",
+          "text": "Jev-IDS by Severo, Quincozes and Dias tests Jev on 2,000 network flows from NSL-KDD against Gemini 3.6 Flash, a Random Forest and an Isolation Forest."
+        },
+        {
+          "id": "siege-paper.numbers",
+          "text": "With one labelled example per category, F1 is 0.856 against 0.880, and a decision takes 315 milliseconds against 2.42 seconds at 74 against 1,651 dollars per million."
+        },
+        {
+          "id": "siege-paper.idea",
+          "text": "At 300 milliseconds and 74 dollars per million you can afford to judge every request, and that idea became the siege."
+        },
+        {
+          "id": "siege-paper.tables-only",
+          "text": "The abstract quotes another model and other ratios, so I cite the paper's tables only.",
+          "must": false
+        }
+      ]
+    },
+    "siege-setup": {
+      "topic": "the simulation setup, four lookouts guard one online shop, attackers and their remedies, what each is asked",
+      "points": [
+        {
+          "id": "siege-setup.four-lookouts",
+          "text": "Four lookouts guard the same online shop: Jev and three language models, Claude Haiku, Claude Sonnet and GPT Sol."
+        },
+        {
+          "id": "siege-setup.rules",
+          "text": "Every look costs gold at the list price, and an answer that comes after the attacker reaches the wall is too late."
+        },
+        {
+          "id": "siege-setup.caveat",
+          "text": "This is our own test set, not the paper's, and Jev's questions were tuned on this scenario."
+        },
+        {
+          "id": "siege-setup.code-decides",
+          "text": "Plain code, not the model, turns the answers into defenders.",
+          "must": false
+        }
+      ]
+    },
+    "siege-run": {
+      "topic": "the replayed recording in a frame, who keeps the king while Sonnet and Sol run out of gold",
+      "points": [
+        {
+          "id": "siege-run.jev-fast",
+          "text": "Jev answers in about 70 milliseconds and is never too late."
+        },
+        {
+          "id": "siege-run.out-of-gold",
+          "text": "Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall."
+        },
+        {
+          "id": "siege-run.haiku-late",
+          "text": "Haiku stays standing, but its late answers and misses bring its walls down.",
+          "must": false
+        },
+        {
+          "id": "siege-run.caveat",
+          "text": "Same caveat as before: our own test set, and Jev's questions were tuned on it.",
+          "must": false
+        }
+      ]
+    },
     "demo": {
       "topic": "the live demo of a single call on a failed-build message, watching the answers and the measured latency",
       "points": [
