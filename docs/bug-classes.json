@@ -1,0 +1,405 @@
+{
+ "scheme": "bug classes modelled on CodeRabbit's finding areas, labelled by Claude from each maintainer fix, 4 Dec 2026",
+ "bugs": {
+  "PySnooper#3": {
+   "class": "crashes",
+   "why": "Uses undefined output_path instead of output, so logging to a file path raises NameError."
+  },
+  "ansible#3": {
+   "class": "compatibility",
+   "why": "Also checks /etc/os-release for Kali, since newer Kali lacks lsb-release."
+  },
+  "ansible#15": {
+   "class": "logic errors",
+   "why": "Drops 'and not needs_update(vrf)' so state change is emitted even when vrf also changes."
+  },
+  "black#1": {
+   "class": "crashes",
+   "why": "Catches OSError creating ProcessPoolExecutor and falls back to no executor on platforms lacking multiprocessing."
+  },
+  "black#5": {
+   "class": "logic errors",
+   "why": "Treats typedargslist like arglist and adds trailing comma when exploding def arguments."
+  },
+  "black#11": {
+   "class": "edge cases",
+   "why": "Adds is_special_comment check so lines with '# type:' comments after commas are split correctly."
+  },
+  "black#12": {
+   "class": "logic errors",
+   "why": "Replaces for/lambda counters with depth stacks so nested 'in'/':' delimiters are tracked correctly."
+  },
+  "black#13": {
+   "class": "compatibility",
+   "why": "Tokenizer recognises 'async for' (not just 'async def') for Python 3.7 async generators."
+  },
+  "black#16": {
+   "class": "crashes",
+   "why": "Catches ValueError from relative_to for symlinks pointing outside root and ignores them."
+  },
+  "cookiecutter#1": {
+   "class": "data handling",
+   "why": "Opens context JSON with encoding='utf-8' instead of the platform default encoding."
+  },
+  "cookiecutter#4": {
+   "class": "logic errors",
+   "why": "Adds FailedHookException so failing pre-gen hook aborts generation and removes the project dir."
+  },
+  "fastapi#8": {
+   "class": "API & integration",
+   "why": "include_router passes route_class_override=type(route) so custom APIRoute subclasses are preserved."
+  },
+  "fastapi#12": {
+   "class": "logic errors",
+   "why": "HTTPBearer returns None instead of raising 403 for wrong scheme when auto_error is False."
+  },
+  "httpie#2": {
+   "class": "API & integration",
+   "why": "Sets requests_session.max_redirects from args so --max-redirects takes effect."
+  },
+  "keras#3": {
+   "class": "crashes",
+   "why": "clone_model only calls compute_mask when layer.supports_masking, else uses None masks."
+  },
+  "keras#4": {
+   "class": "API & integration",
+   "why": "Passes params as var_list= keyword to TF compute_gradients instead of positionally."
+  },
+  "keras#7": {
+   "class": "data handling",
+   "why": "np.squeeze(..., axis=-1) so single-sample predictions keep their batch dimension."
+  },
+  "keras#13": {
+   "class": "logic errors",
+   "why": "Validation Sequence enqueuer iterated training generator; now uses val_data and its length."
+  },
+  "keras#15": {
+   "class": "compatibility",
+   "why": "CSVLogger opens file via io.open with newline handling and unicode fieldnames per Python 2/3."
+  },
+  "keras#17": {
+   "class": "logic errors",
+   "why": "sparse_categorical_accuracy compares flattened y_true instead of max over last axis."
+  },
+  "keras#24": {
+   "class": "crashes",
+   "why": "TensorBoard histograms iterate list outputs of multi-output layers instead of failing."
+  },
+  "keras#26": {
+   "class": "crashes",
+   "why": "Tiles RNN mask per state width so states of differing sizes do not break tf.where."
+  },
+  "keras#28": {
+   "class": "logic errors",
+   "why": "Fixes off-by-one so TimeseriesGenerator includes end_index; validates start_index <= end_index."
+  },
+  "keras#32": {
+   "class": "logic errors",
+   "why": "Moves wait increment so ReduceLROnPlateau counts correctly; renames epsilon to min_delta."
+  },
+  "keras#34": {
+   "class": "crashes",
+   "why": "Adds Sequence.__iter__ and iterates Sequences when used without enqueuer in generator methods."
+  },
+  "keras#35": {
+   "class": "logic errors",
+   "why": "Applies preprocessing_function before resizing images, as documented."
+  },
+  "luigi#2": {
+   "class": "crashes",
+   "why": "Reads project/dataset/table via target.table and returns the path; previous code hit AttributeError."
+  },
+  "luigi#4": {
+   "class": "crashes",
+   "why": "Guards len(self.columns) with a None check in Redshift S3CopyToTable."
+  },
+  "luigi#5": {
+   "class": "logic errors",
+   "why": "inherits/requires decorators add methods to the class instead of returning a wrapper subclass."
+  },
+  "luigi#10": {
+   "class": "logic errors",
+   "why": "Worker pending-task listing filters to tasks this worker is assigned to."
+  },
+  "luigi#16": {
+   "class": "logic errors",
+   "why": "Always runs prune() before checking necessary_tasks so pruning side effects happen."
+  },
+  "luigi#18": {
+   "class": "logic errors",
+   "why": "Scheduler-disable-time branch skipped when setting status to DISABLED."
+  },
+  "luigi#19": {
+   "class": "logic errors",
+   "why": "Failure on an already DISABLED task no longer re-triggers disable logic."
+  },
+  "luigi#26": {
+   "class": "crashes",
+   "why": "Raises clear 'Jar not defined' error instead of crashing in logging with os.path on None."
+  },
+  "luigi#33": {
+   "class": "logic errors",
+   "why": "Positional parameters exclude global params instead of insignificant ones."
+  },
+  "matplotlib#6": {
+   "class": "edge cases",
+   "why": "scatter treats c of shape (1,3)/(1,4) as a single RGB(A) color, not mapped values."
+  },
+  "matplotlib#10": {
+   "class": "logic errors",
+   "why": "tick_params label1On/label2On now also toggles offset text visibility."
+  },
+  "matplotlib#14": {
+   "class": "logic errors",
+   "why": "Text applies fontproperties first so explicit size/weight kwargs are not overridden."
+  },
+  "matplotlib#21": {
+   "class": "logic errors",
+   "why": "boxplot box/whisker/cap/median lines set marker='' to ignore rcParams lines.marker."
+  },
+  "matplotlib#23": {
+   "class": "edge cases",
+   "why": "apply_aspect uses forward transform of data limits instead of inverted, fixing nonlinear scales."
+  },
+  "matplotlib#25": {
+   "class": "data handling",
+   "why": "EventCollection copies positions array and validates None/empty instead of aliasing input."
+  },
+  "matplotlib#29": {
+   "class": "logic errors",
+   "why": "Axis.set_inverted goes through set_xlim/set_ylim so shared axes are inverted too."
+  },
+  "pandas#6": {
+   "class": "crashes",
+   "why": "get_grouper also catches ValueError from date-like string keys."
+  },
+  "pandas#21": {
+   "class": "logic errors",
+   "why": "Series getitem with array-like keys uses .loc instead of reindex, raising KeyError for missing."
+  },
+  "pandas#22": {
+   "class": "edge cases",
+   "why": "Rolling.count with custom BaseIndexer uses the generic count implementation."
+  },
+  "pandas#26": {
+   "class": "crashes",
+   "why": "Categorical min/max with skipna only filters when some values are non-NaN."
+  },
+  "pandas#27": {
+   "class": "crashes",
+   "why": "to_period builds alias from base and stride when get_period_alias returns None (e.g. '2D')."
+  },
+  "pandas#30": {
+   "class": "crashes",
+   "why": "read_json date conversion also catches TypeError for non-convertible values."
+  },
+  "pandas#35": {
+   "class": "crashes",
+   "why": "PeriodIndex engine keeps weakref to _values instead of the index, avoiding dead reference."
+  },
+  "pandas#42": {
+   "class": "data handling",
+   "why": "assert_series_equal uses 'and' so mixed extension/numpy dtypes compare with check_dtype=False."
+  },
+  "pandas#48": {
+   "class": "crashes",
+   "why": "Groupby cython aggregation also catches TypeError (e.g. nullable Int mean)."
+  },
+  "pandas#50": {
+   "class": "edge cases",
+   "why": "Categorical __ne__ returns True where both sides are NaN."
+  },
+  "pandas#61": {
+   "class": "logic errors",
+   "why": "Series getitem uses self.iloc[key] instead of _get_values for positional fallback."
+  },
+  "pandas#69": {
+   "class": "edge cases",
+   "why": ".at accepts integer keys on float indexes instead of rejecting them."
+  },
+  "pandas#95": {
+   "class": "data handling",
+   "why": "Removes PeriodArray comparison special case that coerced ints to Periods."
+  },
+  "pandas#104": {
+   "class": "logic errors",
+   "why": "Rewrites groupby quantile level reordering and row sorting for array-like q."
+  },
+  "pandas#106": {
+   "class": "crashes",
+   "why": "get_indexer date path only used when target is also all-dates."
+  },
+  "pandas#108": {
+   "class": "data handling",
+   "why": "infer_dtype_from_scalar returns IntervalDtype for Interval scalars instead of object."
+  },
+  "pandas#121": {
+   "class": "data handling",
+   "why": "replace with convert converts object blocks even when no match occurred."
+  },
+  "pandas#132": {
+   "class": "data handling",
+   "why": "nanstd wraps result with original dtype and disallows m8 in nanvar path."
+  },
+  "pandas#141": {
+   "class": "logic errors",
+   "why": "RangeIndex.get_indexer computes reversed range via slicing, fixing wrong bounds."
+  },
+  "pandas#147": {
+   "class": "edge cases",
+   "why": "DatetimeTZDtype.construct_from_string raises TypeError on invalid tz/unit instead of swallowing."
+  },
+  "pandas#149": {
+   "class": "API & integration",
+   "why": "fastparquet writer opens gs:// paths in write mode like s3://."
+  },
+  "sanic#1": {
+   "class": "logic errors",
+   "why": "Blueprint named response middleware uses appendleft so execution order matches app middleware."
+  },
+  "scrapy#2": {
+   "class": "crashes",
+   "why": "LocalCache only evicts when limit is set, avoiding comparison with None."
+  },
+  "scrapy#4": {
+   "class": "crashes",
+   "why": "Fixes exc_info tuple order (type, value, tb) in contract failure handling."
+  },
+  "scrapy#10": {
+   "class": "data handling",
+   "why": "Redirect Location header normalised via safe_url_string instead of latin1 decoding."
+  },
+  "scrapy#13": {
+   "class": "logic errors",
+   "why": "ImagesPipeline EXPIRES default changed 0 to 90 so images are not re-downloaded every run."
+  },
+  "scrapy#14": {
+   "class": "edge cases",
+   "why": "is_gzipped uses regex so content types with parameters (charset) are detected."
+  },
+  "scrapy#15": {
+   "class": "crashes",
+   "why": "Catches UnicodeError from IDNA encoding of overlong/empty labels in canonicalize_url."
+  },
+  "scrapy#24": {
+   "class": "compatibility",
+   "why": "HTTPS proxy CONNECT tunnel built and matched as bytes for Python 3."
+  },
+  "scrapy#25": {
+   "class": "logic errors",
+   "why": "FormRequest.from_response joins action with document <base> URL via get_base_url."
+  },
+  "scrapy#27": {
+   "class": "API & integration",
+   "why": "Redirect middleware honours handle_httpstatus_list/all in request.meta."
+  },
+  "scrapy#31": {
+   "class": "crashes",
+   "why": "Cookie wrappers decode headers with errors='replace' to avoid UnicodeDecodeError."
+  },
+  "scrapy#36": {
+   "class": "edge cases",
+   "why": "create_instance raises TypeError naming the method when it returns None."
+  },
+  "scrapy#37": {
+   "class": "edge cases",
+   "why": "Request URL scheme check requires '://' (or data:) rather than any colon."
+  },
+  "scrapy#40": {
+   "class": "data handling",
+   "why": "PythonItemExporter only encodes str/bytes values, leaving other types intact."
+  },
+  "spacy#5": {
+   "class": "API & integration",
+   "why": "Language.evaluate calls _pipe(docs, pipe, kwargs) with arguments in correct order."
+  },
+  "thefuck#1": {
+   "class": "edge cases",
+   "why": "pip unknown command regex accepts any non-quote chars, not only [a-z]."
+  },
+  "thefuck#7": {
+   "class": "logic errors",
+   "why": "php -s rule matches ' -s ' anywhere and drops requires_output=False."
+  },
+  "thefuck#8": {
+   "class": "compatibility",
+   "why": "dnf rule decodes subprocess bytes and uses str regex for Python 3."
+  },
+  "thefuck#9": {
+   "class": "crashes",
+   "why": "git push rule catches IndexError when -u has no following argument."
+  },
+  "thefuck#12": {
+   "class": "logic errors",
+   "why": "no_command rule only matches when the command is not found via which."
+  },
+  "thefuck#15": {
+   "class": "compatibility",
+   "why": "git_add rule no longer requires hint text absent from newer git output."
+  },
+  "thefuck#20": {
+   "class": "edge cases",
+   "why": "dirty_unzip uses split_script and quotes the target dir for filenames with spaces."
+  },
+  "thefuck#21": {
+   "class": "crashes",
+   "why": "git_fix_stash checks script length before indexing [1]."
+  },
+  "thefuck#23": {
+   "class": "compatibility",
+   "why": "Wraps shelve.open with contextlib.closing since Python 2 shelves are not context managers."
+  },
+  "thefuck#25": {
+   "class": "edge cases",
+   "why": "mkdir_p regex uses word boundary instead of ^ so chained mkdir commands are fixed."
+  },
+  "thefuck#26": {
+   "class": "logic errors",
+   "why": "vagrant_up rule also suggests starting all instances when machine is named."
+  },
+  "thefuck#28": {
+   "class": "logic errors",
+   "why": "fix_file rule adds configurable fixlinecmd/fixcolcmd editor commands."
+  },
+  "thefuck#32": {
+   "class": "edge cases",
+   "why": "ls_lah only matches scripts that are ls commands, not any containing 'ls'."
+  },
+  "tornado#4": {
+   "class": "edge cases",
+   "why": "StaticFileHandler normalises negative start before validating and rejects start >= end ranges."
+  },
+  "tornado#5": {
+   "class": "edge cases",
+   "why": "PeriodicCallback advances next timeout when clock moves backwards instead of rescheduling same time."
+  },
+  "tornado#11": {
+   "class": "edge cases",
+   "why": "Transfer-Encoding chunked comparison made case-insensitive."
+  },
+  "tornado#12": {
+   "class": "API & integration",
+   "why": "facebook_request chains oauth2_request future instead of passing a Future as callback; uses parse_qs."
+  },
+  "tornado#13": {
+   "class": "crashes",
+   "why": "Uses getattr for start_line.method since response start lines lack it."
+  },
+  "tqdm#2": {
+   "class": "edge cases",
+   "why": "disp_trim avoids appending duplicate ANSI reset; format_meter returns untrimmed output."
+  },
+  "tqdm#4": {
+   "class": "crashes",
+   "why": "Only multiplies total by unit_scale when total is set (not None)."
+  },
+  "tqdm#6": {
+   "class": "crashes",
+   "why": "__len__ uses getattr for total to avoid AttributeError on partially-initialised bars."
+  },
+  "tqdm#7": {
+   "class": "edge cases",
+   "why": "CLI arg regex requires whitespace before dashes so values with '-' are not misparsed."
+  }
+ }
+}

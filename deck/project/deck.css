@@ -827,8 +827,8 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .bn-p { font-family: var(--mono); font-size: 20px; border: 2px solid var(--ink); padding: 4px 10px; }
 .bn-p b { font-weight: 500; color: var(--pink-deep); }
 .bn-link { margin: 10px 0 0; display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 24px; }
-.bn-steps { display: flex; flex-direction: column; gap: 40px; }
-.bn-steps .claim { font-size: 30px; line-height: 1.3; }
+.bn-radar { min-width: 0; }
+.bn-radar .bt-radar { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* results: one chart, two views (tools/build_slides.py: results). The views are radio buttons; the four
    points move between them with CSS transitions, and the axes and labels cross-fade. Transitions only,

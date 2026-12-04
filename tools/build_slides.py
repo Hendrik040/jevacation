@@ -991,11 +991,34 @@ add("pipeline", "", f'''
 # the 100 prepared bugs in bugsinpy_bench/dataset (16 projects, every one traced by git blame).
 BENCH_PROJECTS = [("pandas", 21), ("scrapy", 13), ("thefuck", 13), ("keras", 12), ("luigi", 9),
                   ("matplotlib", 7), ("black", 6), ("tornado", 5), ("tqdm", 4), ("+ 7 more", 10)]
-BENCH_STEPS = [
-    ("A real bug", "BugsInPy keeps the bug, the maintainer&rsquo;s fix and a test that fails before it."),
-    ("Its pull request", "git blame finds the commit that introduced the bug. The agent reviews that commit, like a PR."),
-    ("A hit", "The review counts if one finding matches the maintainer&rsquo;s fix."),
-]
+# What kind of bugs the 100 are, in classes modelled on CodeRabbit's finding areas (crashes, logic and
+# edge cases, data, integration). Labelled by Claude from each maintainer fix: docs/bug-classes.json.
+# BugsInPy bugs all have a failing test, so there are none about security, races or maintainability.
+BENCH_CLASSES = [("logic errors", 31), ("crashes", 26), ("edge cases", 19), ("data handling", 10),
+                 ("API & integration", 7), ("compatibility", 7)]
+
+
+def bt_radar(cx, cy, R, title, rows):
+    """A star chart: one axis per category, the pink shape reaches out by the number of bugs in it."""
+    import math
+    n = len(rows)
+    top = max(f + m for _, _, f, m in rows)
+    ang = lambda i: -math.pi / 2 + 2 * math.pi * i / n
+    at = lambda i, r: (cx + r * math.cos(ang(i)), cy + r * math.sin(ang(i)))
+    rings = "".join(f'<polygon class="bt-ring" points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in (at(i, R * k / 4) for i in range(n)))}"/>'
+                    for k in (1, 2, 3, 4))
+    spokes = "".join(f'<line class="bt-spoke" x1="{cx}" y1="{cy}" x2="{at(i, R)[0]:.0f}" y2="{at(i, R)[1]:.0f}"/>' for i in range(n))
+    shape = " ".join(f"{x:.1f},{y:.1f}" for x, y in (at(i, max(R * (f + m) / top, 6)) for i, (_, _, f, m) in enumerate(rows)))
+    labels = ""
+    for i, (name, _, f, m) in enumerate(rows):
+        x, y = at(i, R + 34)
+        anchor = "middle" if abs(x - cx) < 20 else ("start" if x > cx else "end")
+        dy = -14 if y < cy - R * 0.8 else (24 if y > cy + R * 0.8 else 6)
+        labels += (f'<text class="bt-l" x="{x:.0f}" y="{y + dy:.0f}" text-anchor="{anchor}">{name}'
+                   f'<tspan class="bt-v"> {f + m}</tspan></text>')
+    return (f'<text class="bt-t" x="{cx}" y="{cy - R - 74}" text-anchor="middle">{title}</text>'
+            f'{rings}{spokes}<polygon class="bt-shape" points="{shape}"/>{labels}')
+
 
 add("bench", "", f'''
 <div class="bn">
@@ -1010,12 +1033,11 @@ add("bench", "", f'''
 <div class="bn-projects">''' + "".join(f'<span class="bn-p"><b>{n}</b> {p}</span>' for p, n in BENCH_PROJECTS) + '''</div>
 <p class="bn-link"><span class="chip">BugsInPy</span> github.com/soarsmu/BugsInPy</p>
 </div>
-<div class="bn-steps">''' + "".join(f'<div class="rule-label"><p class="label">{i}. {t}</p><p class="claim">{c}</p></div>'
-                                       for i, (t, c) in enumerate(BENCH_STEPS, 1)) + '''</div>
+<div class="bn-radar"><svg class="bt-radar" viewBox="0 0 900 560" aria-label="A star chart of the 100 bugs by kind">''' + bt_radar(450, 300, 170, "what kind of bugs", [(name, "", n, 0) for name, n in BENCH_CLASSES]) + '''</svg></div>
 </div>
 </div>''',
-    "Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.]",
-    foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026", foot_r="Code review")
+    "Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.] The star shows what kind of bugs they are, further out where there are more: 31 logic errors, 26 crashes, 19 edge cases, then data handling, API and integration, and compatibility. [If asked: the classes are modelled on CodeRabbit's finding areas and were labelled by Claude from each fix; the set has no security or race-condition bugs, because every BugsInPy bug is one a test reproduces.]",
+    foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, classes labelled by Claude", foot_r="Code review")
 
 
 # The 100 bugs as squares, one row per project, coloured by which model found each one with no
@@ -1066,28 +1088,6 @@ BT_IMPACT = [("wrong result", "capability", 29, 32), ("crash", "reliability", 16
 BT_TYPE = [("missing or wrong check", "checking", 26, 27), ("cross-module call", "interface", 6, 10),
            ("wrong algorithm", "algorithm", 9, 6), ("wrong value", "assignment", 5, 3),
            ("missing feature", "function", 3, 4), ("timing", "timing", 0, 1)]
-
-
-def bt_radar(cx, cy, R, title, rows):
-    """A star chart: one axis per category, the pink shape reaches out by the number of bugs in it."""
-    import math
-    n = len(rows)
-    top = max(f + m for _, _, f, m in rows)
-    ang = lambda i: -math.pi / 2 + 2 * math.pi * i / n
-    at = lambda i, r: (cx + r * math.cos(ang(i)), cy + r * math.sin(ang(i)))
-    rings = "".join(f'<polygon class="bt-ring" points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in (at(i, R * k / 4) for i in range(n)))}"/>'
-                    for k in (1, 2, 3, 4))
-    spokes = "".join(f'<line class="bt-spoke" x1="{cx}" y1="{cy}" x2="{at(i, R)[0]:.0f}" y2="{at(i, R)[1]:.0f}"/>' for i in range(n))
-    shape = " ".join(f"{x:.1f},{y:.1f}" for x, y in (at(i, max(R * (f + m) / top, 6)) for i, (_, _, f, m) in enumerate(rows)))
-    labels = ""
-    for i, (name, _, f, m) in enumerate(rows):
-        x, y = at(i, R + 34)
-        anchor = "middle" if abs(x - cx) < 20 else ("start" if x > cx else "end")
-        dy = -14 if y < cy - R * 0.8 else (24 if y > cy + R * 0.8 else 6)
-        labels += (f'<text class="bt-l" x="{x:.0f}" y="{y + dy:.0f}" text-anchor="{anchor}">{name}'
-                   f'<tspan class="bt-v"> {f + m}</tspan></text>')
-    return (f'<text class="bt-t" x="{cx}" y="{cy - R - 74}" text-anchor="middle">{title}</text>'
-            f'{rings}{spokes}<polygon class="bt-shape" points="{shape}"/>{labels}')
 
 
 BT_BODY = (f'<svg class="bt-radar" viewBox="0 0 1600 600" aria-label="Two star charts: what goes wrong for the user, and what the fix changes">'
