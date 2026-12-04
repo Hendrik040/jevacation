@@ -28,8 +28,8 @@ FORBIDDEN = ["GPT", "Luna", "4.8", "3.8 times", "15 times", "300-flow", "5,400"]
 """Figures and names from the paper's abstract. Its tables compare with Gemini 3.6 Flash and give
 7.7 times and 22 times, so none of these may reach a slide, a note, a talking point or the script."""
 
+# sec-limit has no footer: the presenter struck it in review on 4 Dec 2026. Its speaker notes name the paper.
 SOURCES = {
-    "sec-limit": "arXiv:2610.01079v1, Tables 2 and 4",
     "sec-stream": "NetworkSentinel",
     "sec-questions": "app/worker.py and app/config.py",
     "sec-middle": "ALERT_THRESHOLD_NOUL = 0.85",
@@ -87,6 +87,7 @@ def test_nothing_from_the_papers_abstract_is_quoted() -> None:
 
 
 def test_every_slide_names_its_source() -> None:
+    assert "Jev-IDS paper" in slide("sec-limit")["notes"]
     for sid, source in SOURCES.items():
         assert source in html(sid), sid
 
@@ -292,7 +293,8 @@ def only(number: str, text: str) -> bool:
 
 
 def footer(sid: str) -> str:
-    return re.search(r'<p class="foot">(.*?)</p>', html(sid), re.S).group(1)
+    found = re.search(r'<p class="foot">(.*?)</p>', html(sid), re.S)
+    return found.group(1) if found else ""
 
 
 def test_the_papers_numbers_stand_alone_wherever_they_are_said() -> None:

@@ -813,8 +813,7 @@ def pipeline():
         f'<p class="say">{say}</p></div><div class="pl-who pl-in" style="--t:0.25s"><p class="k">decided by</p>'
         f'<span class="chip{" jev" if who == "jev" else ""}">{PIPE_WHO[who]}</span><p class="d">{detail}</p></div></div>'
         for n, short, who, title, say, detail in PIPE)
-    return (f'<div class="pl-flow">{tiles}</div>{panels}'
-            f'<p class="pl-hint">click a step &middot; three of the six are a Jev decision</p>')
+    return f'<div class="pl-flow">{tiles}</div>{panels}'
 
 
 add("pipeline", "", f'''
@@ -1262,8 +1261,7 @@ def sec_limit_picture():
 
 
 def sec_limit_body():
-    return sec_head("Two public projects / the limit", "Too Slow To Watch Every Flow",
-                    "Coding agents ship faster than review can check, so some checks have to run live. What one decision takes and costs then matters.") + "\n" + sec_limit_picture()
+    return '<div class="head">\n<h2>Too Slow To Watch Every Flow</h2>\n</div>\n' + sec_limit_picture()
 
 def sec_stream_picture():
     """NetworkSentinel's shape: plain local rules clear routine traffic, one odd flow drops to a side channel,
@@ -1391,7 +1389,7 @@ def sec_middle_body():
 
 add("sec-limit", "", sec_limit_body(),
     "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the lanes and the queue on the slide are an illustration of the measured time per decision: the paper timed single decisions offline, not live traffic.",
-    foot_l="Source: Jev-IDS, arXiv:2610.01079v1, Tables 2 and 4 (k=1, NSL-KDD)", foot_r=SEC_FOOT)
+    foot_l="", foot_r="")
 
 add("sec-stream", "", sec_stream_body(),
     "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, Jev is asked whether it is suspicious; only if that is 0.85 or more does it matter how severe it is and what kind of threat; and code raises the alert only when all three hold. That is the chain from the patterns slide. [If asked: the slide draws it as two calls to show the chain; NetworkSentinel's worker asks all three questions in one call and applies the conditions in code.] Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
@@ -2330,14 +2328,12 @@ SW_BODY = (radios + '<div class="sw">'
 add("sec-watch", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">Security / two ways to watch</p>
 <h2>Scan The Code, Watch The Traffic</h2>
 </div>
-<p class="lede">Scanning finds what could go wrong. Only watching live sees what is going wrong.</p>
 </div>
 {win("security.watch", SW_BODY, cls="clk", i=1, tight=True)}''',
     "Two ways to keep a system safe. Click. The first is the one we know: scan the code. Tools like CodeRabbit's deep scans map the attack surface on every change, the entry points, trust boundaries, access controls, the places where data ends up, and trace paths an attacker could take. That finds the hole before it ships. Click. The second is watching the traffic: every live request goes past, plain rules let the routine ones through for free, and the odd one goes to a model in a side channel that decides whether to raise an alert. That catches the attack while it happens, including on a hole no scan knew about, a zero-day or a misconfiguration in production. Click. You need both. And the second only works if each decision is fast and cheap enough to make on every request, which is where language models run out and where Jev fits, as the next slides show. [If asked: the map and the stream are drawings, not a real system; the 300 milliseconds is Jev's end-to-end decision time in the Jev-IDS paper.]",
-    foot_l="Drawing; decision time from Jev-IDS (Severo, Quincozes and Dias, 2026)", foot_r="Security")
+    foot_l="", foot_r="Security")
 
 
 # Bugs found with no learnings, similarity-only learnings (bar 0.60) and Jev-judged learnings, one run
@@ -2644,14 +2640,12 @@ radios, nexts = clicks("ctx-tree", 3)
 add("ctx-tree", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">How we did it / the AST fills it, Jev trims it</p>
 <h2>The Context, Built And Trimmed</h2>
 </div>
-<p class="lede">The diff and the AST fill the context window; one Jev question per snippet decides what stays.</p>
 </div>
 {win("context.tree", radios + ctx_tree() + nexts, cls="clk", i=1, tight=True)}''',
     "The whole context step in one picture. Click. On the left, the context window the reviewer gets. The instructions and the diff always go in, the diff in full. Then the Python syntax tree fills the rest: code parses the changed files, finds the functions the diff changes, here match and get_new_command, and goes one hop out by name, to what they call and to every place that calls something with that name. In thefuck that is 675 callers and callees, 455,103 characters, because more than a hundred rule files define a match. Click. Jev gets the same yes-or-no question for every one of them: is this the code the change refers to? One question, asked 675 times in parallel batches. Four real answers: 0.90, 0.77, 0.28, 0.03, and the other 671 look-alikes come back low. Click. The answers fan back in to a smaller context window: 0.5 or more goes in as full code, 0.2 or more as one signature line, and everything else is counted in a one-line note. 13,042 characters, 35 times less. [If asked: the windows are drawn schematically, not to scale; the slide before draws them to scale. Requests hold at most 72,000 characters and up to eight run at once.]",
-    foot_l="Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026; shared/impact_select.py, PR #33", foot_r="Code review")
+    foot_l="", foot_r="")
 
 
 # The question and its effect in one picture: name matching fills the prompt (left), Jev's one question
@@ -2701,19 +2695,17 @@ CX_RESULTS = ('<div class="cx-tiles">' + "".join(
     f'<div class="cx-tile{" hot" if h else ""}"><p class="k">{k}</p><p class="ba"><s>{a}</s> &rarr; {b}</p><p class="d">{d}</p></div>'
     for k, a, b, d, h in CX_TILES) + '</div>'
     + '<div class="cx-flat"><span>bugs found, Opus 5.5: <b>42 &rarr; 42</b> of 100</span>'
-    + '<span>review cost: <b>$16.33 &rarr; $16.46</b></span><span>the tokens saved were mostly cheap cache reads</span></div>')
+    + '<span>review cost: <b>$16.33 &rarr; $16.46</b></span></div>')
 
 add("ctx-results", "", f'''
 <div class="tri-head in" style="--i:0">
 <div class="col gap-s">
-<p class="label">What it bought / the context</p>
 <h2>A Tenth Of The Context, Same Bugs Found</h2>
 </div>
-<p class="lede">The reviewer finds the same bugs. Every review now gets its context, and it finishes a third faster.</p>
 </div>
 {win("review.context", CX_RESULTS, cls="rr", i=1, tight=True)}''',
     "What the context builder bought. It did not find more bugs: Opus 5.5 finds 42 of 100 before and after. What changed is how much the reviewer has to wade through. It only matters on PRs where name matching blows up, 16 of the 100 here. On those, the context the builder made went from about 598,000 tokens to 52,000, a tenth. Ten reviews used to get an error instead of any context, now none do. Opus processed 24 percent fewer tokens over the whole review, needed 71 turns instead of 96, and finished in 423 seconds instead of 626, a third faster. The cost did not move, 16.33 against 16.46, because the tokens it saved were mostly cache reads, which are cheap. [Caveats if asked: one run per setup on 16 bugs; two identical Opus runs found 9 and 7 of them and cost swung by ten percent. Token counts are characters divided by four. Before the change most of that context never reached the reviewer in full, because of the errors, so the reviewer actually reads more context now, just the right part. Sonnet found 33 instead of 35, within noise.]",
-    foot_l="Source: BugsInPy, 100 bugs (16 with a different context), one run per setup, 27 Nov 2026", foot_r="Code review")
+    foot_l="", foot_r="")
 
 
 add("wrap", "sky", f'''
