@@ -1160,3 +1160,20 @@ section.siege .foot { left: 96px; width: 1728px; }
 .siege-small { color: var(--ink-soft); }
 .siege-steps { margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 22px; }
 .siege-steps b { font-weight: 600; }
+
+/* Reference slides (ref-questions): the questions Jev was asked in the castle demo and what came of them. */
+.ref-table { display: grid; grid-template-columns: 130px 1fr 390px 350px; border: 3px solid var(--ink); background: var(--paper); box-shadow: 10px 10px 0 var(--ink); }
+.ref-table > p { margin: 0; padding: 5px 14px; border-top: 1px solid var(--rule); font-size: 17.5px; line-height: 1.28; color: var(--ink); }
+.ref-table > .ref-h { border-top: 0; border-bottom: 2px solid var(--ink); font-family: var(--mono); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.ref-type { font-family: var(--mono); font-size: 16px !important; white-space: nowrap; }
+.ref-type.bycode { color: var(--ink-soft) !important; }
+.ref-q b { font-family: var(--mono); font-weight: 400; font-size: 16px; color: var(--pink-deep); margin-right: 10px; }
+.ref-q code { font-family: var(--mono); font-size: 0.92em; background: var(--wash); padding: 0 5px; }
+.ref-does, .ref-came { border-left: 1px solid var(--rule); align-self: stretch; display: flex; align-items: center; }
+.ref-came { font-weight: 600; }
+.ref-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 20px; }
+.ref-stat { border-top: 3px solid var(--ink); padding-top: 6px; display: flex; gap: 14px; align-items: baseline; }
+.ref-n { font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1.05; margin: 0; white-space: nowrap; }
+.ref-l { font-size: 17px; line-height: 1.25; color: var(--ink-soft); margin: 0; }
+#ref-questions .head { margin-bottom: -14px; }
+#ref-questions .head h2 { font-size: 56px; }

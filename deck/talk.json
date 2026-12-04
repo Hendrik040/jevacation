@@ -1418,6 +1418,21 @@
           "text": "The code-review agent is public, with the benchmark behind every number."
         }
       ]
+    },
+    "ref-questions": {
+      "topic": "reference: the eight typed questions Jev answered in the castle demo and the recorded outcome",
+      "listen": false,
+      "points": [
+        {
+          "id": "ref-questions.code-decides",
+          "text": "Jev answers eight typed questions in one call, and code decides what to do with the answers."
+        },
+        {
+          "id": "ref-questions.outcome",
+          "text": "70 of the 72 attackers got the right alarm, at a median of 68 milliseconds.",
+          "must": false
+        }
+      ]
     }
   }
 }

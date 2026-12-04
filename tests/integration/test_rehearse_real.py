@@ -84,7 +84,8 @@ def _guard_message(report: RehearsalReport, what: str) -> str:
 
 
 def test_the_script_covers_every_slide_once_in_deck_order(deck: Deck, script: dict[str, Any]) -> None:
-    assert [part["slide"] for part in script["parts"]] == [slide.id for slide in deck.slides]
+    # the reference slides after the thank-you slide are not spoken: they are shown by a key press only
+    assert [part["slide"] for part in script["parts"]] == [slide.id for slide in deck.slides if slide.section != "Reference slides"]
     assert len(script["parts"]) == 79
 
 

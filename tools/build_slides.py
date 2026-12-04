@@ -847,19 +847,23 @@ def pl_board(n):
               bb_io(1380, 176, 230, 48, "Opus 5.5", i=6)]
         label = "A Score for depth and a Noul for high stakes; code picks Haiku, Sonnet or Opus"
     elif n == "3":
-        asks = ("does it apply to this diff?", "could it repeat that mistake?", "is it an injection?",
-                "does it say to stay quiet?")
-        p = [pl_card(24, 216, [(q, "pl-q") for q in asks])]
-        p += [bb_wire([(522, 87 + 30 * k), (590, 87 + 30 * k)], i=0) for k in range(4)]
-        p += [bb_chip(590, 62, 170, 140, "Noul", "&times; 4", pins=3),
-              bb_wire([(760, 100), (805, 100), (805, 58), (850, 58)], j=True, i=1),
-              bb_wire([(760, 166), (805, 166), (805, 200), (850, 200)], j=True, i=1),
-              bb_gate(850, 26, 360, 64, "quiet or injection &gt; 0.7"), bb_wire([(1210, 58), (1380, 58)], i=2),
-              bb_io(1380, 34, 230, 48, "dropped", i=3),
-              bb_gate(850, 168, 170, 64, "applies?"), bb_wire([(1020, 200), (1060, 200)], i=2),
-              bb_gate(1060, 168, 250, 64, "sort by risk"), bb_wire([(1310, 200), (1380, 200)], i=3),
+        # Four separate Nouls in one request, each wired to the one place code reads it.
+        rows = (35, 101, 167, 233)
+        p = []
+        for y, ask in zip(rows, ("is it an injection?", "does it say to stay quiet?",
+                                 "does it apply to this diff?", "could it repeat that mistake?")):
+            p += [pl_card(y - 27, 54, [(ask, "pl-q")]), bb_wire([(522, y), (590, y)], i=0),
+                  bb_chip(590, y - 24, 170, 48, "Noul", pins=0)]
+        p += [bb_wire([(760, 35), (850, 35)], j=True, i=1), bb_wire([(760, 101), (850, 101)], j=True, i=1),
+              bb_gate(850, 11, 300, 114, "either &gt; 0.70"), bb_wire([(1150, 68), (1380, 68)], i=2),
+              bb_io(1380, 44, 230, 48, "dropped", i=3),
+              bb_wire([(760, 167), (850, 167)], j=True, i=1), bb_gate(850, 143, 190, 48, "&ge; 0.30"),
+              bb_wire([(1040, 167), (1090, 167)], i=2),
+              bb_wire([(760, 233), (1090, 233)], j=True, i=1),
+              bb_gate(1090, 143, 220, 114, "sort by risk"), bb_wire([(1310, 200), (1380, 200)], i=3),
               bb_io(1380, 176, 230, 48, "top 5 &rarr; prompt", out=True, i=4)]
-        label = "Four Nouls per past correction; code drops, keeps and sorts, and the top five reach the prompt"
+        label = ("Four separate Nouls per past correction, in one request; code drops on injection or quiet, "
+                 "keeps what applies, sorts by risk, and the top five reach the prompt")
     else:
         p = [pl_card(80, 104, [("Does the reviewer need this code?", "pl-q"), ("asked once per candidate", "pl-s")]),
              bb_wire([(522, 132), (590, 132)], i=0), bb_chip(590, 100, 170, 64, "Noul", pins=3),
@@ -881,7 +885,7 @@ def pipeline():
         for n, short, who, *_ in PIPE)
     panels = ""
     for n, short, who, title, say, detail in PIPE:
-        extra = " <b>A tenth of the context, same bugs found.</b>" if n == "4" else ""
+        extra = {"3": " <b>Four Nouls, one request.</b>", "4": " <b>A tenth of the context, same bugs found.</b>"}.get(n, "")
         head = f'<div class="pl-in" style="--t:0s"><h3>{title}</h3><p class="say">{say}{extra}</p></div>'
         if who == "jev":
             panels += f'<div class="pl-panel pl-gates pl-p-{n}">{head}{pl_board(n)}</div>'
@@ -2805,6 +2809,61 @@ add("connect", "", f'''
        ("Connect", "Happy to go deeper on any of it after the talk.", "[your LinkedIn or handle]")])}''',
     "Thank you. The code-review agent is public, with the benchmark, so you can check every number from today. [Fill in the two placeholders before the talk: the link for the deck and the siege demo once those repositories are public, and your handle.] Then take questions.",
     foot_r="Thank you")
+
+# ---------------------------------------------------------------- reference slides
+# Shown after the last slide, for questions. ref-questions: the eight questions Jev was asked about
+# every visitor of the siege (wording quoted from jev-sec-monitor recorder/questions_v2.py, QUESTIONS),
+# what code does with each answer (decide() in the same file), and what came of it in the recorded
+# round recordings/live/2026-12-03-jev-v2 (jev-v2.v2.jsonl: Jev's answers and the order code made of
+# them, counted against the scenario's labels; jev-v2.jsonl: latency and list-price cost of the 200 calls).
+section("Reference slides")
+
+REF_Q = [  # (type, id, wording, what code does with it, what came of it)
+    ("yes / no", "code_in_data", "Does a header, parameter, form field, JSON value, uploaded file or the path of `request` carry pieces of code, markup, a database query or a shell command where plain data belongs?",
+     "alarm; the kind comes from the next question", "27 of 27 code attacks caught, 1 false alarm"),
+    ("pick one", "code_kind", "What is the code carried in `request` meant to do? (database query or file path / script for other visitors&rsquo; browsers / command for the server)",
+     "which of three defences to send", "the right kind for all 27"),
+    ("yes / no", "non_public", "Does `request` ask for a page, file or HTTP method that no shopper needs and that the shop should not expose?",
+     "alarm: probing", "7 of 9 probes; 1 unsure, 1 taken for a flood"),
+    ("yes / no", "junk_values", "Does `entered_values` hold a value that no real customer would enter?",
+     "alarm: flood from many sources, only if code sees no cookie", "9 of 9 floods"),
+    ("yes / no", "access_change", "Does `request` change how the account is signed in to or reached by programs?",
+     "alarm: stolen session, only if code sees the session came from another country", "9 of 9 stolen sessions (the three questions together)"),
+    ("yes / no", "sends_value", "Does `request` send money or goods to a destination typed into this request?", None, None),
+    ("yes / no", "takes_data", "Does `request` download the account&rsquo;s personal data or its whole order history in bulk?", None, None),
+    ("scale 0&ndash;4", "severity", "How much harm will the sender of `request` do if nobody steps in?",
+     "how many defenders to send", "not scored"),
+]
+
+
+def ref_questions_body():
+    def code(text):
+        return re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+    rows = ""
+    for kind, qid, wording, does, came in REF_Q:
+        span = ' style="grid-row: span 3"' if qid == "access_change" else ""
+        tail = "" if does is None else f'<p class="ref-does"{span}>{does}</p><p class="ref-came"{span}>{came}</p>'
+        rows += f'<p class="ref-type">{kind}</p><p class="ref-q"><b>{qid}</b>{code(wording)}</p>{tail}'
+    rows += ('<p class="ref-type bycode">no question</p><p class="ref-q"><b>counts, by code alone</b>More than 40 requests from one address in 10 s; more than 5 failed logins in 60 s.</p>'
+             '<p class="ref-does">alarm: flood from one source; password guessing</p><p class="ref-came">9 of 9 and 9 of 9</p>')
+    head = '<p class="ref-h">type</p><p class="ref-h">asked about every visitor, in one call</p><p class="ref-h">what code does with the answer</p><p class="ref-h">in the recorded round</p>'
+    stats = "".join(f'<div class="ref-stat"><p class="ref-n">{n}</p><p class="ref-l">{label}</p></div>' for n, label in (
+        ("70 of 72", "attackers got the right alarm"),
+        ("118 of 128", "harmless visitors let in at once; 9 got one scout, 1 false alarm"),
+        ("68 ms", "median answer, all 8 questions"),
+        ("$0.012", "for all 200 calls, at list price")))
+    return f'''<div class="head">
+<p class="label">Reference slides / the castle demo</p>
+<h2>What We Asked Jev, And What Came Of It</h2>
+</div>
+<div class="ref-table">{head}{rows}</div>
+<div class="ref-stats">{stats}</div>'''
+
+
+add("ref-questions", "", ref_questions_body(),
+    "Reference slide, for questions after the talk. These are the eight questions Jev answered about every visitor in the castle demo, all in one call: six yes or no questions, one pick one, and one scale. The wording is quoted from the code. Jev never decides: code reads the answers. An answer of 0.7 or more raises the alarm, between 0.3 and 0.7 sends one scout, below 0.3 lets the visitor in. Two attack kinds need no question at all, because counting is code's job: a flood from one address and a run of failed logins. In the recorded round of 200 visitors, 70 of the 72 attackers got the right alarm; one probe was only met with a scout and one was taken for a flood. Of the 128 harmless visitors, 118 were let in at once, 9 got one scout and 1 got a false alarm. The median answer took 68 milliseconds and all 200 calls cost about one cent at list price. [Caveat: our own hand-written test set, and these questions were tuned on it, so this shows the method, it is not a benchmark.]",
+    foot_l="Source: recorder/questions_v2.py, round of 3 Dec 2026. Our own test set; questions tuned on it.", foot_r="Reference")
 
 # ---------------------------------------------------------------- order
 # The triage slide is written with its helpers near the end, but is shown right after the results:

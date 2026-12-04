@@ -24,7 +24,8 @@ TOP_KEYS = {"vocabulary", "fixes", "slides"}
 SLIDE_KEYS = {"topic", "listen", "points"}
 POINT_KEYS = {"id", "text", "must"}
 
-SILENT_SLIDES = {"cover"}
+# The cover, and the reference slides after the thank-you slide: shown by a key press only.
+SILENT_SLIDES = {"cover", "ref-questions"}
 """The slides Jev is never asked about. The deck starts on the cover and must never jump back to it."""
 SHORT_SLIDES = {"cover", "wrap"}
 """The slides that may have no talking point at all. Every other slide is a content slide."""
@@ -226,7 +227,7 @@ def test_every_slide_of_the_outline_has_an_entry_and_there_are_no_others(
     outline: list[dict[str, Any]], entries: dict[str, dict[str, Any]]
 ) -> None:
     wanted = [slide["id"] for slide in outline]
-    assert len(wanted) == 79, "The real deck has 79 slides. If that changed, talk.json has to change with it."
+    assert len(wanted) == 80, "The real deck has 80 slides. If that changed, talk.json has to change with it."
     assert len(set(wanted)) == len(wanted)
     assert sorted(set(wanted) - set(entries)) == [], "These slides have no entry in talk.json."
     assert sorted(set(entries) - set(wanted)) == [], "talk.json has entries for slides that do not exist."
@@ -470,7 +471,10 @@ def test_only_the_cover_does_not_listen(entries: dict[str, dict[str, Any]]) -> N
 def test_the_cover_is_the_first_slide(outline: list[dict[str, Any]]) -> None:
     # The cover may be silent only because the deck starts there.
     assert outline[0]["id"] == "cover"
-    assert outline[-1]["id"] == "connect"  # the thank-you slide closes the talk, after wrap and Where To Start
+    # the thank-you slide closes the talk, after wrap and Where To Start; only reference slides follow it
+    talk = [slide["id"] for slide in outline if slide["section"] != "Reference slides"]
+    assert talk[-1] == "connect"
+    assert [slide["id"] for slide in outline][len(talk):] == ["ref-questions"]
 
 
 # ----------------------------------------------------------------------------- vocabulary and fixes
@@ -577,7 +581,7 @@ def test_the_deck_loader_accepts_the_file(talk: dict[str, Any]) -> None:
     deck_module = pytest.importorskip("director.deck", reason="The deck loader is not written yet.")
     deck = deck_module.load_deck(DECK)
     assert [slide.id for slide in deck.slides] == list(talk["slides"])
-    assert [slide.id for slide in deck.slides if not slide.listen] == ["cover"]
+    assert [slide.id for slide in deck.slides if not slide.listen] == ["cover", "ref-questions"]
     assert sum(len(slide.points) for slide in deck.slides) == sum(
         len(entry.get("points", [])) for entry in talk["slides"].values()
     )
