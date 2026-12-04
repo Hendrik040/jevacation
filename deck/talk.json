@@ -625,6 +625,20 @@
         }
       ]
     },
+    "ctx-tree": {
+      "topic": "one yes/no fanned out to 675 candidates in parallel batches, sorted by code into three tiers",
+      "points": [
+        {
+          "id": "ctx-tree.fanout",
+          "text": "It is one question, asked 675 times in parallel batches."
+        },
+        {
+          "id": "ctx-tree.sort",
+          "text": "Code sorts each answer into full code, one signature line, or a count in a note.",
+          "must": false
+        }
+      ]
+    },
     "ctx-shrink": {
       "topic": "the definition-or-call-site question shrinks thefuck#7's prompt from 455,103 characters to 13,042",
       "points": [

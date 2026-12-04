@@ -310,6 +310,14 @@
       ]
     },
     {
+      "slide": "ctx-tree",
+      "say": [
+        "How one question does all of this.",
+        "The same yes or no for each of 675 candidates, in parallel batches.",
+        "Code sorts the answers, and almost everything ends up as a count."
+      ]
+    },
+    {
       "slide": "ctx-shrink",
       "say": [
         "The whole idea in one picture.",

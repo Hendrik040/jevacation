@@ -489,6 +489,32 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .cs-ans b.hot { background: var(--pink); padding: 0 4px; }
 .cs-ans i { font-style: normal; color: var(--ink-soft); }
 .cs-rule { margin: 0; font-family: var(--mono); font-size: 17px; color: var(--ink-soft); }
+/* One question, fanned out: an SVG tree from the diff to the candidates to the tiers. */
+.ct { width: 100%; height: 500px; font-family: var(--mono); }
+.ct text { font-size: 22px; fill: var(--ink); }
+.ct text.s { font-size: 17px; fill: var(--ink-soft); }
+.ct-e { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.ct-e.thin { stroke: var(--mute); stroke-width: 1; }
+.ct-e.full { stroke: var(--pink-deep); stroke-width: 3.5; }
+.ct-e.sig { stroke: var(--ink); stroke-width: 3; }
+.ct-e.note { stroke: var(--mute); stroke-width: 2.5; }
+.ct-e.note.fat { stroke-width: 26; opacity: 0.6; }
+.ct-root rect { fill: var(--ink); }
+.ct-root text { fill: var(--paper); font-size: 26px; }
+.ct-root text.s { fill: var(--mute); }
+.ct-leaf rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.ct-leaf.more rect { fill: var(--wash); stroke: var(--mute); }
+.ct-q { font-family: var(--body); font-size: 26px !important; font-weight: 600; }
+.ct-ans rect { fill: var(--wash); stroke: var(--ink); stroke-width: 2; }
+.ct-ans text { text-anchor: middle; font-weight: 600; }
+.ct-ans.hot rect { fill: var(--pink); }
+.ct-ans.dim rect { stroke: var(--mute); }
+.ct-ans.dim text { fill: var(--ink-soft); font-weight: 400; }
+.ct-bin rect { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.ct-bin.full rect { fill: var(--pink); }
+.ct-bin.note rect { fill: var(--wash); }
+.ct-bin text { font-family: var(--body); font-size: 24px; font-weight: 600; }
+.ct text.ct-foot { font-family: var(--body); font-size: 24px; font-weight: 600; fill: var(--pink-deep); }
 .rr-ax { position: absolute; left: 166px; right: 170px; bottom: 0; margin: 0; text-align: center; font-family: var(--mono); font-size: 15px; }
 .walk .stage-col { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--ink); padding-top: 10px; min-width: 0; }
 .walk .n { font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }

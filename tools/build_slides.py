@@ -1949,6 +1949,56 @@ add("ctx-window", "", f'''
     foot_l="Source: BugsInPy, thefuck#7, 26-27 Nov 2026", foot_r="Code review")
 
 
+# One question, fanned out: the diff of thefuck#7 at the root, one Jev noul per name-matched candidate
+# (675; impact_select.py batches them into requests of at most 72,000 characters, up to 8 in parallel),
+# and code sorting each answer into a tier. The four named leaves are the real answers of 26 Nov 2026;
+# the other 671 are drawn as one bundle, and most of them end in the note (7,031 characters are left).
+def ctx_tree():
+    W, H = 1600, 560
+    root = (300, 280)
+    leaves = [(150 - 40, "php_s.py: match", 0.90, 0), (235 - 40, "utils.py: replace_argument", 0.77, 0),
+              (320 - 40, "types.py: Command", 0.28, 1), (405 - 40, "git_push.py: match", 0.03, 2)]
+    bins = [(110, "full code", "&ge; 0.5", "full"), (270, "one signature line", "&ge; 0.2", "sig"), (440, "counted in a note", "&lt; 0.2", "note")]
+    curve = lambda x1, y1, x2, y2: f'M{x1},{y1} C{(x1 + x2) / 2},{y1} {(x1 + x2) / 2},{y2} {x2},{y2}'
+    # step 1: the fan-out, the four named leaves and a bundle of thin lines for the rest
+    bundle = "".join(f'<path class="ct-e thin" d="{curve(root[0], root[1], 640, 460 + i * 2.2)}"/>' for i in range(36))
+    fan = "".join(f'<path class="ct-e" d="{curve(root[0], root[1], 640, y)}"/>' for y, *_ in leaves)
+    leaf_nodes = "".join(f'<g class="ct-leaf"><rect x="640" y="{y - 22}" width="380" height="44" rx="4"/><text x="656" y="{y + 7}">{n}</text></g>'
+                         for y, n, *_ in leaves)
+    bundle_node = ('<g class="ct-leaf more"><rect x="640" y="448" width="380" height="96" rx="4"/>'
+                   '<text x="656" y="488">+ 671 more look-alikes</text><text class="s" x="656" y="520">one question each</text></g>')
+    # step 2: the answers
+    answers = "".join(f'<g class="ct-ans{" hot" if p >= 0.5 else ""}"><rect x="1040" y="{y - 20}" width="84" height="40" rx="4"/>'
+                      f'<text x="1082" y="{y + 7}">{p:.2f}</text></g>' for y, _, p, _ in leaves)
+    answers += '<g class="ct-ans dim"><rect x="1040" y="476" width="84" height="40" rx="4"/><text x="1082" y="503">&lt; 0.2</text></g>'
+    # step 3: into the bins
+    to_bin = "".join(f'<path class="ct-e {bins[b][3]}" d="{curve(1124, y, 1270, bins[b][0] + 30)}"/>' for y, _, _, b in leaves)
+    to_bin += f'<path class="ct-e note fat" d="{curve(1124, 496, 1270, bins[2][0] + 40)}"/>'
+    bin_nodes = "".join(f'<g class="ct-bin {k}"><rect x="1270" y="{y - 10}" width="310" height="{110 if k == "note" else 80}" rx="4"/>'
+                        f'<text x="1288" y="{y + 26}">{n}</text><text class="s" x="1288" y="{y + 54}">{r}</text></g>'
+                        for y, n, r, k in bins)
+    q = '<text class="ct-q" x="470" y="40">Jev, 675 times:</text><text class="ct-q s" x="470" y="70">&ldquo;is this the code the change refers to?&rdquo;</text>'
+    return (f'<svg class="ct" viewBox="0 0 {W} {H}" aria-label="One Jev question fanned out over 675 candidates">'
+            f'<g class="cs-1">{bundle}{fan}<g class="ct-root"><rect x="20" y="{root[1] - 50}" width="280" height="100" rx="4"/>'
+            f'<text x="40" y="{root[1] - 8}">the diff</text><text class="s" x="40" y="{root[1] + 24}">thefuck#7, ~2,000 chars</text></g>'
+            f'{leaf_nodes}{bundle_node}{q}</g>'
+            f'<g class="cs-2">{answers}</g><g class="cs-3">{to_bin}{bin_nodes}<text class="ct-foot" x="1580" y="80" text-anchor="end">context: 449,092 &rarr; 7,031 chars</text></g></svg>')
+
+
+radios, nexts = clicks("ctx-tree", 3)
+add("ctx-tree", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / one question, asked 675 times</p>
+<h2>One Question, Fanned Out</h2>
+</div>
+<p class="lede">The same yes/no for every candidate, in parallel batches. Code sorts the answers; almost everything ends up as a count.</p>
+</div>
+{win("context.tree", radios + ctx_tree() + nexts, cls="clk", i=1, tight=True)}''',
+    "How one question does all of this. Click. On the left the diff. Name matching found 675 candidates, and each one gets the same yes-or-no question: is this the code the change refers to, so the reviewer needs it? It is one question, asked 675 times, packed into a few requests that run in parallel. Click. Four of the real answers: 0.90, 0.77, 0.28 and 0.03, and the other 671 look-alikes mostly come back low. Click. Code sorts each answer: 0.5 or more goes in as full code, 0.2 or more as one signature line, and everything else is only counted in a note the reviewer can follow up. That is how 449,092 characters of context become 7,031. [If asked: requests hold at most 72,000 characters each and up to eight run at once; Jev is only asked when the candidates together are over 12,000 characters. The bundle is drawn, not one line per candidate.]",
+    foot_l="Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026; shared/impact_select.py, PR #33", foot_r="Code review")
+
+
 # The question and its effect in one picture: name matching fills the prompt (left), Jev's one question
 # per candidate (middle, the four real answers of 26 Nov 2026), and the prompt shrinking on the right to
 # what is kept, on the same scale. Sizes as on ctx-window: instructions 6,011, diff ~2,000, related code
@@ -2045,7 +2095,8 @@ move_after("rag-results", "rag-noise")
 move_after("rag-noise", "results-rag")
 move_after("results-rag", "ctx-how")
 move_after("ctx-how", "ctx-window")
-move_after("ctx-window", "ctx-shrink")
+move_after("ctx-window", "ctx-tree")
+move_after("ctx-tree", "ctx-shrink")
 move_after("ctx-shrink", "ctx-results")
 
 # ---------------------------------------------------------------- write
