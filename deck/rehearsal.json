@@ -212,6 +212,22 @@
       ]
     },
     {
+      "slide": "bench",
+      "say": [
+        "We measure on BugsInPy, an open dataset of real Python bugs with the maintainer's fix.",
+        "The agent reviews the commit that introduced each bug.",
+        "A hit is a finding that matches the fix."
+      ]
+    },
+    {
+      "slide": "results",
+      "say": [
+        "Opus 5.5 finds the most known bugs, 42 of 100.",
+        "About half of every model's findings are the known bug.",
+        "Jev triage finds the same 42 bugs for 13 percent less."
+      ]
+    },
+    {
       "slide": "ex-sorting",
       "say": [
         "Thought example one is sorting.",

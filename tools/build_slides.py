@@ -793,6 +793,97 @@ add("pipeline", "", f'''
     "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
     foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Thought examples")
 
+# The benchmark: BugsInPy, the open dataset the code-review agent is measured on. Facts from the
+# code-review-agent repository: bugsinpy_bench/README.md (501 curated bugs, 17 projects upstream) and
+# the 100 prepared bugs in bugsinpy_bench/dataset (16 projects, every one traced by git blame).
+BENCH_PROJECTS = [("pandas", 21), ("scrapy", 13), ("thefuck", 13), ("keras", 12), ("luigi", 9),
+                  ("matplotlib", 7), ("black", 6), ("tornado", 5), ("tqdm", 4), ("+ 7 more", 10)]
+BENCH_STEPS = [
+    ("A real bug", "BugsInPy keeps the bug, the maintainer&rsquo;s fix and a test that fails before it."),
+    ("Its pull request", "git blame finds the commit that introduced the bug. The agent reviews that commit, like a PR."),
+    ("A hit", "The review counts if one finding matches the maintainer&rsquo;s fix."),
+]
+
+add("bench", "", f'''
+<div class="bn">
+<div class="col gap-s">
+<p class="label">How we measure / the benchmark</p>
+<h2>100 Real Bugs, With The Answers</h2>
+</div>
+<div class="bn-body">
+<div class="bn-left">
+<p class="bn-big">100</p>
+<p class="bn-sub">real bugs from 16 open-source Python projects</p>
+<div class="bn-projects">''' + "".join(f'<span class="bn-p"><b>{n}</b> {p}</span>' for p, n in BENCH_PROJECTS) + '''</div>
+<p class="bn-link"><span class="chip">BugsInPy</span> github.com/soarsmu/BugsInPy</p>
+</div>
+<div class="bn-steps">''' + "".join(f'<div class="rule-label"><p class="label">{i}. {t}</p><p class="claim">{c}</p></div>'
+                                       for i, (t, c) in enumerate(BENCH_STEPS, 1)) + '''</div>
+</div>
+</div>''',
+    "Before the numbers, what they are measured on. BugsInPy is an open dataset of about 500 real bugs from 17 well-known Python projects, and the link is on the slide. Every bug comes with the maintainer's fix and a test that fails before the fix, so we know the right answer. For each bug, git blame finds the commit that introduced it, and the agent reviews that commit as if it were a pull request. A review counts as a hit when one of its findings matches the maintainer's fix. We use 100 of those bugs, from 16 projects, the biggest being pandas, scrapy, thefuck and keras. [If asked: a model, Claude Sonnet 4.5, judges whether a finding matches the fix. Each setup ran once, and repeat runs of the cheaper models differed by up to four bugs on 30.]",
+    foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026", foot_r="Thought examples")
+
+
+# The results: one chart that morphs. View 1 is precision against recall for the four setups; view 2
+# moves the same four points to bugs found against review cost. The two views are radio buttons and the
+# points move with CSS transitions, so there is no script. Numbers from bugsinpy_bench/routing/full_scores.json
+# and the judged findings of the November 2026 sweeps (one run per setup).
+RESULTS = [
+    # key, name, shape, recall %, precision (share of findings that are the known bug), cost $, bugs
+    ("h", "Haiku 5.5", "dot", 35, 0.500, 0.52, 35),
+    ("s", "Sonnet 5.5", "dia", 35, 0.500, 5.60, 35),
+    ("o", "Opus 5.5", "sq", 42, 0.447, 16.33, 42),
+    ("t", "Jev triage", "tri", 42, 0.455, 14.15, 42),
+]
+# label side per view, so Haiku and Sonnet do not collide where they share a point
+RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l")}
+
+
+def results_chart():
+    pts = []
+    for k, name, shape, rec, prec, cost, bugs in RESULTS:
+        x1, y1 = (rec - 30) / 16 * 100, (prec - 0.40) / 0.16 * 100
+        x2, y2 = cost / 20 * 100, (bugs - 30) / 16 * 100
+        s1, s2 = RESULTS_SIDE[k]
+        pts.append(f'<div class="rs-pt rs-{k}" style="--x1:{x1:.2f}%;--y1:{y1:.2f}%;--x2:{x2:.2f}%;--y2:{y2:.2f}%">'
+                   f'<span class="rs-m {shape}"></span>'
+                   f'<span class="rs-l v1 {s1}"><b>{name}</b>{rec}% &middot; {prec:.2f}</span>'
+                   f'<span class="rs-l v2 {s2}"><b>{name}</b>{bugs} bugs &middot; ${cost:.2f}</span></div>')
+    ticks_x1 = "".join(f'<span style="left:{i * 25}%">{30 + 4 * i}%</span>' for i in range(5))
+    ticks_x2 = "".join(f'<span style="left:{i * 25}%">${5 * i}</span>' for i in range(5))
+    ticks_y1 = "".join(f'<span style="bottom:{i * 25}%">{0.40 + 0.04 * i:.2f}</span>' for i in range(5))
+    ticks_y2 = "".join(f'<span style="bottom:{i * 25}%">{30 + 4 * i}</span>' for i in range(5))
+    grid = "".join(f'<i class="gx" style="left:{i * 25}%"></i><i class="gy" style="bottom:{i * 25}%"></i>' for i in range(5))
+    return (f'<div class="rs-plot">{grid}'
+            f'<div class="rs-ticks x v1">{ticks_x1}</div><div class="rs-ticks x v2">{ticks_x2}</div>'
+            f'<div class="rs-ticks y v1">{ticks_y1}</div><div class="rs-ticks y v2">{ticks_y2}</div>'
+            f'<p class="rs-ax x v1">Recall: known bugs found (of 100)</p><p class="rs-ax x v2">Review cost for 100 bugs</p>'
+            f'<p class="rs-ax y v1">Share of findings that are the known bug</p><p class="rs-ax y v2">Bugs found (of 100)</p>'
+            f'<div class="rs-gap v2"><span>13% cheaper</span></div>'
+            + "".join(pts) + '</div>')
+
+
+add("results", "", f'''
+<div class="rs">
+<div class="rs-head">
+<div class="col gap-s">
+<p class="label">How good is it / 100 bugs, one run each</p>
+<h2>Same Bugs Found, For 13% Less</h2>
+</div>
+<div class="rs-tabs">
+<label class="rs-tab"><input type="radio" name="rs" class="v-1" checked><span class="chip">1 &middot; precision vs recall</span></label>
+<label class="rs-tab"><input type="radio" name="rs" class="v-2"><span class="chip">2 &middot; bugs vs cost</span></label>
+</div>
+</div>
+<p class="rs-cap v1">Opus 5.5 finds the most known bugs. About half of every model&rsquo;s findings are the known bug; most of the rest are other real issues.</p>
+<p class="rs-cap v2">Jev triage sends each PR to the cheapest model it trusts and finds the same 42 bugs as Opus 5.5 everywhere, for $14.15 instead of $16.33.</p>
+{results_chart()}
+</div>''',
+    "How good is the agent? Two views of the same four setups: Haiku 5.5 on every PR, Sonnet 5.5 on every PR, Opus 5.5 on every PR, and Jev triage, which picks one of the three per PR. First view, precision against recall. Recall is how many of the 100 known bugs a setup found: Haiku and Sonnet 35, Opus 42. Precision here is the share of findings that are the known bug: about half for every model, because a review often flags a second, different issue too, and the judge rated most of those as real. Click to the second view: the same four points move to bugs found against what the reviews cost. Haiku costs 52 cents for all 100 bugs, Sonnet 5.60, Opus 16.33. Jev triage finds the same 42 bugs as Opus on every PR, for 14.15: 13 percent less. Jev's own calls cost under five cents per 100 PRs. [Caveats if asked: one run per setup, and repeat runs of the cheaper models differed by up to four bugs on 30. Precision only counts the one known bug per PR; by the judge's broader measure, 94 to 96 percent of the Sonnet, Opus and triage findings are real issues, 86 percent of Haiku's. The precision axis starts at 0.40.]",
+    foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Thought examples")
+
+
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
         "Part: sorter. Score per item, sort in code. Mine: krackedtools.dev",

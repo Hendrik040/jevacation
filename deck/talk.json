@@ -432,6 +432,40 @@
         }
       ]
     },
+    "bench": {
+      "topic": "the BugsInPy dataset: one hundred real Python bugs with the maintainer's fix as the answer",
+      "points": [
+        {
+          "id": "bench.dataset",
+          "text": "BugsInPy is an open dataset of real Python bugs, and every bug comes with the maintainer's fix."
+        },
+        {
+          "id": "bench.pr",
+          "text": "For each bug, git blame finds the commit that introduced it, and the agent reviews that commit like a pull request."
+        },
+        {
+          "id": "bench.hit",
+          "text": "A review counts as a hit when one finding matches the maintainer's fix."
+        }
+      ]
+    },
+    "results": {
+      "topic": "precision against recall, then bugs found against cost, for Haiku, Sonnet, Opus and Jev triage",
+      "points": [
+        {
+          "id": "results.recall",
+          "text": "Opus 5.5 finds the most known bugs: 42 of 100, against 35 for Haiku and Sonnet."
+        },
+        {
+          "id": "results.precision",
+          "text": "About half of every model's findings are the known bug, and most of the rest are other real issues."
+        },
+        {
+          "id": "results.cost",
+          "text": "Jev triage finds the same 42 bugs as Opus on every pull request for 13 percent less."
+        }
+      ]
+    },
     "ex-sorting": {
       "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [
