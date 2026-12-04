@@ -1039,6 +1039,13 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 @keyframes sw-sweep { 0% { transform: translateX(24px); opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(640px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sw-scan { display: none; } }
 .jv-mini .sw-scan { display: none; }
+/* The two drawings fill the room under their headings, larger and centred. Only styling, so the text
+   edits typed on the review page keep finding their elements. */
+#sec-watch .clk { flex: 1; min-height: 0; }
+#sec-watch .clk .win-body { flex: 1; min-height: 0; }
+#sec-watch .sw { flex: 1; min-height: 0; }
+#sec-watch .sw-side { min-height: 0; }
+#sec-watch :is(.sw-map, .sw-live) { height: 320px; max-height: 100%; margin: auto 0; }
 .sw-road { stroke: var(--rule); stroke-width: 3; }
 .sw-dot { fill: var(--ink-soft); animation: sw-flow 5s linear infinite; animation-delay: var(--d); }
 @keyframes sw-flow { from { transform: translateX(20px); } to { transform: translateX(680px); } }

@@ -2465,14 +2465,14 @@ def sec_watch_map():
     fx = lambda ci: X0 + ci * 2 * (C + G) + ci * 52 + (C + G) + C / 2
     fy = lambda r: Y0 + r * (C + G) + C / 2
     path = f'<polyline class="sw-path" points="{fx(0)},{fy(4)} {fx(0) + 40},{fy(4)} {fx(0) + 40},{fy(1)} {fx(1)},{fy(1)} {fx(1) + 40},{fy(1)} {fx(1) + 40},{fy(5)} {fx(2)},{fy(5)}"/>'
-    return (f'<svg class="sw-map" viewBox="0 0 700 420" aria-label="An attack-surface map with three flagged components and one traced exploit path, with a scan line sweeping across it">{heads}{cells}{path}'
+    return (f'<svg class="sw-map" viewBox="-24 40 700 330" aria-label="An attack-surface map with three flagged components and one traced exploit path, with a scan line sweeping across it">{heads}{cells}{path}'
             f'<g class="sw-scan"><rect x="-46" y="{Y0 - 12}" width="46" height="{7 * (C + G) + 18}"/><line x1="0" y1="{Y0 - 12}" x2="0" y2="{Y0 - 12 + 7 * (C + G) + 18}"/></g></svg>')
 
 
 def sec_watch_stream():
     """The traffic side: requests flow past, plain rules pass the routine ones, the odd one goes to Jev."""
     dots = "".join(f'<circle class="sw-dot" cx="0" cy="70" r="11" style="--d:{-i * 0.55:.2f}s"/>' for i in range(9))
-    return (f'<svg class="sw-live" viewBox="0 0 700 420" aria-label="Live requests pass plain rules; one odd request goes to Jev, which raises an alert">'
+    return (f'<svg class="sw-live" viewBox="0 5 700 330" aria-label="Live requests pass plain rules; one odd request goes to Jev, which raises an alert">'
             f'<text class="sw-h" x="20" y="30">live requests</text>'
             f'<line class="sw-road" x1="20" y1="70" x2="680" y2="70"/>{dots}'
             f'<rect class="sw-rules" x="250" y="40" width="120" height="60" rx="6"/><text class="sw-rt" x="310" y="77" text-anchor="middle">rules</text>'
