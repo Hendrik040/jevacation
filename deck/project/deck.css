@@ -1268,3 +1268,8 @@ section.siege .foot { left: 96px; width: 1728px; }
 .ref-l { font-size: 17px; line-height: 1.25; color: var(--ink-soft); margin: 0; }
 #ref-questions .head { margin-bottom: -14px; }
 #ref-questions .head h2 { font-size: 56px; }
+
+/* framing-one: the title carries the gap between the two answers, in the chart's own colours. */
+#framing-one h2 .fq-lo, #framing-one h2 .fq-hi { display: inline-block; padding: 0 18px 6px; line-height: 1.02; }
+#framing-one h2 .fq-lo { background: var(--ink); color: var(--paper); }
+#framing-one h2 .fq-hi { background: var(--pink-deep); color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }

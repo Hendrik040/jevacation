@@ -1840,7 +1840,7 @@ add("framing-split", "", f"""
 add("framing-one", "", f"""
 <div class="head">
 <p class="label">Warnings / how you ask, measured</p>
-<h2>Same Requests, 3% Or 83%</h2>
+<h2>Same Requests, Different Questions:<br><span class="fq-lo">3%</span> vs <span class="fq-hi">83%</span> Caught</h2>
 </div>
 <div class="af one">
 {win("jev.ask(97,065 web requests)", framing_rows(), cls="af-main", i=1, tight=True)}
