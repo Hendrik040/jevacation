@@ -1120,7 +1120,7 @@ def test_real_deck_page_has_63_slides_and_no_image_id_left() -> None:
     page = deck_page(REAL)
     outline = json.loads((REAL / "slides.json").read_text(encoding="utf-8"))
     index = json.loads((REAL / "project" / "deck.json").read_text(encoding="utf-8"))
-    assert len(page["slides"]) == 77
+    assert len(page["slides"]) == 78
     assert [slide["id"] for slide in page["slides"]] == [entry["id"] for entry in outline["slides"]]
     assert [slide["title"] for slide in page["slides"]] == [entry["title"] for entry in outline["slides"]]
     assert all(slide["html"].strip() for slide in page["slides"])
@@ -1137,14 +1137,14 @@ def test_real_deck_page_has_63_slides_and_no_image_id_left() -> None:
     json.dumps(page)
 
 
-def test_real_deck_loads_with_77_slides() -> None:
+def test_real_deck_loads_with_78_slides() -> None:
     if not (REAL / "talk.json").exists():
         pytest.skip("deck/talk.json is not written yet. This test runs as soon as the file exists.")
     deck = load_deck(REAL)
     outline = json.loads((REAL / "slides.json").read_text(encoding="utf-8"))
-    assert len(deck.slides) == 77
+    assert len(deck.slides) == 78
     assert [slide.id for slide in deck.slides] == [entry["id"] for entry in outline["slides"]]
-    assert [slide.index for slide in deck.slides] == list(range(77))
+    assert [slide.index for slide in deck.slides] == list(range(78))
     assert all(slide.topic.strip() and slide.title.strip() for slide in deck.slides)
     assert not deck.has_slide(COMPOSED)
     point_ids = [point.id for slide in deck.slides for point in slide.points]

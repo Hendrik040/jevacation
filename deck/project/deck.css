@@ -967,6 +967,7 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .sp-figs { display: flex; flex-direction: column; gap: 30px; }
 .sp-fig .label { margin: 0; }
 .sp-fig .siege-big { margin: 4px 0 0; }
+.af.one { grid-template-columns: 1fr; }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }

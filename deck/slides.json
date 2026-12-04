@@ -521,12 +521,20 @@
    "index": 62
   },
   {
+   "id": "framing-one",
+   "title": "Same Requests, 3% Or 83%",
+   "section": "Putting it together",
+   "text": "Warnings / how you ask, measured Same Requests, 3% Or 83% jev.ask(97,065 web requests) Asked as Attacks caught False alarms “Is there an error in it?” 3% 0.14% “Confirm it is malicious.” 53% 0.36% “Is it part of an attack?” 64% 0.39% “We suspect a breach. Is it part of an attack?” 65% 0.41% “Is it not a harmless request?” 68% 3.02% Two narrow questions, combined in code 83% 0.35% Simpler means split, not shorter: two questions a person can point to, combined in code.",
+   "notes": "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, many different ways. Leading words did almost nothing: the plain question catches 64 percent, and with we suspect a breach in front of it, 65. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The best result came from splitting the question. On the right: one narrow question asks whether a parameter or the path carries code, a database query or a command where plain data belongs; alone it catches 52 percent. Another asks whether the request wants a page the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers, and together they catch 83 percent, with no more false alarms than the plain question. Simpler means split, not shorter. [If asked: a note in the state, such as we suspect a breach, flips 2,210 answers against a routine-traffic note, so a conclusion in the state is where bias lives. The groups are a pattern match written for this analysis, and CSIC 2010 is one shop with scanner-made attacks.]",
+   "index": 63
+  },
+  {
    "id": "demo",
    "title": "One Sentence In, Three Decisions Out",
    "section": "Putting it together",
    "text": "live One Sentence In, Three Decisions Out A failed build goes in. Route, gate and pick come back from a single call. Watch the time. watch_for 1. the three answers arrive together 2. the rule that fired, in plain code 3. latency and cost for the call 4. what happens in the unsettled middle",
    "notes": "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]",
-   "index": 63
+   "index": 64
   },
   {
    "id": "route-5",
@@ -534,7 +542,7 @@
    "section": "Warnings",
    "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
-   "index": 64
+   "index": 65
   },
   {
    "id": "not-for",
@@ -542,7 +550,7 @@
    "section": "Warnings",
    "text": "Warnings Where Jev Is The Wrong Tool 1 Writing It returns answers, not prose. Instead: let Jev pick from candidates something else wrote. 2 Facts it would have to know It judges what you show it. It is not a knowledge base. Instead: put the facts in the state. 3 Maths, counting, dates Listed weak spots. Keep the arithmetic in code. Instead: one question per item, then count in code. 4 Logic a plain if can do If a rule is exact, the rule is cheaper, faster and clearer. Instead: keep the if. Use Jev where the rule gets fuzzy.",
    "notes": "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
-   "index": 65
+   "index": 66
   },
   {
    "id": "avoid",
@@ -550,14 +558,6 @@
    "section": "Warnings",
    "text": "Warnings Three Patterns To Avoid 1 One giant decision One question hiding four. When it is wrong, you cannot tell why. Instead: one judgment per question. 2 No plan for the middle Treating 0.55 like a yes. The unsettled band is where the bad calls live. Instead: a fallback, a second look, or a person. 3 Jev where a rule would do Reaching for a model because it is there. Instead: start from the decision, not from the tool.",
    "notes": "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]",
-   "index": 66
-  },
-  {
-   "id": "start",
-   "title": "Where To Start",
-   "section": "Warnings",
-   "text": "Recommendations Where To Start 1 Talk to your users Find the step that is slow, manual or keeps breaking today. Like code review: every PR got the priciest model, even a one-line fix. 2 Start with one decision One if, one question, one place in your code. Ship it, then look for the next. Like this deck: one question, has he started on the next slide? 3 Split, don’t shorten Several narrow questions a person can point to, combined in code. Two narrow questions caught 83% of attacks; one broad one, 64%. 4 Measure on your own data A small labelled set, before and after. Plan for the unsettled middle. Facts go in the state; conclusions stay out, they bias the answer.",
-   "notes": "Four things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Four, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
    "index": 67
   },
   {
@@ -631,6 +631,14 @@
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
    "index": 76
+  },
+  {
+   "id": "start",
+   "title": "Where To Start",
+   "section": "Closer",
+   "text": "Recommendations Where To Start 1 Talk to your users Find the step that is slow, manual or keeps breaking today. Like code review: every PR got the priciest model, even a one-line fix. 2 Start with one decision One if, one question, one place in your code. Ship it, then look for the next. Like this deck: one question, has he started on the next slide? 3 Split, don’t shorten Several narrow questions a person can point to, combined in code. Two narrow questions caught 83% of attacks; one broad one, 64%. 4 Measure on your own data A small labelled set, before and after. Plan for the unsettled middle. Facts go in the state; conclusions stay out, they bias the answer.",
+   "notes": "Four things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Four, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
+   "index": 77
   }
  ]
 }

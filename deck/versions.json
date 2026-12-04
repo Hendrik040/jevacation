@@ -150,7 +150,8 @@
         "measure",
         "coderabbit",
         "review-context",
-        "learnings"
+        "learnings",
+        "framing-one"
       ]
     },
     {
@@ -196,7 +197,8 @@
         "review-context",
         "learnings",
         "harness",
-        "siege-setup"
+        "siege-setup",
+        "framing-split"
       ]
     },
     {

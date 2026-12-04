@@ -226,7 +226,7 @@ def test_every_slide_of_the_outline_has_an_entry_and_there_are_no_others(
     outline: list[dict[str, Any]], entries: dict[str, dict[str, Any]]
 ) -> None:
     wanted = [slide["id"] for slide in outline]
-    assert len(wanted) == 77, "The real deck has 77 slides. If that changed, talk.json has to change with it."
+    assert len(wanted) == 78, "The real deck has 78 slides. If that changed, talk.json has to change with it."
     assert len(set(wanted)) == len(wanted)
     assert sorted(set(wanted) - set(entries)) == [], "These slides have no entry in talk.json."
     assert sorted(set(entries) - set(wanted)) == [], "talk.json has entries for slides that do not exist."
@@ -470,7 +470,7 @@ def test_only_the_cover_does_not_listen(entries: dict[str, dict[str, Any]]) -> N
 def test_the_cover_is_the_first_slide(outline: list[dict[str, Any]]) -> None:
     # The cover may be silent only because the deck starts there.
     assert outline[0]["id"] == "cover"
-    assert outline[-1]["id"] == "wrap"
+    assert outline[-1]["id"] == "start"  # Where To Start closes the talk, after wrap
 
 
 # ----------------------------------------------------------------------------- vocabulary and fixes

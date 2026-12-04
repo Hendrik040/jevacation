@@ -597,6 +597,15 @@
       ]
     },
     {
+      "slide": "framing-one",
+      "say": [
+        "The same requests, asked many ways.",
+        "Asking is there an error catches 3 percent; it is a different question.",
+        "Two narrow questions, the higher answer taken in code, catch 83 percent.",
+        "Simpler means split, not shorter."
+      ]
+    },
+    {
       "slide": "demo",
       "say": [
         "Time for the live demo. One sentence in, three decisions out.",
@@ -635,15 +644,6 @@
         "The unsettled band is where the bad calls live, so decide what happens between the thresholds before you ship. That one matters most in production.",
         "Third, Jev where a rule would do. Don't reach for a model just because it's there.",
         "Start from the decision, not from the tool."
-      ]
-    },
-    {
-      "slide": "start",
-      "say": [
-        "Where to start.",
-        "Talk to your users and find the step that is slow or keeps breaking.",
-        "Start with one decision, ship it, then the next.",
-        "Split fuzzy questions, and measure on your own data."
       ]
     },
     {
@@ -731,6 +731,15 @@
         "The code is in the repo. Thank you, and now I'd love to take your questions."
       ],
       "pause_s": 2.0
+    },
+    {
+      "slide": "start",
+      "say": [
+        "Where to start.",
+        "Talk to your users and find the step that is slow or keeps breaking.",
+        "Start with one decision, ship it, then the next.",
+        "Split fuzzy questions, and measure on your own data."
+      ]
     }
   ],
   "qa": [

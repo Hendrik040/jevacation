@@ -1156,6 +1156,24 @@
         }
       ]
     },
+    "framing-one": {
+      "topic": "is there an error in it, confirm it is malicious, is it not a harmless request: one bar per wording",
+      "points": [
+        {
+          "id": "framing-one.error",
+          "text": "Asking is there an error in it catches 3 percent of the attacks, is it part of an attack catches 64."
+        },
+        {
+          "id": "framing-one.harmless",
+          "text": "Is it not a harmless request catches 68 percent, but its false alarms climb to 3 percent."
+        },
+        {
+          "id": "framing-one.narrow",
+          "text": "Two narrow questions combined in code catch 83 percent at 0.35 percent false alarms.",
+          "must": false
+        }
+      ]
+    },
     "demo": {
       "topic": "the live demo of a single call on a failed-build message, watching the answers and the measured latency",
       "points": [
@@ -1223,29 +1241,6 @@
         {
           "id": "avoid.rule-would-do",
           "text": "Do not reach for Jev where a rule would do, and start from the decision instead of from the tool.",
-          "must": false
-        }
-      ]
-    },
-    "start": {
-      "topic": "where to start: talk to your users, one decision, split questions, measure on your own data",
-      "points": [
-        {
-          "id": "start.users",
-          "text": "Talk to your users and find the step that is slow, manual or keeps breaking."
-        },
-        {
-          "id": "start.one",
-          "text": "Start with one decision in one place, ship it, then look for the next."
-        },
-        {
-          "id": "start.split",
-          "text": "Split a fuzzy question into narrow ones and combine them in code.",
-          "must": false
-        },
-        {
-          "id": "start.measure",
-          "text": "Measure on your own data and plan for the unsettled middle.",
           "must": false
         }
       ]
@@ -1388,6 +1383,29 @@
         {
           "id": "wrap.one-decision",
           "text": "Before you leave, name one decision in your software that a human or a hardcoded rule makes today."
+        }
+      ]
+    },
+    "start": {
+      "topic": "where to start: talk to your users, one decision, split questions, measure on your own data",
+      "points": [
+        {
+          "id": "start.users",
+          "text": "Talk to your users and find the step that is slow, manual or keeps breaking."
+        },
+        {
+          "id": "start.one",
+          "text": "Start with one decision in one place, ship it, then look for the next."
+        },
+        {
+          "id": "start.split",
+          "text": "Split a fuzzy question into narrow ones and combine them in code.",
+          "must": false
+        },
+        {
+          "id": "start.measure",
+          "text": "Measure on your own data and plan for the unsettled middle.",
+          "must": false
         }
       ]
     }

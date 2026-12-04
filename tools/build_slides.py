@@ -1663,6 +1663,20 @@ add("framing-split", "", f"""
     "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, many different ways. Leading words did almost nothing: the plain question catches 64 percent, and with we suspect a breach in front of it, 65. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The best result came from splitting the question. On the right: one narrow question asks whether a parameter or the path carries code, a database query or a command where plain data belongs; alone it catches 52 percent. Another asks whether the request wants a page the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers, and together they catch 83 percent, with no more false alarms than the plain question. Simpler means split, not shorter. [If asked: a note in the state, such as we suspect a breach, flips 2,210 answers against a routine-traffic note, so a conclusion in the state is where bias lives. The groups are a pattern match written for this analysis, and CSIC 2010 is one shop with scanner-made attacks.]",
     foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Warnings")
 
+# The presented version of framing-split: only the 97,065-request table, full width. framing-split,
+# with the two narrow questions on the right, stays as the reference slide.
+add("framing-one", "", f"""
+<div class="head">
+<p class="label">Warnings / how you ask, measured</p>
+<h2>Same Requests, 3% Or 83%</h2>
+</div>
+<div class="af one">
+{win("jev.ask(97,065 web requests)", framing_rows(), cls="af-main", i=1, tight=True)}
+</div>
+<p class="af-cap">Simpler means split, not shorter: two questions a person can point to, combined in code.</p>""",
+    "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, many different ways. Leading words did almost nothing: the plain question catches 64 percent, and with we suspect a breach in front of it, 65. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The best result came from splitting the question. On the right: one narrow question asks whether a parameter or the path carries code, a database query or a command where plain data belongs; alone it catches 52 percent. Another asks whether the request wants a page the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers, and together they catch 83 percent, with no more false alarms than the plain question. Simpler means split, not shorter. [If asked: a note in the state, such as we suspect a breach, flips 2,210 answers against a routine-traffic note, so a conclusion in the state is where bias lives. The groups are a pattern match written for this analysis, and CSIC 2010 is one shop with scanner-made attacks.]",
+    foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Warnings")
+
 add("measure", "", '''
 <div class="head">
 <p class="label">Warnings</p>
@@ -2719,6 +2733,8 @@ def move_after(anchor, sid):
 
 
 move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
+move_after("siege-run", "framing-one")
+move_after("wrap", "start")
 move_after("results", "triage")
 move_after("triage", "triage-map")
 move_after("triage-map", "results-jev")
