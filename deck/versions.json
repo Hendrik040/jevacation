@@ -217,6 +217,8 @@
         "flow",
         "code",
         "split",
+        "harness",
+        "bench-grid",
         "triage-map",
         "scale",
         "rag-how",
@@ -244,8 +246,7 @@
         "measure",
         "coderabbit",
         "review-context",
-        "learnings",
-        "harness"
+        "learnings"
       ]
     }
   ]

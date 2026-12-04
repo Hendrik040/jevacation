@@ -310,7 +310,7 @@ def route(sid, here, title, notes, foot_r):
 
 
 route("map", 2, "Six Stops, One Destination",
-      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. Next comes what Jev is, then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
+      "The route of the talk as a road. We have done stop one, why Jev: the money arrived, the automation did not. And you have just seen what Jev is, in one call; that is stop two, where we are. Then one real agent, a code reviewer with Jev inside, one chain live, the warnings and one real story, and the road ends on a single action for you. The same map comes back at the start of each part, with the stop we are arriving at lit.",
       "Opening")
 
 # ---------------------------------------------------------------- what Jev is
@@ -2744,6 +2744,7 @@ def move_after(anchor, sid):
             item["section"] = next(e for e in box if e["id"] == anchor)["section"]
 
 
+move_after("you", "one-call")  # what Jev is, in one call, comes before the route
 move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
 move_after("siege-run", "framing-one")
 move_after("wrap", "start")

@@ -32,7 +32,9 @@ def states(slide_id: str) -> list[str]:
 
 
 def test_the_map_follows_the_opening_and_has_six_stops_and_a_goal() -> None:
-    assert ORDER.index("map") == ORDER.index("you") + 1
+    # One call (what Jev is) comes first, then the route.
+    assert ORDER.index("one-call") == ORDER.index("you") + 1
+    assert ORDER.index("map") == ORDER.index("one-call") + 1
     assert len(states("map")) == 6
     assert html("map").count('class="route-goal in"') == 1
     assert "Your one decision" in html("map")
