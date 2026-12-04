@@ -19,7 +19,7 @@ ORDER = [entry["id"] for entry in OUTLINE]
 INDEX = json.loads((DECK / "project" / "deck.json").read_text(encoding="utf-8"))
 
 # slide id, the stop it lights, the slide it opens
-ROUTE = [("map", 2, "what-jev"), ("route-3", 3, "pipeline"), ("route-4", 4, "chain"),
+ROUTE = [("map", 2, "what-jev"), ("route-3", 3, "review-why"), ("route-4", 4, "chain"),
          ("route-5", 5, "not-for"), ("route-6", 6, "coderabbit")]
 
 

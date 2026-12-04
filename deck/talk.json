@@ -398,6 +398,23 @@
         }
       ]
     },
+    "review-why": {
+      "topic": "one review as a chain of small decisions: the expensive model, past corrections and buried bugs",
+      "points": [
+        {
+          "id": "review-why.decisions",
+          "text": "One code review is a chain of small decisions, and today each one is expensive or a brittle rule."
+        },
+        {
+          "id": "review-why.three",
+          "text": "Three of them go wrong: every pull request gets the most expensive model, retrieval misses the useful past corrections, and the context gets bloated."
+        },
+        {
+          "id": "review-why.jev",
+          "text": "Each of the three is one small typed question, and the next slide shows where they sit."
+        }
+      ]
+    },
     "pipeline": {
       "topic": "how one pull request moves through the code-review agent, from the link to the posted review",
       "points": [

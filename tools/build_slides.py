@@ -695,6 +695,49 @@ route("route-3", 3, "Seven Examples, One Idea Each",
       "Back on the map. The paradigm is done; stop three is seven short thought examples, one idea each. Keep it to one sentence and move on.",
       "Thought examples")
 
+# Why the code-review example: an abstract pull request with one inline review comment on the
+# left, the three problems that make code review a good home for Jev on the right. The comment is
+# a real finding from the BugsInPy benchmark (thefuck#1: the [a-z]+ pattern misses command names
+# with capitals, digits or dashes). The numbers on the right come from the review-context and
+# learnings slides: 675 candidate snippets for one diff, and 32 of 59 useful learnings found by
+# similarity alone.
+REVIEW_WHY = [
+    ("Model Routing", "Every PR gets the most expensive model, even a one-line fix."),
+    ("Retrieval Accuracy", "Similarity alone found 32 of 59 useful past corrections."),
+    ("Context Bloat", "Too much code buries the bug: name matching pulled 675 snippets into one review."),
+]
+
+
+def review_why_pr():
+    """An abstract diff: grey bars for code, one real changed line, one inline comment under it."""
+    bar = lambda w, cls="": f'<span class="rw-bar{(" " + cls) if cls else ""}" style="width:{w}%"></span>'
+    lines = (bar(62) + bar(48) + bar(71, "del")
+             + '<span class="rw-line add">+ broken_cmd = re.findall(r\'ERROR: unknown command "([a-z]+)"\', ...)</span>'
+             + '<div class="rw-comment"><span class="chip">review</span>'
+             '<p><b>[a-z]+</b> misses command names with capitals, digits or dashes, so this rule crashes on them.</p></div>'
+             + bar(55) + bar(38))
+    return (f'<p class="rw-file">thefuck/rules/pip_unknown_command.py</p><div class="rw-code">{lines}</div>')
+
+
+add("review-why", "", f'''
+<div class="rw">
+<div class="col gap-s">
+<p class="label">One real agent / why code review</p>
+<h2>Code Review Is Full Of Small Decisions</h2>
+</div>
+<div class="rw-body">
+{win("pull_request #1", review_why_pr(), cls="rw-pr", i=1)}
+<div class="rw-list">
+''' + "".join(f'<div class="rule-label rw-item"><p class="label">{n}. {t}</p><p class="claim">{c}</p>'
+              f'</div>'
+              for n, (t, c) in enumerate(REVIEW_WHY, 1)) + '''
+</div>
+</div>
+</div>''',
+    "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
+    foot_l="Sources: BugsInPy benchmark runs, 26-27 Nov 2026", foot_r="Thought examples")
+
+
 # The pipeline slide: one pull request from link to review, in six steps. Each step is a radio
 # button, so clicking through needs no script. Three of the six are Jev decisions; the slides after
 # this one zoom into them. Facts from the code-review-agent repository, main at 82351ea (3 Dec 2026),

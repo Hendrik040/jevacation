@@ -159,12 +159,20 @@
    "index": 18
   },
   {
+   "id": "review-why",
+   "title": "Code Review Is Full Of Small Decisions",
+   "section": "Thought examples",
+   "text": "One real agent / why code review Code Review Is Full Of Small Decisions pull_request #1 thefuck/rules/pip_unknown_command.py + broken_cmd = re.findall(r'ERROR: unknown command \"([a-z]+)\"', ...) review [a-z]+ misses command names with capitals, digits or dashes, so this rule crashes on them. 1. Model Routing Every PR gets the most expensive model, even a one-line fix. 2. Retrieval Accuracy Similarity alone found 32 of 59 useful past corrections. 3. Context Bloat Too much code buries the bug: name matching pulled 675 snippets into one review.",
+   "notes": "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
+   "index": 19
+  },
+  {
    "id": "pipeline",
    "title": "What Happens To One Pull Request?",
    "section": "Thought examples",
    "text": "The code-review agent / one PR, end to end What Happens To One Pull Request? Six steps from a PR link to a review. Jev makes three small decisions on the way; the model does the reviewing. review.pipeline 1 PR in Code 2 Triage Jev 3 Learnings Jev 4 Context Jev 5 Review Model 6 Post Code A Pull Request Arrives Code fetches the diff and clones the repository into a sandbox. decided by Code GitHub API · git clone local folder or Daytona Pick The Reviewer Jev reads the title and the diff and picks the cheapest model it trusts with this PR. decided by Jev two typed questions → Haiku, Sonnet or Opus 5.5 Pick Past Corrections Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions. decided by Jev yes/no questions per candidate → the top 5 go into the prompt Pick The Context Jev decides which callers and callees the reviewer sees, and how much of each. decided by Jev one yes/no per candidate → a tenth of the context, same bugs found The Model Reviews, In A Loop Each turn the model calls a tool, reads the result and picks the next step. It stops at submit_findings, or after 100 turns. decided by Model one turn: think → tool → result tools: read, grep, AST search, bash stop: submit_findings, or 100 turns One GitHub Review The findings land on the changed lines as one review, with inline comments and a summary. decided by Code inline comments + summary click a step · three of the six are a Jev decision",
    "notes": "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
-   "index": 19
+   "index": 20
   },
   {
    "id": "ex-sorting",
@@ -172,7 +180,7 @@
    "section": "Thought examples",
    "text": "Thought example 1 of 7 / Sorting A Homepage That Reorders Itself Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table. Part: sorter. Score per item, sort in code. Mine: krackedtools.dev homepage.rank Score: \"How useful is `item` to `visitor`?\" item C 0.92 item A 0.74 item D 0.41 item B 0.18 code: sort by score, render top to bottom",
    "notes": "My own site, krackedtools.dev, reorders its homepage this way. One question per item, all in one request, and a plain sort. [Swap the placeholder items for three or four real tools from the site, and say what the visitor signal is.]",
-   "index": 20
+   "index": 21
   },
   {
    "id": "ex-simulation",
@@ -180,7 +188,7 @@
    "section": "Thought examples",
    "text": "Thought example 2 of 7 / Simulations A Pet That Picks Its Next Move Give Jev the pet's state and a fixed set of actions. It picks one. Repeat, and behaviour emerges without a game engine. Part: switch. Choice from a fixed set, in a loop. Mine: the Henni pet henni.next_action {\"hunger\": \"high\", \"energy\": \"low\", \"last_action\": \"play\"} Choice: \"What does the pet do next?\" eat 0.63 sleep 0.27 play 0.06 explore 0.04",
    "notes": "The Henni pet chooses its next action from a fixed list. Because the set is fixed, nothing can go off the rails, and because the choice is fast and cheap you can make it every tick. [Use Henni's real state fields and action names; these are illustrative.]",
-   "index": 21
+   "index": 22
   },
   {
    "id": "ex-ui",
@@ -188,7 +196,7 @@
    "section": "Thought examples",
    "text": "Thought example 3 of 7 / UI generation The Interface Picks Its Own Parts Jev does not draw the UI. It picks which of your known components fits what the user wants, and code renders it. Part: switch. Select instead of generate ui.component user: \"compare my last three invoices\" Choice: \"Which component fits this request?\" comparison_table 0.84 line_chart 0.11 detail_card 0.03 edit_form 0.02",
    "notes": "Generated UI is usually a model writing markup. Here the parts already exist and are already tested. Jev only selects. This is the same idea that drives this deck: known parts, picked live.",
-   "index": 22
+   "index": 23
   },
   {
    "id": "ex-factory",
@@ -196,7 +204,7 @@
    "section": "Thought examples",
    "text": "Thought example 4 of 7 / Build factory Routing Calls On The Factory Floor In a software factory, something has to decide which step runs next. That is a Choice, made in milliseconds, with a log. Part: switch. Intent routing factory.next_step {\"stage\": \"build\", \"result\": \"failed\", \"error\": \"missing dependency\"} Choice: \"Which step should run next?\" fix_and_retry 0.79 ask_a_human 0.14 run_tests 0.05 deploy_preview 0.02",
    "notes": "Agent pipelines burn a lot of slow, expensive LLM calls on routing. Routing is a decision with a known set of options, which is exactly Jev's shape. We come back to this one in the live demo.",
-   "index": 23
+   "index": 24
   },
   {
    "id": "ex-guardrails",
@@ -204,7 +212,7 @@
    "section": "Thought examples",
    "text": "Thought example 5 of 7 / Guardrails A Gate With A Dial You Control Ask a yes/no question about an output. You get a probability. You choose the threshold, and you can move it tomorrow. Part: gate. Noul against a threshold guard.on_topic Noul: \"Is `reply` about the customer's question?\" on_topic 0.86 0.86 ≥ 0.70 → send the reply Stricter product? Move the mark to 0.9. No retraining.",
    "notes": "A guardrail is a gate. The useful part is that the number is calibrated, so a threshold means something, and the threshold lives in your config where you can change and audit it.",
-   "index": 24
+   "index": 25
   },
   {
    "id": "ex-security",
@@ -212,7 +220,7 @@
    "section": "Thought examples",
    "text": "Thought example 6 of 7 / Security The Same Gate, Pointed At Risk Check risky input or risky actions before they run. It is one check among several, not the only line of defence. Part: gate, plus your normal controls guard.risky_action agent wants to run: \"curl ... | sh\" Noul: \"Does `command` download and execute remote code?\" risky 0.95 0.95 ≥ 0.70 → block and ask a person",
    "notes": "Same pattern as the guardrail, different question. Be honest with the room: TypeSafe's own docs list adversarial content as a weak spot to test thoroughly, so this sits alongside permissions and sandboxing, never instead of them.",
-   "index": 25
+   "index": 26
   },
   {
    "id": "ex-breakdown",
@@ -220,7 +228,7 @@
    "section": "Thought examples",
    "text": "Thought example 7 of 7 / Breaking it down One Fuzzy Question Becomes Four Small Ones \"What should we do with this ticket?\" is not a decision. It is four of them, and each one can be tested and debugged alone. Part: splitter. Decompose, then combine in code ticket.decisions is_urgent Noul category Choice of 5 teams severity Score, 4 levels needs_human Noul one request, four answers, your rules decide",
    "notes": "This is the bridge to the next section and the cure for the bottleneck. When one of the four is wrong you know which one, and you fix that question without touching the others.",
-   "index": 26
+   "index": 27
   },
   {
    "id": "route-4",
@@ -228,7 +236,7 @@
    "section": "Putting it together",
    "text": "Stop 4 of 6 One Chain, Running Live Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 you are here One chain, live chain, security, demo 4 Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop four puts the pieces together: one chain, a security case, and the live demo. One sentence, then go.",
-   "index": 27
+   "index": 28
   },
   {
    "id": "chain",
@@ -236,7 +244,7 @@
    "section": "Putting it together",
    "text": "Putting it together Route, Then Gate, Then Pick 1.route Choice: \"Which step runs next?\" fix_and_retry 0.79 → 2.gate Noul: \"Is this fix safe without review?\" safe 0.81 → 3.pick Choice: \"Which known fix fits `error`?\" add_dependency 0.90 Three patterns you just saw, chained for one failed build. Each link is small enough to test on its own.",
    "notes": "The software-factory example again, now as a chain: routing (example 4), a gate (example 5), and select-instead-of-generate (example 3). Numbers are illustrative.",
-   "index": 28
+   "index": 29
   },
   {
    "id": "speculative",
@@ -244,7 +252,7 @@
    "section": "Putting it together",
    "text": "New idea / speculative fan-out Ask Before You Know You Need The Answer Put the follow-up questions in the same request as the question that decides whether they matter. Code reads them only if they do. Questions run in parallel, so extra ones barely move the response time, and you save a round trip. one_request 1.route: fix_and_retry 0.79 2.gate: safe 0.81 3.pick: add_dependency 0.90 if route == \"fix_and_retry\" and safe ≥ 0.7: apply(pick) else: answers 2 and 3 are simply ignored",
    "notes": "This is what TypeSafe calls asking speculatively, or speculative fan-out: send many questions in one request, including ones you may not need, and let code decide which answers are relevant. So the three-step chain from the last slide is really ONE call. Use a second request only when code needs an answer to build the next state or fetch evidence. The next slide shows the same idea running this deck.",
-   "index": 29
+   "index": 30
   },
   {
    "id": "fanout-live",
@@ -252,7 +260,7 @@
    "section": "Putting it together",
    "text": "How this deck works right now It Asks About Slides It May Never Show On every tick, the last few seconds of what I said go to Jev with one yes/no question per slide. The leaders are rendered before they are needed. Code decides if anything changes. Speculative fan-out, live. Most answers are thrown away, and at $0.042 per million input tokens that waste is the design. deck.tick just_said: \"...so that is the gate. the same idea works for security\" stay: guardrails 0.18 next: security 0.91 skip: breaking it down 0.07 + 25 more slides under 0.05. Ready to show: next in script Security 0.91 on screen now Guardrails 0.18 skip ahead Breakdown 0.07 rule: next ≥ 0.7 on 2 ticks → swap",
    "notes": "The reveal: the fan-out you just learned is what has been driving this deck since the second slide. Each tick sends the last few seconds of speech with one yes/no question per slide, in one request. The three boxes are the leading options, already rendered, so a switch is instant. Code wants two signals to agree before it changes the slide: two ticks in a row that say the next slide has started, or one tick together with a spoken hand-off, or one tick once every must-say point of the slide is covered. Staying put is the default. Credit TypeSafe's Intelliprompter cookbook: it ticks off talking points from a live transcript, and this takes the same loop one step further and lets it drive the slides. [On the stage page this window shows the live tick. In the published deck its numbers are illustrative. Add the measured latency and cost per tick once they are measured.]",
-   "index": 30
+   "index": 31
   },
   {
    "id": "patterns",
@@ -260,7 +268,7 @@
    "section": "Putting it together",
    "text": "How this deck works right now / the patterns Six Patterns From The Docs, One Loop Speculative fan-out One yes/no question per slide in every request. Most answers are never used. Screen with a Noul first Still on this topic? A yes keeps the slide. Only a spoken hand-off gets past it. Companion Noul A Choice always picks something. A yes/no beside it asks if any option fits. Routing by confidence A score is not trusted alone. At 0.5 or more on \"not mentioned\", a talking point stays open. Routing by probability The bar follows the risk: 0.5 once a slide is finished, 0.7 before that, 0.85 to jump. Composite scoring Each talking point is scored on its own. Code calls a slide finished when every must-say one is covered. Nothing here is new. All six patterns from TypeSafe's docs are at work in this one loop.",
    "notes": "For the engineers who read the docs: all six of TypeSafe's documented patterns are at work in the loop that drives this deck. Fan-out asks about every slide at once. The Noul screen keeps the deck where it is while I am still on topic, and only a spoken hand-off gets past it. In the docs the screen is a request of its own that runs first. Here it rides in the same request as everything else, and code reads it first. The companion Noul guards the two Choices used for composed slides in the Q and A. Routing by confidence is the guard on the checklist: a coverage score is a mean over the levels, so a talking point stays open while \"not mentioned\" has half the probability or more. Routing by probability means the bar follows the risk: 0.7 for the next slide, 0.5 once the slide is finished, which means every must-say point is covered, and 0.85 for any other slide. One confident answer never moves a slide on its own: a second tick, a spoken hand-off or the checklist has to agree. Composite scoring is the talking-point checklist, which starts from the Intelliprompter cookbook: every point is scored on its own, and code calls the slide finished when every must-say point is covered. Point at one pattern, not all six, and move on. If someone asks about the unsettled middle: an answer between 0.5 and 0.7 moves the deck only when the checklist says the slide is finished, and that checklist is the second look the warnings ask for.",
-   "index": 31
+   "index": 32
   },
   {
    "id": "sec-limit",
@@ -268,7 +276,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the limit Too Slow To Watch Every Flow Coding agents ship faster than review can check, so some checks have to run live. What one decision takes and costs then matters. Jev 315 ms end to end, including the network Gemini 3.6 Flash 2.42 s same flows, same task 7.7 times as long cost per million decisions list price $74 $1,651 22 times the price Accuracy (F1): Jev 0.856, Gemini 0.880. The lanes and the queue are an illustration.",
    "notes": "This is the limit of language models for live security: they are too slow and too costly to judge every network flow. Why it matters now: coding agents ship code faster than review can check it, so security needs a check that runs live on the running system. The numbers are from the Jev-IDS paper by Severo, Quincozes and Dias, Tables 2 and 4, with one labelled example per category on NSL-KDD: a Jev decision took 315 milliseconds and cost 74 dollars per million, against 2.42 seconds and 1,651 dollars for Gemini 3.6 Flash. Accuracy is about the same, F1 0.856 for Jev against 0.880 for Gemini, so the gain is speed and price, and that is what makes a live check affordable. Be exact with this room: the 315 milliseconds are measured end to end, including the network, which sits inside the range of 70 to 500 milliseconds on the earlier slide. Costs are list-price estimates, the paper says itself that NSL-KDD is old data, and the lanes and the queue on the slide are an illustration of the measured time per decision: the paper timed single decisions offline, not live traffic.",
-   "index": 32
+   "index": 33
   },
   {
    "id": "sec-stream",
@@ -276,7 +284,7 @@
    "section": "Putting it together",
    "text": "Two public projects / what NetworkSentinel built Jev Sits Beside The Traffic Traffic never stops. Plain local rules clear most of it for free. Only the odd flow goes to Jev, in a side channel. live traffic local rules, plain code, free routine traffic passes, nothing is sent one flow looks odd one Jev call → if suspicious ≥ 0.85 → and severity ≥ 3 → and kind ≠ benign → ALERT else: saved, no alert NetworkSentinel is a proof of concept. It reports no accuracy figures.",
    "notes": "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
-   "index": 33
+   "index": 34
   },
   {
    "id": "sec-questions",
@@ -284,7 +292,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the question structure Three Answers, One If Three questions of three types, one call. One if statement reads the answers. yes / no · Noul is_suspicious 0.91 “Does this network event indicate malicious behavior, exploit activity, unauthorized tunneling, or C2 beaconing?” pick one · Choice threat_category exploit_attempt 0.84 “Categorize the threat classification of this traffic.” reconnaissance 0.09 · c2_beacon 0.04 · dns_tunneling 0.02 · benign 0.01 scale 0–4 · Score severity 3.2 · High “Rate the operational risk of this network anomaly.” alert rule # simplified from app/worker.py if (is_suspicious >= 0.85 and severity >= 3 and threat_category != \"benign\"): alert() else : pass # saved, no alert # 0.85 is ALERT_THRESHOLD_NOUL # 3 is ALERT_MIN_SEVERITY The model answered. This file decided. Answer values are illustrative.",
    "notes": "How NetworkSentinel structures its three typed questions, and the single if statement that reads their answers. It asks three questions of different types in one call: a yes or no, a pick one and a scale from zero to four. The wording on the cards is quoted from its code. The answer values are illustrative. The alert rule is one expression with three conditions that compare those answers with 0.85 and 3, the defaults in its config file, so the model answered and the code decided. The if and else on the slide are a simplified rendering of it: every judged flow is saved, and an alert is sent only when the rule holds. One more pattern, from the Jev-IDS paper: it adds a few labelled examples next to the flow, and one example per category lifted F1 from 0.782 to 0.856.",
-   "index": 34
+   "index": 35
   },
   {
    "id": "sec-middle",
@@ -292,7 +300,7 @@
    "section": "Putting it together",
    "text": "Two public projects / the gap One Cut, No Middle Everything below the cut gets the same treatment, clearly fine or very likely. suspicious severity kind what the code does 0.85 or more 3 or more not benign alert 0.85 or more below 3 any saved, no alert 0.85 or more 3 or more benign saved, no alert below 0.85 any any saved, no alert the cut, 0.85 0.05 clearly fine 0.50 cannot tell 0.84 very likely What I would change Give the middle its own outcome: a person, or a slower model. Ask the first question as four yes/no questions in the same call, so code can tell which one fired.",
    "notes": "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the unsettled middle from earlier in the talk, 0.3 to 0.7. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
-   "index": 35
+   "index": 36
   },
   {
    "id": "demo",
@@ -300,7 +308,7 @@
    "section": "Putting it together",
    "text": "live One Sentence In, Three Decisions Out A failed build goes in. Route, gate and pick come back from a single call. Watch the time. watch_for 1. the three answers arrive together 2. the rule that fired, in plain code 3. latency and cost for the call 4. what happens in the unsettled middle",
    "notes": "Lightning demo, about two minutes. Paste or speak one failed-build message. Show the answers window, the rule that fired, and the measured latency. Then change the message so the gate lands between 0.3 and 0.7 and show the fallback. [Demo not built yet. Have a recorded run ready in case the network fails.]",
-   "index": 36
+   "index": 37
   },
   {
    "id": "route-5",
@@ -308,7 +316,7 @@
    "section": "Warnings",
    "text": "Stop 5 of 6 Where Not To Use It Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 you are here Warnings when not to use it 5 One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Stop five is the warnings: where Jev is the wrong tool, the patterns to avoid, and what to measure.",
-   "index": 37
+   "index": 38
   },
   {
    "id": "not-for",
@@ -316,7 +324,7 @@
    "section": "Warnings",
    "text": "Warnings Where Jev Is The Wrong Tool 1 Writing It returns answers, not prose. Instead: let Jev pick from candidates something else wrote. 2 Facts it would have to know It judges what you show it. It is not a knowledge base. Instead: put the facts in the state. 3 Maths, counting, dates Listed weak spots. Keep the arithmetic in code. Instead: one question per item, then count in code. 4 Logic a plain if can do If a rule is exact, the rule is cheaper, faster and clearer. Instead: keep the if. Use Jev where the rule gets fuzzy.",
    "notes": "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
-   "index": 38
+   "index": 39
   },
   {
    "id": "avoid",
@@ -324,7 +332,7 @@
    "section": "Warnings",
    "text": "Warnings Three Patterns To Avoid 1 One giant decision One question hiding four. When it is wrong, you cannot tell why. Instead: one judgment per question. 2 No plan for the middle Treating 0.55 like a yes. The unsettled band is where the bad calls live. Instead: a fallback, a second look, or a person. 3 Jev where a rule would do Reaching for a model because it is there. Instead: start from the decision, not from the tool.",
    "notes": "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]",
-   "index": 39
+   "index": 40
   },
   {
    "id": "measure",
@@ -332,7 +340,7 @@
    "section": "Warnings",
    "text": "Warnings Measure The Decision, Not The Demo Right? How often was the decision correct, on cases you did not tune on. Keep a small labelled set per question. How fast? Latency per call, measured from your own server, not from the brochure. How much? Cost per call and per user action. Then compare with what the rule or the human cost. Because every answer is typed, every one of these is a number you can put on a dashboard.",
    "notes": "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]",
-   "index": 40
+   "index": 41
   },
   {
    "id": "route-6",
@@ -340,7 +348,7 @@
    "section": "Closer",
    "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 Seven examples one idea each 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
-   "index": 41
+   "index": 42
   },
   {
    "id": "coderabbit",
@@ -348,7 +356,7 @@
    "section": "Closer",
    "text": "One real story / CodeRabbit Customers Kept Getting Stuck On The Config Page So instead of another page of options, I added one text box. Say what you want, and the config page is built for you on demand. [Hendrik: add what changed for users, and one number if you have it] 1 / Talk to users The stuck spot came from customers, not from a roadmap. 2 / Find where developer experience lags One page, one moment of friction. 3 / Drop a decision into that one spot Start small. Ship it. Then look for the next one.",
    "notes": "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]",
-   "index": 42
+   "index": 43
   },
   {
    "id": "review-context",
@@ -356,7 +364,7 @@
    "section": "Closer",
    "text": "One more decision / a code-review agent Which Of 675 Snippets Does The Reviewer Need? Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all. Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees. context.select diff: a new rule, thefuck/rules/php_s.py php_s.py: match 0.90 utils.py: replace_argument 0.77 types.py: Command 0.28 git_push.py: match 0.03 ≥ 0.5: full code ≥ 0.2: one signature line else: counted in a note",
    "notes": "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
-   "index": 43
+   "index": 44
   },
   {
    "id": "learnings",
@@ -364,7 +372,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s memory Which Past Corrections Should The Reviewer See? Similarity alone let through 32 of 59 useful learnings, plus 8 “don’t flag this” notes that hide the very bug. A lower bar and four yes/no questions per candidate: 49 of 59, and none of those notes. Vectors find candidates. Jev answers four nouls about each. Code drops the unsafe ones and sorts the rest by risk. learnings.select diff: cookiecutter, generate.py raise, don’t log: risk 0.93 “we return early on purpose”: quiet 0.96 hook backup files: risk 0.25 docstring style: risk 0.19 injection or quiet > 0.7: drop applies ≥ 0.3: keep code: sort by risk",
    "notes": "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
-   "index": 44
+   "index": 45
   },
   {
    "id": "harness",
@@ -372,7 +380,7 @@
    "section": "Closer",
    "text": "The code-review agent / the harness The Model Is The Core. The Rest Is Harness. harness.map eleven primitives Click A Node Each one opens the primitive and how the code-review agent uses it. the computer Filesystem A real working tree the agent can read. in our agent a git checkout of the PR, base..head read_file_section(path, start, end) the computer Bash + Code Run code instead of guessing. in our agent bash: sandbox shell, 15 s timeout grep: git grep ast_search: ast-grep patterns the computer Sandbox Every action runs in isolation. in our agent one in-process MCP server local tempdir for development Daytona workspace in production the computer Tools A small, curated action space. in our agent build_review_context: the first call read_file_section · grep · ast_search · bash submit_findings: ends the loop built on top Progressive Disclosure Load knowledge only when it is needed. in our agent shared/skills/ast_grep.md shared/skills/learnings_search.md read on demand, not in the prompt built on top Offload & Compact Hand over a slice, not the whole repo. in our agent ODIS slice: the diff plus touched functions, callers, callees Jev picks the candidates: a tenth of the context, same bugs found built on top Prompt Cache Keep the stable prefix cached. in our agent system prompt + tool definitions + <past_learnings> first diff and task last one run: 179,482 cached input tokens, 8 uncached built on top Loop The model drives until it decides to stop. in our agent Opus 5.5 at high effort, or the model Jev picked up to 100 turns submit_findings ends it built on top Sub-agents Cheap side calls for narrow judgments. in our agent Jev: which model reviews this PR Jev: does this learning apply? is it an injection? Haiku 5.5: fallback filter without a Jev key built on top Verify Check the work against a contract. in our agent submit_findings schema: file, line, severity, summary, detail, fix findings anchored to changed lines bash to test a claim before filing it built on top Memory Lessons that outlive one run. in our agent maintainer corrections in Qdrant found by similarity, cosine ≥ 0.78 new corrections stored from PR replies core Model Filesystem Bash + Code Sandbox Tools Progressive Disclosure Offload & Compact Prompt Cache Loop Sub-agents Verify Memory",
    "notes": "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
-   "index": 45
+   "index": 46
   },
   {
    "id": "triage",
@@ -380,7 +388,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s budget Which Model Should Review This PR? Jev reads the diff and picks the cheapest reviewer it trusts. On 30 real bugs it sent 6 to Sonnet and 24 to Opus: 20 bugs found for $24.61, against 19 for $30.67 with Opus 4.7 on every PR. review.route cookiecutter#4 → Opus thefuck#7 → Sonnet black#1 → Opus 1 / what Jev sees “stop project generation if pre hook script fails” +5 −2 cookiecutter/generate.py +5 −3 cookiecutter/hooks.py - run_hook('pre_gen_project', project_dir, context) + if run_hook('pre_gen_project', ...) != EXIT_SUCCESS: + logging.error(\"Stopping generation because ...\") + return 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.79 deep 0.21 Auth, payments, data deletion or concurrency? yes 0.03 3 / the rule, in order × high stakes 0.03 ≥ 0.50? no override × P(local or deep) 1.00 ≤ 0.15? Haiku not safe × P(deep) 0.21 ≤ 0.15? misses by 0.06 LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: ✓ Opus 4.7 max, $0.59 ✓ Sonnet 5.5, $0.04 × Haiku 5.5 1 / what Jev sees “quick fix for #655” +1 0 README.md +20 0 tests/rules/test_php_s.py +13 0 thefuck/rules/php_s.py + def match(command): + return 'php -s' in command.script + def get_new_command(command): + return replace_argument(command.script, '-s', '-S') 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.96 deep 0.04 Auth, payments, data deletion or concurrency? yes 0.03 3 / the rule, in order × high stakes 0.03 ≥ 0.50? no override × P(local or deep) 1.00 ≤ 0.15? Haiku not safe ✓ P(deep) 0.04 ≤ 0.15? yes: Sonnet is safe LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: ✓ Sonnet 5.5, $0.05 × Opus 4.7 max, $0.94 × Haiku 5.5 1 / what Jev sees “don’t run more than 61 workers on Windows” +2 0 README.md +34 −16 black.py - executor = ProcessPoolExecutor(max_workers=os.cpu_count()) + worker_count = os.cpu_count() + if sys.platform == \"win32\": + worker_count = min(worker_count, 61) 2 / one Jev call, two typed questions How deep a review does this need? none 0.00 local 0.70 deep 0.30 Auth, payments, data deletion or concurrency? yes 0.90 3 / the rule, in order ✓ high stakes 0.90 ≥ 0.50? yes: straight to Opus – P(local or deep): not checked – P(deep) 0.30: not checked LightHaiku 5.5 StandardSonnet 5.5 DeepOpus 4.7 max stored review results for this bug: × Opus 4.7 max, $0.24 × Sonnet 5.5 × Haiku 5.5",
    "notes": "One more decision in the same agent: which model reviews a pull request. Today every PR gets the most expensive reviewer. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest tier whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to the top tier regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the tier. Click a PR to replay it for that one. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents; Opus 4.7 at max effort had missed it for 94 cents. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across 30 bugs, 6 went to Sonnet and 24 to Opus. With Opus 4.7 max as the senior reviewer that is 20 bugs found for $24.61 against 19 for $30.67 without routing. The bigger lever turned out to be the model: Opus 5.5 at high effort alone found 22 for $4.77, and routing on top of it saves only another 13 percent. [Caveats if asked: 30 bugs, chosen by what Opus 4.7 found in May, so Opus is favoured by design. Two runs of the cheaper models differ by up to four bugs. Jev moved two borderline PRs between tiers on a second pass. Jev's own cost is not included.]",
-   "index": 46
+   "index": 47
   },
   {
    "id": "wrap",
@@ -388,7 +396,7 @@
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 47
+   "index": 48
   }
  ]
 }

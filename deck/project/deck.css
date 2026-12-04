@@ -341,6 +341,24 @@ section.dark .arrow { color: var(--paper); }
 @media (prefers-reduced-motion: reduce) { .pl-in { animation: none; } }
 .jv-mini .pl-in { animation: none !important; }
 
+/* review-why: why the code-review example (tools/build_slides.py: review-why). An abstract pull request
+   with one inline review comment on the left, three problems on the right. No motion. */
+.rw { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 48px; }
+.rw h2 { font-size: 72px; }
+.rw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr; gap: 80px; align-items: center; }
+.rw-pr .win-body { gap: 16px; }
+.rw-file { margin: 0; font-family: var(--mono); font-size: 20px; color: var(--ink-soft); }
+.rw-code { display: flex; flex-direction: column; gap: 12px; }
+.rw-bar { display: block; height: 16px; background: var(--rule); }
+.rw-bar.del { background: var(--pink); opacity: 0.55; }
+.rw-line { font-family: var(--mono); font-size: 19px; line-height: 1.35; padding: 6px 10px; word-break: break-all; }
+.rw-line.add { background: var(--ink); color: #9FE0B0; }
+.rw-comment { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 8px 28px; padding: 16px 18px; border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--pink-deep); background: var(--paper); }
+.rw-comment p { margin: 0; font-size: 24px; line-height: 1.35; }
+.rw-comment b { font-family: var(--mono); font-weight: 500; }
+.rw-list { display: flex; flex-direction: column; gap: 40px; }
+.rw-item .claim { font-size: 30px; line-height: 1.3; }
+
 /* harness: the agent as a harness map (tools/build_slides.py: harness). Nodes are radio buttons, so
    picking one unfolds its panel with no script. Base styles are the final state; the two rules at the
    end hold the panel entrance still for reduced motion and in the stage tray's small copies. */

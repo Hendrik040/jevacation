@@ -196,6 +196,14 @@
       ]
     },
     {
+      "slide": "review-why",
+      "say": [
+        "One code review is a chain of small decisions.",
+        "Three go wrong: the model, the retrieval and the context.",
+        "Each is one small typed question."
+      ]
+    },
+    {
       "slide": "pipeline",
       "say": [
         "One pull request goes in, one GitHub review comes out, in six steps.",
