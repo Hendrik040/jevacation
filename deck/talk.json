@@ -411,6 +411,23 @@
         }
       ]
     },
+    "harness": {
+      "topic": "the code-review agent as a harness: the model at the core, the computer around it, and the layers on top",
+      "points": [
+        {
+          "id": "harness.core",
+          "text": "The model is the core, and everything around it is the harness."
+        },
+        {
+          "id": "harness.rings",
+          "text": "The inner ring is the computer we hand the model: a filesystem, bash and code search, a sandbox and a few tools."
+        },
+        {
+          "id": "harness.jev",
+          "text": "Jev shows up in the harness as cheap side calls: it picks the model, filters the learnings and picks the context."
+        }
+      ]
+    },
     "pipeline": {
       "topic": "how one pull request moves through the code-review agent, from the link to the posted review",
       "points": [
@@ -1358,23 +1375,6 @@
           "id": "learnings.caveat",
           "text": "The bugs are real, but Claude wrote the learnings, not maintainers, and nobody has checked that the reviewer then finds more bugs.",
           "must": false
-        }
-      ]
-    },
-    "harness": {
-      "topic": "the code-review agent as a harness: the model at the core, the computer around it, and the layers on top",
-      "points": [
-        {
-          "id": "harness.core",
-          "text": "The model is the core, and everything around it is the harness."
-        },
-        {
-          "id": "harness.rings",
-          "text": "The inner ring is the computer we hand the model: a filesystem, bash and code search, a sandbox and a few tools."
-        },
-        {
-          "id": "harness.jev",
-          "text": "Jev shows up in the harness as cheap side calls: it picks the model, filters the learnings and picks the context."
         }
       ]
     },

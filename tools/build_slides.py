@@ -1830,8 +1830,8 @@ add("harness", "", f'''
 </div>
 {harness_map()}
 </div>''',
-    "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
-    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Closer")
+    "Before we follow one pull request through it, the agent itself, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
+    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Code review")
 
 
 # Measured on Hendrik's code-review agent, 26-27 Nov 2026: 30 BugsInPy bugs (10 Opus 4.7 found at low
@@ -2747,6 +2747,7 @@ move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open
 move_after("siege-run", "framing-one")
 move_after("wrap", "start")
 move_after("start", "connect")
+move_after("review-why", "harness")
 move_after("results", "triage")
 move_after("triage", "triage-map")
 move_after("triage-map", "results-jev")

@@ -202,6 +202,14 @@
       ]
     },
     {
+      "slide": "harness",
+      "say": [
+        "The model is the core, and everything around it is the harness.",
+        "The inner ring is the computer we hand the model.",
+        "Jev shows up in the harness as cheap side calls."
+      ]
+    },
+    {
       "slide": "pipeline",
       "say": [
         "One pull request goes in, one GitHub review comes out, in six steps.",
@@ -711,14 +719,6 @@
         "A third decision in the same agent: which past corrections should the reviewer see?",
         "Similarity alone let through only 32 of 59 useful learnings, plus 8 notes that tell the reviewer to stay quiet about the very bug.",
         "Now Jev answers four yes or no questions per candidate and code sorts by risk: 49 of 59 arrive, and none of those notes."
-      ]
-    },
-    {
-      "slide": "harness",
-      "say": [
-        "The model is the core, and everything around it is the harness.",
-        "The inner ring is the computer we hand the model.",
-        "Jev shows up in the harness as cheap side calls."
       ]
     },
     {
