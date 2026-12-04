@@ -1102,6 +1102,54 @@ def siege_run_body():
 <iframe class="siege-frame" src="{SIEGE_URL}" title="The Siege: the recorded round, replayed"></iframe>"""
 
 
+def siege_paper_body():
+    """The paper the siege is built on: Jev-IDS (arXiv:2610.01079v1), its Tables 2 and 4 at one labelled example
+    per category, the same numbers as sec-limit. Its abstract names another model and other ratios that the
+    tables do not support, so the slide quotes the tables only and its foot says so."""
+    figures = "".join(
+        f'<div class="siege-fig sec-step" style="--t:{t}"><p class="label">{what}</p>'
+        f'<p class="siege-big">{jev} <span class="siege-vs">vs</span> {gemini}</p><p class="siege-sub">{says}</p></div>'
+        for what, jev, gemini, says, t in [
+            ("F1, Jev vs Gemini", "0.856", "0.880", "close", "0.3s"),
+            ("per decision", "315 ms", "2.42 s", "7.7 times faster", "0.8s"),
+            ("per million decisions", "$74", "$1,651", "22 times cheaper", "1.3s"),
+        ])
+    steps = "".join(f'<li class="sec-step" style="--t:{t}"><b>{head}</b> {text}</li>' for head, text, t in [
+        ("The idea.", "If one decision takes 300 ms and $74 per million, you can afford to judge every request. "
+                      "What happens when the lookout has to keep pace with the traffic?", "1.8s"),
+        ("A siege.", "Every look costs gold, every late answer lets the attacker through; four lookouts "
+                     "(Jev and three LLMs) on our own 200 web requests.", "2.3s"),
+        ("A check on real data.", "300 requests from the public CSIC 2010 set. Jev raised the alarm on 46 of 51 "
+                                  "visible attacks with no false alarm; Gemini 3.6 Flash was a little more accurate "
+                                  "at about 20 times the time and price.", "2.8s"),
+    ])
+    head = sec_head("Putting it together / the paper", "The Paper Behind The Siege",
+                    "A System One model judging network traffic: close to an LLM on accuracy, at a fraction of the time and price.")
+    return head + f"""
+<div class="siege-cols paper">
+<div class="col siege-col">
+<p class="label">The paper</p>
+<p class="siege-title">Jev-IDS: A System One Model for Network Intrusion Detection in Label-Scarce and Zero-Day Scenarios</p>
+<p class="siege-sub">Severo, Quincozes and Dias, arXiv 2610.01079, October 2026</p>
+<p>2,000 network flows from NSL-KDD: 874 normal, 1,126 attacks, 300 of them attack types never seen in training.</p>
+<p>Jev against a structured-output LLM (Gemini 3.6 Flash), a Random Forest and an Isolation Forest, each given 0 to 8 labelled examples per category.</p>
+</div>
+<div class="col siege-col">
+<p class="label">What it measured</p>
+{figures}
+<p class="siege-small sec-step" style="--t:1.6s">Recall on unseen attack types: Jev 0.747, Gemini 0.713, Random Forest trained on all labels 0.263.</p>
+</div>
+<div class="col siege-col">
+<p class="label">What I did with it</p>
+<ol class="siege-steps">{steps}</ol>
+</div>
+</div>"""
+
+
+add("siege-paper", "siege", siege_paper_body(),
+    "The siege is built on a paper. Jev-IDS, by Severo, Quincozes and Dias, October 2026, tests Jev as a network intrusion detector on 2,000 flows from NSL-KDD, 300 of them attack types never seen in training, against Gemini 3.6 Flash with structured output, a Random Forest and an Isolation Forest. With one labelled example per category, Tables 2 and 4 give three numbers: F1 0.856 for Jev against 0.880 for Gemini, so close; 315 milliseconds against 2.42 seconds per decision, 7.7 times faster; and 74 dollars against 1,651 dollars per million decisions, 22 times cheaper. That gave me the idea: at 300 milliseconds and 74 dollars per million you can afford to judge every request, so what happens when the lookout has to keep pace with the traffic? That became the siege. I also checked Jev on 300 real requests from the public CSIC 2010 set: it raised the alarm on 46 of 51 visible attacks with no false alarm, and Gemini was a little more accurate at about 20 times the time and price. One caution: the paper's abstract quotes another model and other ratios; I cite its tables only.",
+    foot_l="Numbers from the paper's Tables 2 and 4. Its abstract names GPT-5.6 Luna; its tables compare Gemini 3.6 Flash.", foot_r="")
+
 add("siege-setup", "siege", siege_setup_body(),
     "This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
     foot_l=SIEGE_NOTE, foot_r="")

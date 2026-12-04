@@ -698,6 +698,28 @@
         }
       ]
     },
+    "siege-paper": {
+      "topic": "the paper behind the siege, what it measured on network flows, and the idea that led to it",
+      "points": [
+        {
+          "id": "siege-paper.what",
+          "text": "Jev-IDS by Severo, Quincozes and Dias tests Jev on 2,000 network flows from NSL-KDD against Gemini 3.6 Flash, a Random Forest and an Isolation Forest."
+        },
+        {
+          "id": "siege-paper.numbers",
+          "text": "With one labelled example per category, F1 is 0.856 against 0.880, and a decision takes 315 milliseconds against 2.42 seconds at 74 against 1,651 dollars per million."
+        },
+        {
+          "id": "siege-paper.idea",
+          "text": "At 300 milliseconds and 74 dollars per million you can afford to judge every request, and that idea became the siege."
+        },
+        {
+          "id": "siege-paper.tables-only",
+          "text": "The abstract quotes another model and other ratios, so I cite the paper's tables only.",
+          "must": false
+        }
+      ]
+    },
     "siege-setup": {
       "topic": "the simulation setup, four lookouts guard one online shop, attackers and their remedies, what each is asked",
       "points": [

@@ -362,6 +362,16 @@
       ]
     },
     {
+      "slide": "siege-paper",
+      "say": [
+        "The siege is built on a paper, Jev-IDS by Severo, Quincozes and Dias.",
+        "It tests Jev on 2,000 network flows from NSL-KDD against Gemini 3.6 Flash, a Random Forest and an Isolation Forest.",
+        "With one labelled example per category, F1 is 0.856 against 0.880, and a decision takes 315 milliseconds against 2.42 seconds at 74 against 1,651 dollars per million.",
+        "At 300 milliseconds and 74 dollars per million you can afford to judge every request, and that idea became the siege.",
+        "I cite the paper's tables only, not its abstract."
+      ]
+    },
+    {
       "slide": "siege-setup",
       "say": [
         "To pull it together, I built a simulation.",
