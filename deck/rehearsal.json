@@ -228,6 +228,14 @@
       ]
     },
     {
+      "slide": "scale",
+      "say": [
+        "Anthropic merges over 30,000 code changes a day.",
+        "At our review costs, triage saves about 4,600 dollars a week.",
+        "And that counts only the changes that got merged."
+      ]
+    },
+    {
       "slide": "ex-sorting",
       "say": [
         "Thought example one is sorting.",

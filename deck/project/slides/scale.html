@@ -1,0 +1,19 @@
+<section id="scale">
+<div class="sc">
+<div class="col gap-s">
+<p class="label">What it means at scale / one week at Anthropic</p>
+<h2>At 30,000 Changes A Day, 13% Is Real Money</h2>
+</div>
+<div class="sc-body">
+<div class="sc-left">
+<p class="sc-big">30,000</p>
+<p class="sc-sub">code changes merged per day at Anthropic, September 2026</p>
+<p class="sc-big two">210,000</p>
+<p class="sc-sub">a week, each one reviewed at least once</p>
+</div>
+<div class="win sc-win in" style="--i:1"><div class="win-bar"><span class="chip">review.cost(week)</span></div><div class="win-body"><div class="sc-row "><span class="k">Opus 5.5 on every change</span><span class="m">210,000 &times; $0.163</span><span class="v">$34,290</span></div><div class="sc-row "><span class="k">Jev triage</span><span class="m">210,000 &times; $0.141</span><span class="v">$29,710</span></div><div class="sc-row hot"><span class="k">Saved every week</span><span class="m"></span><span class="v">$4,579</span></div><div class="sc-row "><span class="k">Saved every year</span><span class="m"></span><span class="v">about $238,000</span></div><div class="sc-row dim"><span class="k">Jev&rsquo;s own calls</span><span class="m"></span><span class="v">under $105 a week</span></div></div></div>
+</div>
+</div>
+<p class="foot"><span>Sources: Anthropic Engineering blog, 13 Oct 2026; BugsInPy, 27 Nov 2026</span><span>Thought examples</span></p>
+<aside>What does 13 percent mean? Take Anthropic. In their own engineering blog they say they merged about 2,500 code changes a day in May, and over 30,000 a day by September. That is 210,000 a week. Review each one with Opus 5.5 at the cost we measured, about 16 cents a review, and that is roughly 34,000 dollars a week. With Jev triage in front, about 29,700. The difference is about 4,600 dollars every week, close to a quarter of a million a year, and Jev's own calls cost under a hundred dollars a week. And that counts only changes that got merged: every change that was opened, reviewed and then dropped adds more. [Caveats if asked: the cost per review comes from 100 BugsInPy commits, which are smaller than many real changes, so real costs per review are likely higher and the saving with them. Anthropic counts code changes, not pull requests, and does not say how many were opened but never merged. This is an illustration with our numbers, not Anthropic's actual review bill.]</aside>
+</section>

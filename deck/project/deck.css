@@ -401,6 +401,24 @@ section.dark .arrow { color: var(--paper); }
 .rs-cap.v2 { margin-top: -104px; }
 @media (prefers-reduced-motion: reduce) { .rs-pt, .rs-ticks, .rs-ax, .rs-l, .rs-gap, .rs-cap { transition: none; } }
 
+/* scale: the triage saving at Anthropic's merge volume (tools/build_slides.py: scale). No motion. */
+.sc { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 48px; }
+.sc h2 { font-size: 68px; }
+.sc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 88px; align-items: center; }
+.sc-left { display: flex; flex-direction: column; gap: 10px; }
+.sc-big { margin: 0; font-family: var(--display); font-size: 140px; font-weight: 600; line-height: 0.9; letter-spacing: -0.04em; }
+.sc-big.two { margin-top: 36px; font-size: 96px; color: var(--pink-deep); }
+.sc-sub { margin: 0; font-size: 28px; line-height: 1.3; color: var(--ink-soft); max-width: 22ch; }
+.sc-win .win-body { gap: 0; padding: 12px 32px 16px; }
+.sc-row { display: grid; grid-template-columns: 1fr auto auto; gap: 28px; align-items: baseline; padding: 18px 0; border-bottom: 2px solid var(--rule); }
+.sc-row:last-child { border-bottom: 0; }
+.sc-row .k { font-size: 28px; }
+.sc-row .m { font-family: var(--mono); font-size: 20px; color: var(--ink-soft); }
+.sc-row .v { font-family: var(--display); font-size: 40px; font-weight: 500; text-align: right; min-width: 260px; }
+.sc-row.hot { border-bottom: 2px solid var(--ink); }
+.sc-row.hot .v { background: var(--pink); padding: 0 12px; box-shadow: 4px 4px 0 var(--ink); }
+.sc-row.dim .k, .sc-row.dim .v { color: var(--ink-soft); font-size: 24px; }
+
 /* review-why: why the code-review example (tools/build_slides.py: review-why). An abstract pull request
    with one inline review comment on the left, three problems on the right. No motion. */
 .rw { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 48px; }

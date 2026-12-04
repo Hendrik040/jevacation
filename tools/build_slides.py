@@ -884,6 +884,51 @@ add("results", "", f'''
     foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Thought examples")
 
 
+# At scale: what the 13 percent means at Anthropic's merge volume. Volume from Anthropic Engineering,
+# "Redesigning source control" (13 Oct 2026): over 30,000 code changes merged per day as of September
+# 2026. Cost per review from bugsinpy_bench/routing/full_scores.json: all-Opus 5.5 $16.3284 and Jev
+# triage $14.1477 for 100 bugs. Jev's own calls: under $0.05 per 100 PRs at $0.042 per million tokens.
+SCALE_WEEK = 30_000 * 7
+SCALE_OPUS = 16.3284 / 100
+SCALE_TRIAGE = 14.1477 / 100
+
+
+def money(v):
+    return f"${v:,.0f}"
+
+
+def scale_rows():
+    opus, tri = SCALE_WEEK * SCALE_OPUS, SCALE_WEEK * SCALE_TRIAGE
+    saved = opus - tri
+    rows = [("Opus 5.5 on every change", f"{SCALE_WEEK:,} &times; ${SCALE_OPUS:.3f}", money(opus), ""),
+            ("Jev triage", f"{SCALE_WEEK:,} &times; ${SCALE_TRIAGE:.3f}", money(tri), ""),
+            ("Saved every week", "", money(saved), "hot"),
+            ("Saved every year", "", f"about {money(round(saved * 52, -3))}", ""),
+            ("Jev&rsquo;s own calls", "", f"under {money(SCALE_WEEK * 0.0005)} a week", "dim")]
+    return "".join(f'<div class="sc-row {c}"><span class="k">{k}</span><span class="m">{m}</span><span class="v">{v}</span></div>'
+                   for k, m, v, c in rows)
+
+
+add("scale", "", f'''
+<div class="sc">
+<div class="col gap-s">
+<p class="label">What it means at scale / one week at Anthropic</p>
+<h2>At 30,000 Changes A Day, 13% Is Real Money</h2>
+</div>
+<div class="sc-body">
+<div class="sc-left">
+<p class="sc-big">30,000</p>
+<p class="sc-sub">code changes merged per day at Anthropic, September 2026</p>
+<p class="sc-big two">{SCALE_WEEK:,}</p>
+<p class="sc-sub">a week, each one reviewed at least once</p>
+</div>
+{win("review.cost(week)", scale_rows(), cls="sc-win", i=1)}
+</div>
+</div>''',
+    "What does 13 percent mean? Take Anthropic. In their own engineering blog they say they merged about 2,500 code changes a day in May, and over 30,000 a day by September. That is 210,000 a week. Review each one with Opus 5.5 at the cost we measured, about 16 cents a review, and that is roughly 34,000 dollars a week. With Jev triage in front, about 29,700. The difference is about 4,600 dollars every week, close to a quarter of a million a year, and Jev's own calls cost under a hundred dollars a week. And that counts only changes that got merged: every change that was opened, reviewed and then dropped adds more. [Caveats if asked: the cost per review comes from 100 BugsInPy commits, which are smaller than many real changes, so real costs per review are likely higher and the saving with them. Anthropic counts code changes, not pull requests, and does not say how many were opened but never merged. This is an illustration with our numbers, not Anthropic's actual review bill.]",
+    foot_l="Sources: Anthropic Engineering blog, 13 Oct 2026; BugsInPy, 27 Nov 2026", foot_r="Thought examples")
+
+
 example("ex-sorting", 1, "Sorting", "A Homepage That Reorders Itself",
         "Jev scores each item for this visitor. Code sorts by the score. No ranking model, no rules table.",
         "Part: sorter. Score per item, sort in code. Mine: krackedtools.dev",

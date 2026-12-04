@@ -466,6 +466,23 @@
         }
       ]
     },
+    "scale": {
+      "topic": "what a thirteen percent saving means at thirty thousand merged changes a day",
+      "points": [
+        {
+          "id": "scale.volume",
+          "text": "Anthropic merges over 30,000 code changes a day, about 210,000 a week."
+        },
+        {
+          "id": "scale.saving",
+          "text": "At the review costs we measured, Jev triage saves about 4,600 dollars a week, close to a quarter of a million a year."
+        },
+        {
+          "id": "scale.unmerged",
+          "text": "That counts only merged changes, and every change that is reviewed but never merged adds more."
+        }
+      ]
+    },
     "ex-sorting": {
       "topic": "the sorting example: a homepage that reorders itself by scoring each item for the visitor",
       "points": [
