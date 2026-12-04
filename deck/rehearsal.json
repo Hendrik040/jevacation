@@ -39,9 +39,7 @@
       "slide": "automation",
       "say": [
         "Diogo Almeida, TypeSafe's CEO, asks it as a question: where is all the automation?",
-        "Most AI today assists. In chat, half of all conversations are a person learning, iterating, or checking the answer.",
-        "On the API, where code calls the model, more than eighty percent is a task handed off.",
-        "And assisting has a ceiling. Workers say AI saved them about two percent of their hours, because a person still reads every answer.",
+        "Most AI today assists, and assisting has a ceiling. Workers say AI saved them about two percent of their hours, because a person still reads every answer.",
         "Meanwhile the automation that does exist barely uses AI: only six percent of new n8n workflows have an LLM step.",
         "Automation already runs on code. A chat model is too slow, too costly and too wordy to sit at every step."
       ]
@@ -125,7 +123,7 @@
       "say": [
         "One call with all three answer types inside: checkout is down for every EU customer.",
         "A Noul for urgency, a Choice for the team, a Score for severity, all in one pass of about 100 milliseconds.",
-        "Then a few lines of your code page the team, queue it, or auto-reply."
+        "Follow the numbers: each answer feeds one line of your code, and urgency 0.94 pages the payments team."
       ]
     },
     {

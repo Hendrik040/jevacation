@@ -170,28 +170,6 @@ def money_chart():
     return "".join(out)
 
 
-# How people used Claude in May 2026 (Anthropic Economic Index, June 2026 release), percent of sampled interactions.
-USE = [("Handed off: do this for me", 82.8, 31.4), ("Learning, iterating or checking", 5.5, 50.0)]
-
-
-def use_chart():
-    """Two pairs of bars: on the API code acts on the answer, in chat a person reads it."""
-    w = 600 / 100  # 600 px for 100%
-    out = ['<svg class="chart use-chart" viewBox="0 0 860 420" role="img" '
-           'aria-label="On the API 83 percent of tasks are handed off; in chat half of conversations are learning, iterating or checking">']
-    for g, (what, api, chat) in enumerate(USE):
-        top = g * 170
-        out.append(f'<text class="chart-title" x="0" y="{top + 24}">{what}</text>')
-        for b, (cls, v) in enumerate([("w", api), ("us", chat)]):
-            y = top + 44 + b * 56
-            out.append(f'<rect class="chart-bar {cls} in" x="0" y="{y}" width="{v * w:.0f}" height="44" style="--i:{g * 2 + b + 2}"/>'
-                       f'<text class="chart-end {cls} in" x="{v * w + 16:.0f}" y="{y + 33}" style="--i:{g * 2 + b + 4}"><tspan class="v">{v:.1f}%</tspan></text>')
-    out.append('<rect class="chart-key w" x="0" y="372" width="24" height="24"/>'
-               '<text class="chart-axis" x="36" y="392">API: code acts on the answer</text>'
-               '<rect class="chart-key us" x="440" y="372" width="24" height="24"/>'
-               '<text class="chart-axis" x="476" y="392">Chat: a person reads it</text>')
-    out.append("</svg>")
-    return "".join(out)
 
 
 add("money", "", f'''
@@ -209,18 +187,12 @@ add("automation", "", f'''
 <p class="label">Why Jev</p>
 <h2>Where Is All The Automation?</h2>
 </div>
-<div class="auto-grid">
-<div class="col">
-<p class="label">How people used Claude, May 2026</p>
-{use_chart()}
-</div>
-<div class="auto-stats">
-<div class="stat in" style="animation-delay:1.6s"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
-<div class="stat in" style="animation-delay:3.2s"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
-</div>
+<div class="auto-two">
+<div class="stat in" style="animation-delay:0.8s"><p class="num">2.1%</p><p class="what">of US work hours saved by AI. A person still sits in every loop.</p></div>
+<div class="stat in" style="animation-delay:1.6s"><p class="num">6%</p><p class="what">of 28,675 new n8n workflows have an LLM step. 73% have a code step.</p></div>
 </div>''',
-    "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists: chat keeps a person in every loop. In chat, half of all conversations are a person learning, iterating or checking the answer. On the API, where code calls the model, 83 percent is a task handed off. That is the difference between assist and automate. And assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI, and few new workflows have an LLM step: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the Anthropic data does not see what happened after the answer; the hours are workers' own estimates.",
-    foot_l="Sources: Anthropic Economic Index (Jun 2026); Bick, Blandin & Deming (2026); n8n AI Index, week 45", foot_r="Opening")
+    "The question is Diogo Almeida's, TypeSafe's CEO: where is all the automation? Most AI today assists, and assisting has a ceiling: US workers say AI saved them about two percent of their hours, because a person still reads every answer. Meanwhile the automation that does exist barely uses AI: of about 29 thousand new n8n workflows in one week, six percent have an LLM step, while three in four have a code step. Zapier modelled it too: a model at every step costs about 47 cents a run, a model only at the steps that need judgment about 14. So the missing piece is judgment that is fast, cheap and typed enough to live inside code. Caveats if asked: the n8n count cannot see models called through code or HTTP; the hours are workers' own estimates.",
+    foot_l="Sources: Bick, Blandin & Deming (2026); n8n AI Index, week 45", foot_r="Opening")
 
 add("why", "", '''
 <div class="head">
@@ -585,6 +557,27 @@ def one_call_steps():
     return f'<div class="oc-steps">{chips}</div>{advance}'
 
 
+def oc_tag(n=""):
+    """The number that follows one answer from its question to the line of code that uses it."""
+    return f'<span class="oc-n{"" if n else " x"}">{n}</span>'
+
+
+def oc_answers():
+    """The three answers as their types look: a probability bar, one option of a set, a level on a scale."""
+    return ('<div class="oc-a">' + oc_tag(1) + '<span class="k">urgent</span><span class="oc-bar"><span style="width:94%"></span></span><b>0.94</b></div>'
+            '<div class="oc-a">' + oc_tag(2) + '<span class="k">team</span><span class="oc-opts"><b>payments</b><span>support</span><span>infra</span></span></div>'
+            '<div class="oc-a">' + oc_tag(3) + '<span class="k">severity</span><span class="oc-scale"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><b>3 of 4</b></div>')
+
+
+def oc_code():
+    """The policy, each line tagged with the answer it reads; the branch this message takes is lit."""
+    rows = [("hit", 1, '<span class="k">if</span> a.urgent &gt;= 0.7:'), ("hit", 2, "&#160;&#160;page(a.team)"),
+            ("", 3, '<span class="k">elif</span> a.severity &gt;= 2:'), ("", 2, "&#160;&#160;queue(a.team)"),
+            ("", "", '<span class="k">else</span>:'), ("", "", "&#160;&#160;auto_reply()")]
+    lines = "".join(f'<p{" class=" + chr(34) + c + chr(34) if c else ""}>{oc_tag(n)}{code}</p>' for c, n, code in rows)
+    return f'<div class="code mini">{lines}</div><p class="oc-out">&rarr; 0.94 &ge; 0.7: page payments</p>'
+
+
 add("one-call", "", f'''
 <div class="oc">
 <div class="head">
@@ -595,24 +588,17 @@ add("one-call", "", f'''
 <div class="flow types-flow">
 <div class="stack">
 <div class="node oc-b b-1"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
-<div class="node oc-b b-2"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
+<div class="node oc-b b-2"><span class="chip">questions</span><p class="q">{oc_tag(1)}urgent: Noul</p><p class="q">{oc_tag(2)}team: Choice</p><p class="q">{oc_tag(3)}severity: Score</p></div>
 </div>
 <p class="arrow oc-b b-3">&rarr;</p>
 <div class="node hot oc-b b-3"><span class="chip">jev</span>{types_board()}<div class="oc-stats"><p><b>~100 ms</b> per call</p><p><b>$0.042</b> per M input tokens</p><p><b>typed</b>, nothing to parse</p></div></div>
 <p class="arrow oc-b b-4">&rarr;</p>
-<div class="node oc-b b-4"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
+<div class="node oc-b b-4"><span class="chip">answers</span>{oc_answers()}</div>
 <p class="arrow oc-b b-5">&rarr;</p>
-<div class="node dash oc-b b-5"><span class="chip">your code</span><div class="code mini">
-<p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
-<p>&#160;&#160;page(a.team)</p>
-<p><span class="k">elif</span> a.severity &gt;= 2:</p>
-<p>&#160;&#160;queue(a.team)</p>
-<p><span class="k">else</span>:</p>
-<p>&#160;&#160;auto_reply()</p>
-</div></div>
+<div class="node dash oc-b b-5"><span class="chip">your code</span>{oc_code()}</div>
 </div>
 </div>''',
-    "What Jev is, in one call. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens, with free output, and the answer is always typed, so there is nothing to parse. The answers: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. And then your code: five lines turn three judgments into one action, paging the team, queueing it, or an automatic reply. That is the whole idea: Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed and price are TypeSafe's own numbers; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
+    "What Jev is, in one call. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens, with free output, and the answer is always typed, so there is nothing to parse. The answers, each in its own shape: a probability, 0.94; one option of a set, payments; a level, 3 of 4. Then follow the numbers into your code: answer 1 decides the if, answer 2 says who gets paged or queued, answer 3 decides whether to queue. Here urgency is 0.94, over the 0.7 line, so payments gets paged. Six lines turn three judgments into one action. That is the whole idea: Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed and price are TypeSafe's own numbers; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
     foot_l="Question types, speed and price: TypeSafe docs; answers illustrative", foot_r="The paradigm")
 
 add("parts", "", f'''

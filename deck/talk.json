@@ -101,12 +101,8 @@
       ]
     },
     "automation": {
-      "topic": "the missing automation: chat keeps a person in every loop, and few new workflows have an LLM step",
+      "topic": "the missing automation: a person still sits in every loop, and few new workflows have an LLM step",
       "points": [
-        {
-          "id": "automation.assist",
-          "text": "In chat, half of conversations are a person learning, iterating or checking, while on the API most tasks are handed off to code."
-        },
         {
           "id": "automation.hours",
           "text": "Workers say AI saved them about two percent of their work hours, because a person still reads every answer."
@@ -273,7 +269,7 @@
         },
         {
           "id": "one-call.policy",
-          "text": "A few lines of your code turn the three judgments into one action, so changing the policy changes the if, not the questions."
+          "text": "Each answer feeds one line of your code, so urgency 0.94 pages the payments team, and changing the policy changes the if, not the questions."
         }
       ]
     },
