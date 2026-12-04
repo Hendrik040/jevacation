@@ -8,7 +8,7 @@
  */
 import { el } from "./ui-overlay.js";
 import { fmtP, fmtSeconds } from "./ui-format.js";
-import { COMPOSED } from "./ui-model.js";
+import { COMPOSED, localFrame } from "./ui-model.js";
 
 /** The width of one copy in frame pixels. The height follows from 16 by 9. */
 export const MINI_WIDTH = 192;
@@ -22,14 +22,26 @@ export const COMPOSED_HINT = "Enter shows it, x or Escape dismisses it";
 /**
  * One `<section>` element parsed from `html`, or null when there is none.
  * The markup comes from the director, which builds it from prepared, escaped text. Scripts and
- * inline event handlers are removed all the same: a slide never needs them.
+ * inline event handlers are removed all the same: a slide never needs them. An iframe is removed too,
+ * unless it shows a page served on this machine (ui-model.js localFrame, the siege page of siege-run);
+ * that one keeps only its address, title and class.
  */
 export function parseSection(html) {
   if (typeof html !== "string" || !html.trim()) return null;
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const section = parsed.querySelector("section");
   if (!section) return null;
-  for (const bad of section.querySelectorAll("script, iframe, object, embed, link, style")) bad.remove();
+  for (const bad of section.querySelectorAll("script, object, embed, link, style")) bad.remove();
+  for (const frame of section.querySelectorAll("iframe")) {
+    const src = localFrame(frame.getAttribute("src"));
+    if (src === null) {
+      frame.remove();
+      continue;
+    }
+    for (const attribute of [...frame.attributes]) {
+      if (!["src", "title", "class"].includes(attribute.name.toLowerCase())) frame.removeAttribute(attribute.name);
+    }
+  }
   for (const node of [section, ...section.querySelectorAll("*")]) {
     for (const attribute of [...node.attributes]) {
       if (attribute.name.toLowerCase().startsWith("on")) node.removeAttribute(attribute.name);
@@ -49,6 +61,12 @@ export function miniCopy(section) {
     }
   }
   for (const note of copy.querySelectorAll("aside")) note.remove();
+  // A small copy does not load the embedded page a second time: the frame's place stays empty.
+  for (const frame of copy.querySelectorAll("iframe")) {
+    const place = document.createElement("div");
+    place.className = frame.className;
+    frame.replaceWith(place);
+  }
   copy.setAttribute("aria-hidden", "true");
   return copy;
 }

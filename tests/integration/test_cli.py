@@ -167,9 +167,9 @@ def test_check_on_the_real_deck() -> None:
     assert_no_traceback(done.text)
     lines = done.out.splitlines()
     slides = [line for line in lines if line.startswith("Slides:")]
-    assert len(slides) == 1 and slides[0].split()[1] == "46", done.out
+    assert len(slides) == 1 and slides[0].split()[1] == "48", done.out
     points = [line for line in lines if line.startswith("Talking points:")]
-    assert len(points) == 1 and points[0].split()[2] == "139", done.out
+    assert len(points) == 1 and points[0].split()[2] == "147", done.out
     ticks = [line for line in lines if line.startswith("One tick,")]
     assert len(ticks) == 2, done.out
     assert "talk" in ticks[0] and "qa" in ticks[1]
@@ -248,7 +248,7 @@ def test_check_estimate_for_the_settings_of_the_repository_is_about_a_dollar() -
     found, line = _check_estimate(done.out)
     assert "6,750 requests in 45 minutes" in line
     assert 1.37 <= found["talk"][1] <= 1.57, found
-    assert 1.65 <= found["qa"][1] <= 1.85, found
+    assert 1.65 <= found["qa"][1] <= 1.95, found  # 48 slides: about $1.87
 
 
 def test_check_does_not_need_a_key_and_does_not_show_one() -> None:
@@ -378,7 +378,7 @@ def test_serve_simulated_banner_health_page_and_interrupt(tmp_path: Path) -> Non
         assert f"http://localhost:{port}/" in out
         assert "Jev:         SIMULATED, because --simulate was given." in out
         assert "not Jev's answers" in out
-        assert "46 slides" in out
+        assert "48 slides" in out
         assert "Recording:   off" in out
         assert "Jev:         live" not in out, "a simulated run must not call itself live"
 
@@ -547,7 +547,7 @@ async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_
             hello = await page.wait_for(lambda m: _of(m, "hello"), timeout=10.0, what="the hello message")
             assert hello[0]["jev"] == "simulated"
             assert hello[0]["model"] == "simulated"
-            assert len(hello[0]["slides"]) == 46
+            assert len(hello[0]["slides"]) == 48
             for sentence in said:
                 await page.say(sentence)
                 await asyncio.sleep(0.2)
@@ -567,7 +567,7 @@ async def test_serve_records_a_session_and_replay_reads_it(tmp_path: Path, fast_
     assert lines[0]["kind"] == "meta"
     assert lines[0]["jev"] == "simulated"
     assert lines[0]["model"] == "simulated"
-    assert len(lines[0]["slides"]) == 46
+    assert len(lines[0]["slides"]) == 48
     assert lines[0]["settings"]["tick"]["floor_s"] == 0.1, "the recording must hold the settings the session ran with"
     kinds = [line["kind"] for line in lines]
     assert kinds.count("meta") == 1

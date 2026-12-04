@@ -62,9 +62,10 @@ def spoken(sid: str) -> str:
 
 
 def test_the_segment_sits_between_patterns_and_demo() -> None:
+    """The siege's two slides (siege-setup, siege-run) close the segment, between sec-middle and demo."""
     ids = [entry["id"] for entry in SLIDES]
     at = ids.index("patterns")
-    assert ids[at : at + 6] == ["patterns", *SEC, "demo"]
+    assert ids[at : at + 8] == ["patterns", *SEC, "siege-setup", "siege-run", "demo"]
     assert {slide(sid)["section"] for sid in SEC} == {"Putting it together"}
 
 

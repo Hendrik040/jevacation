@@ -405,3 +405,37 @@ section.dark .arrow { color: var(--paper); }
 .types-flow .node.hot { flex: 0.95; align-items: flex-start; }
 .code.mini { padding: 18px 20px; }
 .code.mini p { font-size: 21px; line-height: 1.5; }
+
+/* The siege (tools/build_slides.py: siege-setup, siege-run). Tighter margins than a usual slide, so three
+   columns fit at 24px and up; the figures are the siege page's own sprites on black tiles, at 2 screen
+   pixels to a stage pixel. The second slide is the siege page itself, in a frame. */
+section.siege { padding: 48px 96px 120px; gap: 24px; }
+section.siege .head { gap: 12px; }
+section.siege h2 { font-size: 64px; }
+section.siege .lede { font-size: 30px; line-height: 1.3; }
+section.siege .foot { left: 96px; width: 1728px; }
+.siege-cols { display: grid; grid-template-columns: 600px 400px 1fr; column-gap: 32px; align-items: start; flex: 1; min-height: 0; }
+.siege-col { gap: 12px; }
+.siege-col p, .siege-col li { font-size: 24px; line-height: 1.25; }
+.siege-col .label { color: var(--ink-soft); }
+.siege-pair { display: grid; grid-template-columns: 120px 26px 120px 1fr; align-items: center; column-gap: 10px; }
+.siege-pair .arrow { font-size: 32px; text-align: center; }
+.siege-tile { display: flex; align-items: flex-end; justify-content: center; width: 120px; height: 104px; padding-bottom: 4px; background: var(--ink); }
+.siege-tile img { display: block; image-rendering: pixelated; }
+.siege-words { display: flex; flex-direction: column; gap: 6px; }
+.siege-words b, .siege-who b { font-weight: 600; }
+.siege-more { display: grid; grid-template-columns: 120px 1fr; column-gap: 16px; align-items: center; margin-top: 4px; }
+.siege-more .siege-tile { height: 68px; }
+.siege-who { display: flex; flex-direction: column; gap: 0; }
+.siege-sub { font-family: var(--mono); color: var(--ink-soft); }
+.win .siege-sub { font-family: var(--body); }
+.siege-gap { margin-top: 16px; }
+.siege-rules { margin: 0; padding-left: 30px; display: flex; flex-direction: column; gap: 8px; }
+.siege-col .win { box-shadow: 8px 8px 0 var(--ink); }
+.siege-col .win + .win { margin-top: 6px; }
+.siege-col .win-bar .chip { font-size: 26px; }
+.siege-col .win-body.tight { padding: 14px 20px 16px; gap: 6px; }
+.siege-col .win .q { font-family: var(--body); font-size: 24px; line-height: 1.25; }
+.siege-how { font-family: var(--mono); color: var(--ink-soft); }
+.siege-range { font-family: var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.siege-frame { display: block; flex: 1; width: 100%; min-height: 0; border: 0; background: #000; }

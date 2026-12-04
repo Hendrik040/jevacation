@@ -20,6 +20,17 @@ PORTRAIT = "/_blob/a164c523d1e971957fe88396d9320ae1"
 ASSETS = {SKY: "assets/sky-wash.jpg", BLOB: "assets/dither-blob.png", RAMP: "assets/dither-ramp.png",
           PORTRAIT: "assets/portrait-hendrik-talk.png"}
 
+# The siege's figures, drawn by jev-sec-monitor's siege/src/figures.js and exported at 4 times the stage's
+# pixels by siege/lab/sprites.html (attackers walking right, their remedies facing left). Shown at half
+# that, 2 screen pixels to a stage pixel, as on the projector.
+SIEGE_FIGURES = {  # id: (width, height) of the PNG
+    "ladder_crew": (188, 168), "def_archers": (224, 120), "swarm": (144, 160), "barricade": (240, 120),
+    "impostor": (148, 164), "gatekeeper": (140, 116), "catapult": (208, 192), "sortie": (156, 196),
+    "villager": (76, 116),
+}
+for _fig in SIEGE_FIGURES:
+    ASSETS[f"/_blob/siege-{_fig}"] = f"assets/siege/{_fig}.png"
+
 slides = []  # (id, html)
 outline = []  # one entry per slide, for deck/slides.json
 SECTION = ""
@@ -1014,6 +1025,90 @@ add("sec-questions", "", sec_questions_body(),
 add("sec-middle", "", sec_middle_body(),
     "The gap in that alert rule: one cut at 0.85, with no outcome for an unsure answer. An answer of 0.84 gets no alert, exactly like an answer of 0.05. What I would change: give the unsure middle its own outcome, such as sending it to a person or to a slower model. That is the unsettled middle from earlier in the talk, 0.3 to 0.7. And the first question joins four conditions with or. Asked as four separate questions in the same call, the code could tell which one fired. This is a comment on the structure, not on the authors: it is a small proof of concept and says so.",
     foot_l="Source: NetworkSentinel defaults: ALERT_THRESHOLD_NOUL = 0.85, ALERT_MIN_SEVERITY = 3", foot_r=SEC_FOOT)
+
+
+# The siege: the four lookouts of the security segment's simulation, recorded on our own test set
+# (jev-sec-monitor, round live/2026-12-03-jev-v2). The castle names and their real-world meaning are
+# siege/src/cast.js (CAST, COUNTER_TEXT); the questions are recorder/questions_v2.py (Jev) and
+# recorder/questions.py (the language models). The second slide shows the siege page itself, served by
+# python serve.py in jev-sec-monitor on port 8770.
+SIEGE_URL = "http://127.0.0.1:8770/siege/?round=live/2026-12-03-jev-v2&amp;view=talk"
+SIEGE_NOTE = "Recorded on our own hand-written test set, not the paper's. Jev's questions were tuned on this scenario."
+
+
+def siege_fig(fid):
+    w, h = SIEGE_FIGURES[fid]
+    return f'<span class="siege-tile"><img src="/_blob/siege-{fid}" width="{w // 2}" height="{h // 2}" alt=""></span>'
+
+
+def siege_pair(attacker, what, remedy, does, t):
+    return (f'<div class="siege-pair sec-step" style="--t:{t}">{siege_fig(attacker[0])}<p class="arrow">&rarr;</p>'
+            f'{siege_fig(remedy[0])}<div class="siege-words"><p><b>{attacker[1]}</b> {what}</p>'
+            f'<p><b>{remedy[1]}</b> {does}</p></div></div>')
+
+
+def siege_setup_body():
+    pairs = "".join(siege_pair(a, w, r, d, f"{0.3 + 0.35 * i:.2f}s") for i, (a, w, r, d) in enumerate([
+        (("ladder_crew", "Ladder crew"), "SQL injection, web exploit", ("def_archers", "Wall archers and mason"), "block and patch"),
+        (("swarm", "Swarm"), "flood from many sources (DDoS)", ("barricade", "Barricade"), "filter upstream"),
+        (("impostor", "Impostor"), "stolen login or session", ("gatekeeper", "Gatekeeper"), "end the session"),
+        (("catapult", "Catapult"), "remote code execution", ("sortie", "Sortie and mason"), "isolate and patch"),
+    ]))
+    lookouts = "".join(f'<div class="siege-who"><p><b>{name}</b></p><p class="siege-sub">{line}</p></div>' for name, line in [
+        ("Jev", "jev-1.14.0, typed questions"), ("Claude Haiku 5.5", "claude-haiku-5-5"),
+        ("Claude Sonnet 5.5", "claude-sonnet-5-5"), ("GPT-6.2 Sol", "gpt-6.2-sol")])
+    rules = "".join(f"<li>{rule}</li>" for rule in [
+        "A look costs gold at its list price.", "An answer after the attacker reaches the wall is too late.",
+        "A castle out of gold cannot look.", "A missed attacker damages the walls, then the king."])
+    jev_q = "".join(f'<p class="q">{q}</p>' for q in [
+        "Does a value carry code or a command where plain data belongs?", "Does it ask for a page or file no shopper needs?",
+        "Does it carry values no real customer would enter?", "Does it change how the account is signed in to?",
+        "Does it send money or goods somewhere new?", "Does it download the account&rsquo;s data in bulk?"])
+    jev_q += ('<p class="q siege-plus">+ one pick (what the code is meant to do) and one score, 0 to 4</p>'
+              '<p class="siege-sub">code counts requests and failed logins itself</p>')
+    llm_q = "".join(f'<p class="q">{q} <span class="siege-range">{r}</span></p>' for q, r in [
+        ("Is it part of an attack?", "0 to 1"), ("Is the sender acting against the shop?", "0 to 1"),
+        ("Which kind of attack?", "one of eight"), ("How much harm?", "0 to 4")])
+    jev_win = win("Jev: narrow questions, one call", jev_q, tight=True)
+    llm_win = win("The LLMs: one prompt, four questions, JSON back", llm_q, tight=True)
+    head = sec_head("Putting it together / the simulation", "Four Lookouts Guard One Shop",
+                    "200 visitors walk up to one online shop. Four lookouts judge each one; plain code turns their "
+                    "answers into defenders.")
+    return head + f"""
+<div class="siege-cols">
+<div class="col siege-col">
+<p class="label">Attackers and their remedies</p>
+{pairs}
+<div class="siege-more sec-step" style="--t:1.8s">{siege_fig("villager")}<p>8 kinds of attack, 72 attackers, 128 harmless visitors: villager and a sale crowd</p></div>
+</div>
+<div class="col siege-col">
+<p class="label">The lookouts</p>
+{lookouts}
+<p class="label siege-gap">What decides the game</p>
+<ol class="siege-rules">{rules}</ol>
+</div>
+<div class="col siege-col">
+<p class="label">What each is asked</p>
+{jev_win}
+{llm_win}
+</div>
+</div>"""
+
+
+def siege_run_body():
+    head = sec_head("Putting it together / the recording", "Who Keeps The King",
+                    "The same 200 visitors, replayed from the recorded answers. Slower or faster with the buttons.")
+    return head + f"""
+<iframe class="siege-frame" src="{SIEGE_URL}" title="The Siege: the recorded round, replayed"></iframe>"""
+
+
+add("siege-setup", "siege", siege_setup_body(),
+    "This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
+    foot_l=SIEGE_NOTE, foot_r="")
+
+add("siege-run", "dark siege", siege_run_body(),
+    "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8770; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
+    foot_l="Needs the siege page running: python serve.py in jev-sec-monitor.", foot_r=SEC_FOOT)
 
 add("demo", "dark", f'''
 <img class="ramp" src="{RAMP}" alt="">
