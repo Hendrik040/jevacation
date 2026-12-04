@@ -2406,7 +2406,8 @@ def sec_watch_map():
     fx = lambda ci: X0 + ci * 2 * (C + G) + ci * 52 + (C + G) + C / 2
     fy = lambda r: Y0 + r * (C + G) + C / 2
     path = f'<polyline class="sw-path" points="{fx(0)},{fy(4)} {fx(0) + 40},{fy(4)} {fx(0) + 40},{fy(1)} {fx(1)},{fy(1)} {fx(1) + 40},{fy(1)} {fx(1) + 40},{fy(5)} {fx(2)},{fy(5)}"/>'
-    return f'<svg class="sw-map" viewBox="0 0 700 420" aria-label="An attack-surface map with three flagged components and one traced exploit path">{heads}{cells}{path}</svg>'
+    return (f'<svg class="sw-map" viewBox="0 0 700 420" aria-label="An attack-surface map with three flagged components and one traced exploit path, with a scan line sweeping across it">{heads}{cells}{path}'
+            f'<g class="sw-scan"><rect x="-46" y="{Y0 - 12}" width="46" height="{7 * (C + G) + 18}"/><line x1="0" y1="{Y0 - 12}" x2="0" y2="{Y0 - 12 + 7 * (C + G) + 18}"/></g></svg>')
 
 
 def sec_watch_stream():

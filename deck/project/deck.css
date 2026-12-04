@@ -956,6 +956,14 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .sw-flag { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 3; }
 .sw-map text.sw-bang { font-family: var(--display); font-size: 26px; font-weight: 700; fill: var(--paper); }
 .sw-path { fill: none; stroke: var(--pink-deep); stroke-width: 4; stroke-dasharray: 10 6; }
+/* The scan line: sweeps the code map left to right, again and again (scan the code). Hidden when motion is
+   reduced and in the stage tray's small copies. */
+.sw-scan { animation: sw-sweep 3s cubic-bezier(.45,0,.55,1) infinite; }
+.sw-scan rect { fill: var(--pink-deep); opacity: 0.18; }
+.sw-scan line { stroke: var(--pink-deep); stroke-width: 5; stroke-linecap: round; }
+@keyframes sw-sweep { 0% { transform: translateX(24px); opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(640px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sw-scan { display: none; } }
+.jv-mini .sw-scan { display: none; }
 .sw-road { stroke: var(--rule); stroke-width: 3; }
 .sw-dot { fill: var(--ink-soft); animation: sw-flow 5s linear infinite; animation-delay: var(--d); }
 @keyframes sw-flow { from { transform: translateX(20px); } to { transform: translateX(680px); } }
