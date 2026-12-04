@@ -443,10 +443,14 @@ PARTS = [  # (name, what it does, where it comes up later in the talk, drawing)
 def parts_bin():
     cells = []
     for n, (name, what, where, draw) in enumerate(PARTS):
-        cells.append(f'<div class="part in" style="--base:{n * 900}ms"><div class="part-head"><span class="chip">{name}</span>'
+        cells.append(f'<div class="part k{n + 1} in" style="--base:{n * 900}ms"><div class="part-head"><span class="chip">{name}</span>'
                      f'<span class="part-where">{where}</span></div>{board(f"part{n}", 528, 120, draw(), name)}'
                      f'<p class="part-what">{what}</p></div>')
-    return f'<div class="parts">{"".join(cells)}</div>'
+    # One part per click (radios pt-1..pt-6, CSS in deck.css under .parts); in voice mode they come in on a timer.
+    n = len(PARTS)
+    radios = "".join(f'<input type="radio" name="pt" id="pt-{i}" class="pt-r p{i}"{" checked" if i == 1 else ""}>' for i in range(1, n + 1))
+    nexts = "".join(f'<label for="pt-{i + 1}" class="pt-next from-{i}" title="Next part"></label>' for i in range(1, n))
+    return f'<div class="parts">{radios}{"".join(cells)}{nexts}</div>'
 
 
 section("The paradigm")
@@ -629,7 +633,7 @@ add("parts", "", f'''
 <h2>The Parts Bin: Six Ways To Wire It</h2>
 </div>
 {parts_bin()}''',
-    "Same picture, smaller: six ways to wire a judgment chip into code. A gate: one yes/no against a threshold. A switch: a Choice picks a route. A sorter: a Score per item, code sorts. A splitter: one fuzzy question becomes small ones, joined with AND and OR. A chain: one answer decides the next question. And fan-out: ask the follow-ups now, read them only if they matter. Pink is always Jev, ink is always your code. Every example that follows is one of these parts; the small text names where each one comes up. Do not explain them all here, name them and move on.",
+    "Same picture, smaller: six ways to wire a judgment chip into code. A gate: one yes/no against a threshold. A switch: a Choice picks a route. A sorter: a Score per item, code sorts. A splitter: one fuzzy question becomes small ones, joined with AND and OR. A chain: one answer decides the next question. And fan-out: ask the follow-ups now, read them only if they matter. Pink is always Jev, ink is always your code. Every example that follows is one of these parts; the small text names where each one comes up. Each part comes in on a click: name it, one line, click. Do not explain them all here.",
     foot_l="Patterns: TypeSafe docs, drawn as parts", foot_r="The paradigm")
 
 add("question", "pink", f'''
@@ -746,6 +750,11 @@ def review_why_pr():
     return (f'<p class="rw-file">thefuck/rules/pip_unknown_command.py</p><div class="rw-code">{lines}</div>')
 
 
+# One problem per click (the .clk click-through, see deck.css).
+RW_RADIOS = "".join(f'<input type="radio" name="clk-review-why" id="clk-review-why-{i}" class="clk-r c{i}"{" checked" if i == 1 else ""}>'
+                    for i in range(1, 4))
+RW_NEXTS = "".join(f'<label for="clk-review-why-{i + 1}" class="clk-next from-{i}" title="Next problem"></label>' for i in range(1, 3))
+
 add("review-why", "", f'''
 <div class="rw">
 <div class="col gap-s">
@@ -754,14 +763,14 @@ add("review-why", "", f'''
 </div>
 <div class="rw-body">
 {win("pull_request #1", review_why_pr(), cls="rw-pr", i=1)}
-<div class="rw-list">
-''' + "".join(f'<div class="rule-label rw-item"><p class="label">{n}. {t}</p><p class="claim">{c}</p>'
+<div class="rw-list clk">
+''' + RW_RADIOS + "".join(f'<div class="rule-label rw-item cs-{n}"><p class="label">{n}. {t}</p><p class="claim">{c}</p>'
               f'</div>'
-              for n, (t, c) in enumerate(REVIEW_WHY, 1)) + '''
+              for n, (t, c) in enumerate(REVIEW_WHY, 1)) + RW_NEXTS + '''
 </div>
 </div>
 </div>''',
-    "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
+    "Why a code-review agent for this talk? Because one review is a chain of small decisions, and today each of them is either expensive or a brittle rule. On the left, one real finding: the reviewer flags that the pattern only matches lowercase letters, so the rule crashes on command names with capitals, digits or dashes. To get there cheaply, three things have to go right; click through them. One, model routing: every pull request gets the most expensive model, even a one-line fix. Two, retrieval: similarity alone found only 32 of 59 useful past corrections. Three, context: name matching pulled 675 look-alike snippets into one review and buried the bug. Hold that thought: the next slide shows where each of these sits in the agent, and that is where Jev comes in. [If asked: the finding on the left is thefuck#1 from the BugsInPy benchmark; the 675 and the 32 of 59 come from the benchmark runs on 26 and 27 November.]",
     foot_l="Sources: BugsInPy benchmark runs, 26-27 Nov 2026", foot_r="Code review")
 
 
@@ -1830,7 +1839,7 @@ add("harness", "", f'''
 </div>
 {harness_map()}
 </div>''',
-    "Before we follow one pull request through it, the agent itself, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
+    "Before we follow one pull request through it, the agent itself, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node and a window opens with the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
     foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Code review")
 
 
@@ -2204,7 +2213,7 @@ def rag_flow():
             + "".join(f'<circle class="rf-hit" cx="{x:.1f}" cy="{y:.1f}" r="7"/>' for x, y in hits2d)
             + f'<circle class="rf-q" cx="{qx:.1f}" cy="{qy:.1f}" r="11"/><circle class="rf-near" cx="{qx:.1f}" cy="{qy:.1f}" r="58"/>'
             f'<text class="ct-lab" x="{cx - 150}" y="62">vector store &middot; 177 learnings</text>'
-            f'<text class="rf-lab s" x="{qx + 64:.0f}" y="{qy - 40:.0f}">cosine &ge; 0.60</text>')
+            f'<text class="rf-lab s rf-nl" x="{qx:.0f}" y="{qy + 82:.0f}">cosine &ge; 0.60</text>')
     # 2 / the hits come out as cards; 3 / Jev's four answers on each
     KX, KW, KH, KY = 680, 410, 76, 70
     cards, answers, lines_out = "", "", ""

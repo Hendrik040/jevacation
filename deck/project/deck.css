@@ -238,6 +238,23 @@ section.dark .arrow { color: var(--paper); }
 .parts { display: grid; grid-template-columns: repeat(3, 528px); justify-content: space-between; row-gap: 40px; }
 .part { display: flex; flex-direction: column; gap: 14px; }
 .part.in { animation-delay: var(--base, 0ms); } /* the parts come in one after the other, each wiring itself up */
+/* Off voice, one part per click: radios pt-1..pt-6, a full-grid label steps to the next. A part not yet
+   shown has no animation, so it wires itself up when it appears; parts already shown stay as they are. */
+.parts { position: relative; }
+.parts input.pt-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.parts .pt-next { display: none; position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+body:not([data-voice="on"]) .parts:has(.p1:checked) .from-1, body:not([data-voice="on"]) .parts:has(.p2:checked) .from-2, body:not([data-voice="on"]) .parts:has(.p3:checked) .from-3, body:not([data-voice="on"]) .parts:has(.p4:checked) .from-4, body:not([data-voice="on"]) .parts:has(.p5:checked) .from-5 { display: block; }
+body:not([data-voice="on"]) .parts .part { --base: 0ms !important; }
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k2),
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k3, body:not([data-voice="on"]) .parts:has(.p2:checked) .k3),
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k4, body:not([data-voice="on"]) .parts:has(.p2:checked) .k4, body:not([data-voice="on"]) .parts:has(.p3:checked) .k4),
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k5, body:not([data-voice="on"]) .parts:has(.p2:checked) .k5, body:not([data-voice="on"]) .parts:has(.p3:checked) .k5, body:not([data-voice="on"]) .parts:has(.p4:checked) .k5),
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k6, body:not([data-voice="on"]) .parts:has(.p2:checked) .k6, body:not([data-voice="on"]) .parts:has(.p3:checked) .k6, body:not([data-voice="on"]) .parts:has(.p4:checked) .k6, body:not([data-voice="on"]) .parts:has(.p5:checked) .k6) { visibility: hidden; }
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k2), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k2) .in,
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k3, body:not([data-voice="on"]) .parts:has(.p2:checked) .k3), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k3, body:not([data-voice="on"]) .parts:has(.p2:checked) .k3) .in,
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k4, body:not([data-voice="on"]) .parts:has(.p2:checked) .k4, body:not([data-voice="on"]) .parts:has(.p3:checked) .k4), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k4, body:not([data-voice="on"]) .parts:has(.p2:checked) .k4, body:not([data-voice="on"]) .parts:has(.p3:checked) .k4) .in,
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k5, body:not([data-voice="on"]) .parts:has(.p2:checked) .k5, body:not([data-voice="on"]) .parts:has(.p3:checked) .k5, body:not([data-voice="on"]) .parts:has(.p4:checked) .k5), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k5, body:not([data-voice="on"]) .parts:has(.p2:checked) .k5, body:not([data-voice="on"]) .parts:has(.p3:checked) .k5, body:not([data-voice="on"]) .parts:has(.p4:checked) .k5) .in,
+:is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k6, body:not([data-voice="on"]) .parts:has(.p2:checked) .k6, body:not([data-voice="on"]) .parts:has(.p3:checked) .k6, body:not([data-voice="on"]) .parts:has(.p4:checked) .k6, body:not([data-voice="on"]) .parts:has(.p5:checked) .k6), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k6, body:not([data-voice="on"]) .parts:has(.p2:checked) .k6, body:not([data-voice="on"]) .parts:has(.p3:checked) .k6, body:not([data-voice="on"]) .parts:has(.p4:checked) .k6, body:not([data-voice="on"]) .parts:has(.p5:checked) .k6) .in { animation: none; }
 .what-stats .num { font-size: 96px; white-space: nowrap; }
 .part-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .part-where { font-family: var(--mono); font-size: 18px; color: var(--ink-soft); text-align: right; }
@@ -527,6 +544,8 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rf-near { fill: none; stroke: var(--pink-deep); stroke-width: 2.5; stroke-dasharray: 6 5; }
 .ct text.rf-lab { font-family: var(--body); font-size: 22px; font-weight: 600; }
 .ct text.rf-lab.s { font-family: var(--mono); font-size: 16px; font-weight: 400; fill: var(--ink-soft); }
+/* The search radius's label sits under the ring, clear of the cards, with a paper edge so dots do not run into it. */
+.ct text.rf-lab.rf-nl { text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 6px; fill: var(--ink); }
 .rf-qr { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .rf-qk { fill: var(--ink); }
 .ct text.rf-qn { font-family: var(--mono); font-size: 22px; font-weight: 600; fill: var(--paper); }
@@ -816,6 +835,8 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .hm-side { display: flex; flex-direction: column; gap: 40px; align-self: stretch; justify-content: center; }
 .hm-side h2 { font-size: 64px; line-height: 1.02; }
 .hm-win .win-body { min-height: 360px; }
+/* The window is not there until a node is picked; it keeps its place, so nothing moves when it appears. */
+.hm:not(:has(.hm-node input:checked)) .hm-win { visibility: hidden; animation: none; }
 .hm-map { position: relative; width: 792px; height: 792px; }
 .hm-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hm-rings circle { fill: none; stroke: var(--ink); stroke-width: 2; }

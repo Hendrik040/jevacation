@@ -169,12 +169,14 @@
         "flow",
         "code",
         "split",
+        "bench-grid",
         "triage-map",
         "scale",
         "rag-how",
         "rag-questions",
         "rag-results",
         "rag-noise",
+        "results-cos",
         "ctx-how",
         "ctx-window",
         "ctx-shrink",
@@ -190,14 +192,14 @@
         "fanout-live",
         "patterns",
         "sec-middle",
+        "siege-setup",
         "demo",
         "framing",
+        "framing-split",
         "measure",
         "coderabbit",
         "review-context",
-        "learnings",
-        "siege-setup",
-        "framing-split"
+        "learnings"
       ]
     },
     {
