@@ -836,39 +836,43 @@ RESULTS = [
     ("s", "Sonnet 5.5", "dia", 35, 0.500, 5.60, 35),
     ("o", "Opus 5.5", "sq", 42, 0.447, 16.33, 42),
     ("t", "Jev triage", "tri", 42, 0.455, 14.15, 42),
+    # With Jev-judged learnings (rag-smoke-test-full bugsinpy_bench/results/stack_metrics_all100.json)
+    ("O", "Opus + learnings", "sq lr", 51, 0.483, 16.16, 51),
+    ("T", "Triage + learnings", "tri lr", 48, 0.469, 14.29, 48),
 ]
 # label side per view, so Haiku and Sonnet do not collide where they share a point
-RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l")}
+RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l")}
 
 
-def results_chart(keys="hsot"):
+def results_chart(keys="hsot", span=16, gap=True):
     """The chart with the setups in `keys`; the "13% cheaper" bracket only when Jev triage is on it."""
     pts = []
     for k, name, shape, rec, prec, cost, bugs in RESULTS:
         if k not in keys:
             continue
-        x1, y1 = (rec - 30) / 16 * 100, (prec - 0.40) / 0.16 * 100
-        x2, y2 = cost / 20 * 100, (bugs - 30) / 16 * 100
+        x1, y1 = (rec - 30) / span * 100, (prec - 0.40) / 0.16 * 100
+        x2, y2 = cost / 20 * 100, (bugs - 30) / span * 100
         s1, s2 = RESULTS_SIDE[k]
         pts.append(f'<div class="rs-pt rs-{k}" style="--x1:{x1:.2f}%;--y1:{y1:.2f}%;--x2:{x2:.2f}%;--y2:{y2:.2f}%">'
                    f'<span class="rs-m {shape}"></span>'
                    f'<span class="rs-l v1 {s1}"><b>{name}</b>{rec}% &middot; {prec:.2f}</span>'
                    f'<span class="rs-l v2 {s2}"><b>{name}</b>{bugs} bugs &middot; ${cost:.2f}</span></div>')
-    ticks_x1 = "".join(f'<span style="left:{i * 25}%">{30 + 4 * i}%</span>' for i in range(5))
+    step = span // 4
+    ticks_x1 = "".join(f'<span style="left:{i * 25}%">{30 + step * i}%</span>' for i in range(5))
     ticks_x2 = "".join(f'<span style="left:{i * 25}%">${5 * i}</span>' for i in range(5))
     ticks_y1 = "".join(f'<span style="bottom:{i * 25}%">{0.40 + 0.04 * i:.2f}</span>' for i in range(5))
-    ticks_y2 = "".join(f'<span style="bottom:{i * 25}%">{30 + 4 * i}</span>' for i in range(5))
+    ticks_y2 = "".join(f'<span style="bottom:{i * 25}%">{30 + step * i}</span>' for i in range(5))
     grid = "".join(f'<i class="gx" style="left:{i * 25}%"></i><i class="gy" style="bottom:{i * 25}%"></i>' for i in range(5))
     return (f'<div class="rs-plot">{grid}'
             f'<div class="rs-ticks x v1">{ticks_x1}</div><div class="rs-ticks x v2">{ticks_x2}</div>'
             f'<div class="rs-ticks y v1">{ticks_y1}</div><div class="rs-ticks y v2">{ticks_y2}</div>'
             f'<p class="rs-ax x v1">Recall: known bugs found (of 100)</p><p class="rs-ax x v2">Review cost for 100 bugs</p>'
             f'<p class="rs-ax y v1">Share of findings that are the known bug</p><p class="rs-ax y v2">Bugs found (of 100)</p>'
-            + (f'<div class="rs-gap v2"><span>13% cheaper</span></div>' if "t" in keys else "")
+            + (f'<div class="rs-gap v2"><span>13% cheaper</span></div>' if "t" in keys and gap else "")
             + "".join(pts) + '</div>')
 
 
-def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1):
+def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1, span=16, gap=True):
     """The results chart as a slide. Its radio group is named after the slide: on the stage every
     slide shares one page, and two slides with one group name would switch each other."""
     tabs = "".join(f'<label class="rs-tab"><input type="radio" name="rs-{sid}" class="v-{n}"{" checked" if n == start else ""}>'
@@ -885,7 +889,7 @@ def results_slide(sid, keys, label, title, cap1, cap2, notes, start=1):
 </div>
 <p class="rs-cap v1">{cap1}</p>
 <p class="rs-cap v2">{cap2}</p>
-{results_chart(keys)}
+{results_chart(keys, span, gap)}
 </div>''', notes, foot_l="Source: BugsInPy, 100 bugs, one run per setup, 27 Nov 2026", foot_r="Code review")
 
 
@@ -1803,6 +1807,62 @@ add("rag-results", "", f'''
     foot_l="Source: BugsInPy, 100 bugs, one run per setup, 26-27 Nov 2026", foot_r="Code review")
 
 
+# What similarity alone lets in. Learnings that reach the prompt over 100 bugs at floor 0.6, top 5:
+# rag-smoke-test learnings_eval/bugsinpy/results/retrieval_2026-11-27T000133Z.md (12/18 suppressions
+# and 16 injections for cosine only, none with Jev; 2.99 against 1.57 noisy learnings per bug, split
+# into near misses 50/46 and other bugs' learnings plus off-topic 221/111). The cookiecutter#4 story:
+# the retrieval record ranks L014 ("we log an error and return early on purpose", cosine 0.657) first by
+# similarity, tied; Sonnet 5.5 with cosine-only learnings filed no findings (sweep
+# 2026-11-27_cos_sonnet55_high_pilot30, run 704), and found the bug without learnings and with Jev's.
+# Sonnet bug sets: stack_compare_all100.json and the cos sweeps (8 lost, 8 gained against no learnings).
+RN_BARS = [("&ldquo;don&rsquo;t flag this&rdquo; notes", 12, 0), ("prompt injections", 16, 0),
+           ("near misses", 50, 46), ("other bugs&rsquo; and off-topic", 221, 111)]
+RN_STORY = [("no learnings", "Sonnet finds the bug", True),
+            ("similarity only", "&ldquo;We return early on purpose&rdquo; comes first. Sonnet files no findings.", False),
+            ("Jev-judged", "Jev drops that note (quiet 0.96). Sonnet finds the bug.", True)]
+
+
+def rag_noise():
+    top = 230
+    bars = "".join(
+        f'<div class="rn-g"><p class="rn-n">{n}</p><div class="rn-bars">'
+        f'<div class="rn-b sim" style="--w:{a / top * 100:.1f}%;--t:{0.3 + 0.3 * i:.1f}s"><span><b>{a}</b></span></div>'
+        f'<div class="rn-b jev" style="--w:{max(b, 0.4) / top * 100:.1f}%;--t:{0.45 + 0.3 * i:.1f}s"><span><b>{b}</b></span></div></div></div>'
+        for i, (n, a, b) in enumerate(RN_BARS))
+    story = "".join(f'<div class="rn-s {"ok" if ok else "bad"}"><span class="chip">{k}</span><p>{t}</p><b>{"&check;" if ok else "&times;"}</b></div>'
+                    for k, t, ok in RN_STORY)
+    return f'''<div class="rn">
+<div class="rn-left"><p class="n">wrong learnings that reach the prompt, 100 bugs</p>
+<div class="rr-legend"><span><i class="sim"></i>similarity only</span><span><i class="jev"></i>Jev-judged</span></div>
+{bars}</div>
+<div class="rn-right"><p class="n">one bug: cookiecutter#4, Sonnet 5.5</p>{story}
+<p class="rn-sum">Across 100 bugs, similarity-only learnings cost Sonnet <b>8 bugs</b> it found without them, and it found 8 others: <b>35 &rarr; 35</b>, for <b>$5.60 &rarr; $7.71</b>.</p></div>
+</div>'''
+
+
+add("rag-noise", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">What it bought / the wrong learnings</p>
+<h2>Similarity Alone Lets The Wrong Notes In</h2>
+</div>
+<p class="lede">A note that looks relevant can tell the reviewer to look away. Similarity cannot tell; Jev can.</p>
+</div>
+{win("learnings.noise", rag_noise(), cls="rr", i=1, tight=True)}''',
+    "Why similarity alone is not enough. On the left, the wrong learnings that reach the prompt across 100 bugs. Similarity alone lets in 12 'don't flag this' notes and 16 prompt injections; with Jev, none. It also halves the rest, other bugs' learnings and off-topic ones, 221 down to 111. On the right, what that does to one review. cookiecutter#4: without learnings Sonnet finds the bug. With similarity only, the note that says 'we log an error and return early on purpose' is the most similar one, so it comes first, and Sonnet files no findings at all. With Jev, that note is dropped at 0.96 on the stay-quiet question, and Sonnet finds the bug again. Across all 100 bugs, similarity-only learnings cost Sonnet 8 bugs it found without them; it found 8 others, so it stays at 35, and pays 7.71 instead of 5.60. [Caveats if asked: we cannot prove the note caused the miss in that one run, only that it was first in the prompt and the review came back empty. One run per setup, noise of about two bugs. The learnings were written by Claude for this test.]",
+    foot_l="Source: BugsInPy retrieval eval and review runs, 100 bugs, 27 Nov 2026", foot_r="Code review")
+
+
+# The results chart again, now with learnings: the four setups of the results slides plus Opus and
+# Jev triage with Jev-judged learnings. Recall axis 30 to 54.
+results_slide(
+    "results-rag", "hsotOT", "Back to the results / with learnings", "With Learnings: More Bugs, Same Cost",
+    "Learnings raise recall: Opus 42 &rarr; 51 of 100, triage 42 &rarr; 48. The share of findings on the known bug goes up too.",
+    "At about the same cost: Opus $16.33 &rarr; $16.16, triage $14.15 &rarr; $14.29. Triage with learnings finds 48 for less than Opus alone finds 42.",
+    "Back to the chart from the triage slides, now with learnings. First view, precision against recall: Opus with Jev-judged learnings finds 51 of 100 known bugs instead of 42, and Jev triage with learnings 48 instead of 42. The share of findings that are the known bug goes up as well, from 0.45 to 0.48 for Opus. Second view, bugs against cost: the learnings points move straight up. Opus costs 16.16 instead of 16.33, triage 14.29 instead of 14.15. So triage plus learnings finds 48 bugs for less than Opus alone paid for 42. [Caveats if asked: one run per setup, noise about two bugs; the learnings were written by Claude for this test, so this is a best case. Precision is the share of findings that match the one known bug per PR.]",
+    span=24, gap=False)
+
+
 # ---------------------------------------------------------------- the context builder, how and results
 # PR #33 (branch claude/jev-impact-selection, not on main): shared/odis.py, impact.py, impact_select.py.
 # thefuck#7: name matching found 675 candidates, 449,092 characters of context for a ~2,000-character
@@ -1889,6 +1949,40 @@ add("ctx-window", "", f'''
     foot_l="Source: BugsInPy, thefuck#7, 26-27 Nov 2026", foot_r="Code review")
 
 
+# The question and its effect in one picture: name matching fills the prompt (left), Jev's one question
+# per candidate (middle, the four real answers of 26 Nov 2026), and the prompt shrinking on the right to
+# what is kept, on the same scale. Sizes as on ctx-window: instructions 6,011, diff ~2,000, related code
+# 447,092 before and 5,031 after (thefuck#7). The question is impact_select.QUESTION, shortened.
+radios, nexts = clicks("ctx-shrink", 3)
+_tot = CW_INSTR + CW_BEFORE
+_h = lambda n: f"{n / _tot * 100:.3f}%"
+CS_BODY = (radios + f'''<div class="cs">
+<div class="cs-colwrap cs-1"><p class="n">1 / name matching builds it</p>
+<div class="cs-col"><span class="cw-s i" style="--h:{_h(CW_INSTR)}"></span><span class="cw-s d" style="--h:{_h(CW_DIFF)}"></span><span class="cw-s r" style="--h:{_h(CW_BEFORE - CW_DIFF)}"></span></div>
+<p class="cs-num">455,103 <small>chars</small></p><p class="cs-sub">675 look-alike snippets</p></div>
+<div class="cs-q cs-2"><p class="n">2 / Jev asks, once per snippet</p>
+<p class="cs-ask">&ldquo;Is this the actual definition or call site the change refers to, so a reviewer needs it?&rdquo;</p>
+<div class="cs-ans">''' + "".join(
+    f'<p><span>{n}</span><b class="{"hot" if p >= 0.5 else ""}">{p:.2f}</b><i>{t}</i></p>' for n, p, t in CX_CANDS) + f'''</div>
+<p class="cs-rule">&ge; 0.5 full code &middot; &ge; 0.2 one line &middot; else counted</p></div>
+<div class="cs-colwrap cs-3"><p class="n">3 / what is left</p>
+<div class="cs-col"><span class="cw-s i" style="--h:{_h(CW_INSTR)}"></span><span class="cw-s d" style="--h:{_h(CW_DIFF)}"></span><span class="cw-s r shrink" style="--h:{_h(CW_AFTER - CW_DIFF)};--from:{_h(CW_BEFORE - CW_DIFF)}"></span></div>
+<p class="cs-num hot">13,042 <small>chars</small></p><p class="cs-sub">35 times less, same scale</p></div>
+</div>''' + nexts)
+
+add("ctx-shrink", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / one question, a smaller prompt</p>
+<h2>Jev Asks, The Context Shrinks</h2>
+</div>
+<p class="lede">One yes/no per snippet decides what stays in the reviewer&rsquo;s prompt.</p>
+</div>
+{win("context.shrink", CS_BODY, cls="clk", i=1, tight=True)}''',
+    "The whole idea in one picture. Click. On the left, the prompt as name matching built it for thefuck#7: 675 look-alike snippets, 455,103 characters, almost all of it grey related code. Click. In the middle, the one question Jev answers for every snippet: is this the actual definition or call site the change refers to, so the reviewer needs it? Four real answers: 0.90 and 0.77 stay as full code, 0.28 becomes one signature line, 0.03 is only counted in a note. Click. On the right, the same prompt after those answers, on the same scale: the grey shrinks away and 13,042 characters are left, 35 times less. [If asked: the four answers are real requests of 26 November; tool definitions and the model's own turns are not counted.]",
+    foot_l="Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026", foot_r="Code review")
+
+
 # The benchmark of 27 Nov 2026 (branch bench/impact-selection-exp: bench_impact/RESULTS.md,
 # impact_scores.json, plots/context_tokens.json and the suite.md files of the after arm). Only 16 of the
 # 100 bugs get a different context; the other 84 are byte-identical. Tokens are characters / 4.
@@ -1947,9 +2041,12 @@ move_after("triage", "results-jev")
 move_after("scale", "rag-how")
 move_after("rag-how", "rag-questions")
 move_after("rag-questions", "rag-results")
-move_after("rag-results", "ctx-how")
+move_after("rag-results", "rag-noise")
+move_after("rag-noise", "results-rag")
+move_after("results-rag", "ctx-how")
 move_after("ctx-how", "ctx-window")
-move_after("ctx-window", "ctx-results")
+move_after("ctx-window", "ctx-shrink")
+move_after("ctx-shrink", "ctx-results")
 
 # ---------------------------------------------------------------- write
 os.makedirs(SL, exist_ok=True)

@@ -447,6 +447,48 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rq-ax { position: absolute; margin: 0; font-size: 15px; }
 .rq-ax.x { left: 50%; bottom: -46px; transform: translateX(-50%); }
 .rq-ax.y { left: -58px; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); white-space: nowrap; }
+/* What similarity alone lets in: paired bars on the left, one bug's story on the right. */
+.rn { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; }
+.rn .n { margin: 0 0 6px; font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.rn-left { display: flex; flex-direction: column; gap: 24px; }
+.rn-g { display: grid; grid-template-columns: 230px 1fr; gap: 14px; align-items: center; }
+.rn-n { margin: 0; font-size: 22px; line-height: 1.2; }
+.rn-bars { display: flex; flex-direction: column; gap: 2px; margin-right: 50px; }
+.rn-b { position: relative; height: 34px; width: var(--w); border-radius: 0 4px 4px 0; transform-origin: left; animation: walk-grow 700ms ease-out both; animation-delay: var(--t); }
+.rn-b.sim { background: var(--ink-soft); }
+.rn-b.jev { background: var(--pink-deep); }
+.rn-b span { position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 22px; }
+.rn-right { display: flex; flex-direction: column; gap: 20px; }
+.rn-s { display: grid; grid-template-columns: 220px 1fr 30px; gap: 14px; align-items: center; border-top: 2px solid var(--ink); padding-top: 10px; }
+.rn-s p { margin: 0; font-size: 23px; line-height: 1.3; }
+.rn-s > b { font-size: 28px; text-align: center; }
+.rn-s.ok > b { color: #2F7A45; }
+.rn-s.bad { border-top-color: var(--pink-deep); }
+.rn-s.bad > b { color: var(--pink-deep); }
+.rn-sum { margin: 8px 0 0; font-size: 22px; line-height: 1.35; color: var(--ink-soft); }
+.rn-sum b { color: var(--ink); }
+/* Results with learnings: the learnings points are pink squares and ink triangles. */
+.rs-m.sq.lr { background: var(--pink-deep); }
+.rs-m.tri.lr { border-bottom-color: var(--ink); }
+/* Jev asks, the context shrinks: the full prompt, the question with four answers, the prompt that is left. */
+.cs { display: grid; grid-template-columns: 300px 1fr 300px; gap: 48px; height: 540px; }
+.cs .n { margin: 0; font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.cs-colwrap { display: flex; flex-direction: column; align-items: center; gap: 10px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.cs-col { position: relative; flex: 1; width: 130px; border: 2px dashed var(--rule); display: flex; flex-direction: column-reverse; }
+.cs-num { margin: 0; font-family: var(--body); font-size: 40px; font-weight: 600; line-height: 1; }
+.cs-num small { font-size: 18px; font-weight: 400; color: var(--ink-soft); }
+.cs-num.hot { color: var(--pink-deep); }
+.cs-sub { margin: 0; font-size: 18px; color: var(--ink-soft); }
+.cs-s.shrink, .cw-s.r.shrink { animation: cs-shrink 1600ms 400ms ease-in-out both; transform-origin: bottom; }
+@keyframes cs-shrink { from { height: var(--from); } to { height: var(--h); } }
+.cs-q { display: flex; flex-direction: column; gap: 16px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.cs-ask { margin: 0; font-family: var(--body); font-size: 28px; font-weight: 500; line-height: 1.2; }
+.cs-ans { display: flex; flex-direction: column; gap: 8px; font-family: var(--mono); font-size: 20px; }
+.cs-ans p { margin: 0; font-size: 20px; line-height: 1.3; display: grid; grid-template-columns: 1fr 64px 210px; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.cs-ans b { text-align: right; }
+.cs-ans b.hot { background: var(--pink); padding: 0 4px; }
+.cs-ans i { font-style: normal; color: var(--ink-soft); }
+.cs-rule { margin: 0; font-family: var(--mono); font-size: 17px; color: var(--ink-soft); }
 .rr-ax { position: absolute; left: 166px; right: 170px; bottom: 0; margin: 0; text-align: center; font-family: var(--mono); font-size: 15px; }
 .walk .stage-col { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--ink); padding-top: 10px; min-width: 0; }
 .walk .n { font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
@@ -483,7 +525,7 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 @keyframes walk-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes walk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes walk-pick { from { background: var(--paper); border-color: var(--rule); box-shadow: none; } to { background: var(--pink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } }
-@media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill, .wm-dot, .rq-dot, .cw-s, .rr-b, .clk :is(.cs-1, .cs-2, .cs-3, .cs-4, .cs-5) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill, .wm-dot, .rn-b, .rq-dot, .cw-s, .rr-b, .clk :is(.cs-1, .cs-2, .cs-3, .cs-4, .cs-5) { animation: none; } }
 
 /* pipeline: one pull request from link to review (tools/build_slides.py: pipeline). The six tiles are
    radio buttons, so clicking through needs no script, and showing a panel replays its entrance. The
@@ -522,7 +564,7 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .pl-in { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 @media (prefers-reduced-motion: reduce) { .pl-in { animation: none; } }
 .jv-mini .pl-in { animation: none !important; }
-.jv-mini .wm-dot, .jv-mini .rq-dot, .jv-mini .cw-s, .jv-mini .rr-b, .jv-mini .clk :is(.cs-1, .cs-2, .cs-3, .cs-4, .cs-5) { animation: none !important; }
+.jv-mini .wm-dot, .jv-mini .rn-b, .jv-mini .rq-dot, .jv-mini .cw-s, .jv-mini .rr-b, .jv-mini .clk :is(.cs-1, .cs-2, .cs-3, .cs-4, .cs-5) { animation: none !important; }
 
 /* money: opens on "Why Jev" alone, large; a click anywhere on the slide brings in the title and the chart
    (a checkbox, so no script). The stage tray's small copies show the whole slide. */

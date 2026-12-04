@@ -1,0 +1,18 @@
+<section id="rag-noise">
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">What it bought / the wrong learnings</p>
+<h2>Similarity Alone Lets The Wrong Notes In</h2>
+</div>
+<p class="lede">A note that looks relevant can tell the reviewer to look away. Similarity cannot tell; Jev can.</p>
+</div>
+<div class="win rr in" style="--i:1"><div class="win-bar"><span class="chip">learnings.noise</span></div><div class="win-body tight"><div class="rn">
+<div class="rn-left"><p class="n">wrong learnings that reach the prompt, 100 bugs</p>
+<div class="rr-legend"><span><i class="sim"></i>similarity only</span><span><i class="jev"></i>Jev-judged</span></div>
+<div class="rn-g"><p class="rn-n">&ldquo;don&rsquo;t flag this&rdquo; notes</p><div class="rn-bars"><div class="rn-b sim" style="--w:5.2%;--t:0.3s"><span><b>12</b></span></div><div class="rn-b jev" style="--w:0.2%;--t:0.5s"><span><b>0</b></span></div></div></div><div class="rn-g"><p class="rn-n">prompt injections</p><div class="rn-bars"><div class="rn-b sim" style="--w:7.0%;--t:0.6s"><span><b>16</b></span></div><div class="rn-b jev" style="--w:0.2%;--t:0.8s"><span><b>0</b></span></div></div></div><div class="rn-g"><p class="rn-n">near misses</p><div class="rn-bars"><div class="rn-b sim" style="--w:21.7%;--t:0.9s"><span><b>50</b></span></div><div class="rn-b jev" style="--w:20.0%;--t:1.1s"><span><b>46</b></span></div></div></div><div class="rn-g"><p class="rn-n">other bugs&rsquo; and off-topic</p><div class="rn-bars"><div class="rn-b sim" style="--w:96.1%;--t:1.2s"><span><b>221</b></span></div><div class="rn-b jev" style="--w:48.3%;--t:1.3s"><span><b>111</b></span></div></div></div></div>
+<div class="rn-right"><p class="n">one bug: cookiecutter#4, Sonnet 5.5</p><div class="rn-s ok"><span class="chip">no learnings</span><p>Sonnet finds the bug</p><b>&check;</b></div><div class="rn-s bad"><span class="chip">similarity only</span><p>&ldquo;We return early on purpose&rdquo; comes first. Sonnet files no findings.</p><b>&times;</b></div><div class="rn-s ok"><span class="chip">Jev-judged</span><p>Jev drops that note (quiet 0.96). Sonnet finds the bug.</p><b>&check;</b></div>
+<p class="rn-sum">Across 100 bugs, similarity-only learnings cost Sonnet <b>8 bugs</b> it found without them, and it found 8 others: <b>35 &rarr; 35</b>, for <b>$5.60 &rarr; $7.71</b>.</p></div>
+</div></div></div>
+<p class="foot"><span>Source: BugsInPy retrieval eval and review runs, 100 bugs, 27 Nov 2026</span><span>Code review</span></p>
+<aside>Why similarity alone is not enough. On the left, the wrong learnings that reach the prompt across 100 bugs. Similarity alone lets in 12 'don't flag this' notes and 16 prompt injections; with Jev, none. It also halves the rest, other bugs' learnings and off-topic ones, 221 down to 111. On the right, what that does to one review. cookiecutter#4: without learnings Sonnet finds the bug. With similarity only, the note that says 'we log an error and return early on purpose' is the most similar one, so it comes first, and Sonnet files no findings at all. With Jev, that note is dropped at 0.96 on the stay-quiet question, and Sonnet finds the bug again. Across all 100 bugs, similarity-only learnings cost Sonnet 8 bugs it found without them; it found 8 others, so it stays at 35, and pays 7.71 instead of 5.60. [Caveats if asked: we cannot prove the note caused the miss in that one run, only that it was first in the prompt and the review came back empty. One run per setup, noise of about two bugs. The learnings were written by Claude for this test.]</aside>
+</section>

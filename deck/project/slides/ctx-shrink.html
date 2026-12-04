@@ -1,0 +1,23 @@
+<section id="ctx-shrink">
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we did it / one question, a smaller prompt</p>
+<h2>Jev Asks, The Context Shrinks</h2>
+</div>
+<p class="lede">One yes/no per snippet decides what stays in the reviewer&rsquo;s prompt.</p>
+</div>
+<div class="win clk in" style="--i:1"><div class="win-bar"><span class="chip">context.shrink</span></div><div class="win-body tight"><input type="radio" name="clk-ctx-shrink" id="clk-ctx-shrink-1" class="clk-r c1" checked><input type="radio" name="clk-ctx-shrink" id="clk-ctx-shrink-2" class="clk-r c2"><input type="radio" name="clk-ctx-shrink" id="clk-ctx-shrink-3" class="clk-r c3"><div class="cs">
+<div class="cs-colwrap cs-1"><p class="n">1 / name matching builds it</p>
+<div class="cs-col"><span class="cw-s i" style="--h:1.321%"></span><span class="cw-s d" style="--h:0.439%"></span><span class="cw-s r" style="--h:98.240%"></span></div>
+<p class="cs-num">455,103 <small>chars</small></p><p class="cs-sub">675 look-alike snippets</p></div>
+<div class="cs-q cs-2"><p class="n">2 / Jev asks, once per snippet</p>
+<p class="cs-ask">&ldquo;Is this the actual definition or call site the change refers to, so a reviewer needs it?&rdquo;</p>
+<div class="cs-ans"><p><span>php_s.py: match</span><b class="hot">0.90</b><i>full code</i></p><p><span>utils.py: replace_argument</span><b class="hot">0.77</b><i>full code</i></p><p><span>types.py: Command</span><b class="">0.28</b><i>one signature line</i></p><p><span>git_push.py: match</span><b class="">0.03</b><i>counted in a note</i></p></div>
+<p class="cs-rule">&ge; 0.5 full code &middot; &ge; 0.2 one line &middot; else counted</p></div>
+<div class="cs-colwrap cs-3"><p class="n">3 / what is left</p>
+<div class="cs-col"><span class="cw-s i" style="--h:1.321%"></span><span class="cw-s d" style="--h:0.439%"></span><span class="cw-s r shrink" style="--h:1.105%;--from:98.240%"></span></div>
+<p class="cs-num hot">13,042 <small>chars</small></p><p class="cs-sub">35 times less, same scale</p></div>
+</div><label for="clk-ctx-shrink-2" class="clk-next from-1" title="Next step"></label><label for="clk-ctx-shrink-3" class="clk-next from-2" title="Next step"></label></div></div>
+<p class="foot"><span>Source: BugsInPy, thefuck#7, Jev requests 26 Nov 2026</span><span>Code review</span></p>
+<aside>The whole idea in one picture. Click. On the left, the prompt as name matching built it for thefuck#7: 675 look-alike snippets, 455,103 characters, almost all of it grey related code. Click. In the middle, the one question Jev answers for every snippet: is this the actual definition or call site the change refers to, so the reviewer needs it? Four real answers: 0.90 and 0.77 stay as full code, 0.28 becomes one signature line, 0.03 is only counted in a note. Click. On the right, the same prompt after those answers, on the same scale: the grey shrinks away and 13,042 characters are left, 35 times less. [If asked: the four answers are real requests of 26 November; tool definitions and the model's own turns are not counted.]</aside>
+</section>

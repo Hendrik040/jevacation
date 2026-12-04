@@ -510,7 +510,7 @@
       ]
     },
     "rag-how": {
-      "topic": "past maintainer corrections found by vector search, then four typed Jev questions decide what enters the prompt",
+      "topic": "past corrections: vector search finds similar learnings, Jev judges each, code keeps five for the prompt",
       "points": [
         {
           "id": "rag-how.similarity",
@@ -546,7 +546,7 @@
       ]
     },
     "rag-results": {
-      "topic": "what judged learnings bought: bugs found with no learnings, similarity only, and Jev-judged",
+      "topic": "three memory setups per reviewer: none, nearest neighbours, judged; Opus climbs from 42 to 51",
       "points": [
         {
           "id": "rag-results.opus",
@@ -558,8 +558,39 @@
         }
       ]
     },
+    "rag-noise": {
+      "topic": "don't-flag-this notes and prompt injections reach the prompt by similarity, and Sonnet files no findings on cookiecutter",
+      "points": [
+        {
+          "id": "rag-noise.leak",
+          "text": "Similarity alone let in 12 don't-flag-this notes and 16 injections, and Jev let in none."
+        },
+        {
+          "id": "rag-noise.story",
+          "text": "On cookiecutter#4 the on-purpose note came first, and Sonnet filed no findings."
+        },
+        {
+          "id": "rag-noise.sonnet",
+          "text": "Across 100 bugs Sonnet stayed at 35 with similarity-only learnings, and paid more.",
+          "must": false
+        }
+      ]
+    },
+    "results-rag": {
+      "topic": "with learnings: Opus finds 51 and triage 48 bugs, about the same cost, more bugs",
+      "points": [
+        {
+          "id": "results-rag.recall",
+          "text": "With learnings Opus finds 51 of 100 instead of 42, and triage 48 instead of 42."
+        },
+        {
+          "id": "results-rag.cost",
+          "text": "The cost stays about the same, so triage with learnings beats Opus alone for less money."
+        }
+      ]
+    },
     "ctx-how": {
-      "topic": "name matching pulled 675 look-alike snippets; one yes/no each decides full code, signature line or count",
+      "topic": "thefuck#7: 675 name-matched functions, tiers of full code, signature line, or counted note",
       "points": [
         {
           "id": "ctx-how.blowup",
@@ -590,6 +621,20 @@
         {
           "id": "ctx-window.zoom",
           "text": "Zoomed in, the diff is now a real share of what the reviewer reads.",
+          "must": false
+        }
+      ]
+    },
+    "ctx-shrink": {
+      "topic": "the definition-or-call-site question shrinks thefuck#7's prompt from 455,103 characters to 13,042",
+      "points": [
+        {
+          "id": "ctx-shrink.ask",
+          "text": "For every snippet Jev answers whether it is the definition or call site the change refers to."
+        },
+        {
+          "id": "ctx-shrink.left",
+          "text": "After those answers 13,042 characters are left, 35 times less.",
           "must": false
         }
       ]

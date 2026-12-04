@@ -277,6 +277,22 @@
       ]
     },
     {
+      "slide": "rag-noise",
+      "say": [
+        "Why similarity alone is not enough.",
+        "It let in 12 don't-flag-this notes and 16 injections; Jev let in none.",
+        "On cookiecutter#4 the on-purpose note came first, and Sonnet filed no findings."
+      ]
+    },
+    {
+      "slide": "results-rag",
+      "say": [
+        "Back to the chart, now with learnings.",
+        "Opus finds 51 instead of 42, triage 48 instead of 42.",
+        "At about the same cost."
+      ]
+    },
+    {
       "slide": "ctx-how",
       "say": [
         "How we did it: the context.",
@@ -291,6 +307,14 @@
         "The same review, as a picture of the prompt, drawn to scale.",
         "Before, related code was 98 percent of it, too big to arrive at all.",
         "After, on the same scale, the prompt is 35 times smaller."
+      ]
+    },
+    {
+      "slide": "ctx-shrink",
+      "say": [
+        "The whole idea in one picture.",
+        "For every snippet, Jev answers whether it is the code the change refers to.",
+        "And the prompt shrinks to 13,042 characters, 35 times less."
       ]
     },
     {
