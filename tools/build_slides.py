@@ -30,6 +30,9 @@ SIEGE_FIGURES = {  # id: (width, height) of the PNG
 }
 for _fig in SIEGE_FIGURES:
     ASSETS[f"/_blob/siege-{_fig}"] = f"assets/siege/{_fig}.png"
+# The logo of the Federal University of Pampa (UNIPAMPA), from its own site's header
+# (unipampa.edu.br/portal/sites/all/themes/unipampa/logo.png), for the siege-paper shout-out.
+ASSETS["/_blob/unipampa-logo"] = "assets/unipampa-logo.png"
 
 slides = []  # (id, html)
 outline = []  # one entry per slide, for deck/slides.json
@@ -1470,55 +1473,62 @@ def siege_run_body():
 
 
 def siege_paper_body():
-    """The paper the siege is built on: Jev-IDS (arXiv:2610.01079v1), its Tables 2 and 4 at one labelled example
-    per category, the same numbers as sec-limit. Its abstract names another model and other ratios that the
-    tables do not support, so the slide quotes the tables only and its foot says so."""
+    """The paper the siege is built on: Jev-IDS (arXiv:2610.01079v1), by Severo, Quincozes and Dias of the
+    Federal University of Pampa (UNIPAMPA), Alegrete, Brazil. Its Tables 2 and 4 at one labelled example per
+    category, the same numbers as sec-limit; the details are in the speaker notes. The flag is drawn, not a logo."""
+    flag = ('<svg class="sp-flag" viewBox="0 0 140 98" aria-label="Flag of Brazil">'
+            '<rect width="140" height="98" fill="#009C3B"/><polygon points="70,10 130,49 70,88 10,49" fill="#FFDF00"/>'
+            '<circle cx="70" cy="49" r="22" fill="#002776"/><path d="M49,44 Q70,38 91,52" stroke="#fff" stroke-width="3.5" fill="none"/></svg>')
     figures = "".join(
-        f'<div class="siege-fig sec-step" style="--t:{t}"><p class="label">{what}</p>'
+        f'<div class="sp-fig sec-step" style="--t:{t}"><p class="label">{what}</p>'
         f'<p class="siege-big">{jev} <span class="siege-vs">vs</span> {gemini}</p><p class="siege-sub">{says}</p></div>'
         for what, jev, gemini, says, t in [
-            ("F1, Jev vs Gemini", "0.856", "0.880", "close", "0.3s"),
+            ("F1, Jev vs Gemini", "0.856", "0.880", "close", "0.4s"),
             ("per decision", "315 ms", "2.42 s", "7.7 times faster", "0.8s"),
-            ("per million decisions", "$74", "$1,651", "22 times cheaper", "1.3s"),
+            ("per million decisions", "$74", "$1,651", "22 times cheaper", "1.2s"),
         ])
-    steps = "".join(f'<li class="sec-step" style="--t:{t}"><b>{head}</b> {text}</li>' for head, text, t in [
-        ("The idea.", "If one decision takes 300 ms and $74 per million, you can afford to judge every request. "
-                      "What happens when the lookout has to keep pace with the traffic?", "1.8s"),
-        ("A siege.", "Every look costs gold, every late answer lets the attacker through; four lookouts "
-                     "(Jev and three LLMs) on our own 200 web requests.", "2.3s"),
-        ("A check on real data.", "300 requests from the public CSIC 2010 set. Jev raised the alarm on 46 of 51 "
-                                  "visible attacks with no false alarm; Gemini 3.6 Flash was a little more accurate "
-                                  "at about 20 times the time and price.", "2.8s"),
-    ])
     head = sec_head("Putting it together / the paper", "The Paper Behind The Siege",
-                    "A System One model judging network traffic: close to an LLM on accuracy, at a fraction of the time and price.")
+                    "Almost as accurate as an LLM, at a fraction of the time and price.")
     return head + f"""
-<div class="siege-cols paper">
-<div class="col siege-col">
-<p class="label">The paper</p>
-<p class="siege-title">Jev-IDS: A System One Model for Network Intrusion Detection in Label-Scarce and Zero-Day Scenarios</p>
-<p class="siege-sub">Severo, Quincozes and Dias, arXiv 2610.01079, October 2026</p>
-<p>2,000 network flows from NSL-KDD: 874 normal, 1,126 attacks, 300 of them attack types never seen in training.</p>
-<p>Jev against a structured-output LLM (Gemini 3.6 Flash), a Random Forest and an Isolation Forest, each given 0 to 8 labelled examples per category.</p>
+<div class="sp">
+<div class="sp-who">
+<img class="sp-logo" src="/_blob/unipampa-logo" width="403" height="86" alt="UNIPAMPA, Universidade Federal do Pampa">
+<p class="sp-uni">{flag}<span>Alegrete, Brazil</span></p>
+<p class="siege-sub">Severo, Quincozes and Dias, October 2026</p>
+<p class="sp-title">&ldquo;Jev-IDS: A System One Model for Network Intrusion Detection in Label-Scarce and Zero-Day Scenarios&rdquo;</p>
+<ul class="sp-points sec-step" style="--t:1.6s"><li>2,000 real network flows, 300 of them attack types never seen before</li><li>Jev against Gemini 3.6 Flash</li></ul>
 </div>
-<div class="col siege-col">
-<p class="label">What it measured</p>
-{figures}
-<p class="siege-small sec-step" style="--t:1.6s">Recall on unseen attack types: Jev 0.747, Gemini 0.713, Random Forest trained on all labels 0.263.</p>
-</div>
-<div class="col siege-col">
-<p class="label">What I did with it</p>
-<ol class="siege-steps">{steps}</ol>
-</div>
+<div class="sp-figs">{figures}</div>
 </div>"""
 
-
 add("siege-paper", "siege", siege_paper_body(),
-    "The siege is built on a paper. Jev-IDS, by Severo, Quincozes and Dias, October 2026, tests Jev as a network intrusion detector on 2,000 flows from NSL-KDD, 300 of them attack types never seen in training, against Gemini 3.6 Flash with structured output, a Random Forest and an Isolation Forest. With one labelled example per category, Tables 2 and 4 give three numbers: F1 0.856 for Jev against 0.880 for Gemini, so close; 315 milliseconds against 2.42 seconds per decision, 7.7 times faster; and 74 dollars against 1,651 dollars per million decisions, 22 times cheaper. That gave me the idea: at 300 milliseconds and 74 dollars per million you can afford to judge every request, so what happens when the lookout has to keep pace with the traffic? That became the siege. I also checked Jev on 300 real requests from the public CSIC 2010 set: it raised the alarm on 46 of 51 visible attacks with no false alarm, and Gemini was a little more accurate at about 20 times the time and price. One caution: the paper's abstract quotes another model and other ratios; I cite its tables only.",
+    "The siege is built on a paper, and a shout-out to its authors: Severo, Quincozes and Dias, from the Federal University of Pampa in Alegrete, in the south of Brazil. Jev-IDS, October 2026, tests Jev as a network intrusion detector on 2,000 flows from NSL-KDD, 300 of them attack types never seen in training, against Gemini 3.6 Flash with structured output, a Random Forest and an Isolation Forest. With one labelled example per category, Tables 2 and 4 give three numbers: F1 0.856 for Jev against 0.880 for Gemini, so close; 315 milliseconds against 2.42 seconds per decision, 7.7 times faster; and 74 dollars against 1,651 dollars per million decisions, 22 times cheaper. That gave me the idea: at 300 milliseconds and 74 dollars per million you can afford to judge every request, so what happens when the lookout has to keep pace with the traffic? That became the siege. I also checked Jev on 300 real requests from the public CSIC 2010 set: it raised the alarm on 46 of 51 visible attacks with no false alarm, and Gemini was a little more accurate at about 20 times the time and price. One caution: the paper's abstract quotes another model and other ratios; I cite its tables only.",
     foot_l="Numbers from the paper's Tables 2 and 4. Its abstract names GPT-5.6 Luna; its tables compare Gemini 3.6 Flash.", foot_r="")
 
 add("siege-setup", "siege", siege_setup_body(),
     "This pulls the segment together in one simulation. Two hundred visitors walk up to the same online shop, and four lookouts guard it: Jev with its typed questions, and three language models, Claude Haiku 5.5, Claude Sonnet 5.5 and GPT-6.2 Sol, each asked four questions in one prompt. Every look costs gold at the list price, an answer that comes after the attacker reaches the wall is too late, and plain code, not the model, turns the answers into defenders. The caveat, said out loud: this is our own hand-written test set, not the paper's, and Jev's questions were tuned on this scenario, so it shows the shape of the trade, it is not a benchmark.",
+    foot_l=SIEGE_NOTE, foot_r="")
+
+# The simulation with only a few elements: four attackers, four lookouts, two rules.
+def siege_lite_body():
+    attackers = "".join(f'<div class="sl-a sec-step" style="--t:{0.3 + 0.25 * i:.2f}s">{siege_fig(f)}<p><b>{n}</b>{w}</p></div>'
+                        for i, (f, n, w) in enumerate([("ladder_crew", "Ladder crew", "SQL injection"), ("swarm", "Swarm", "DDoS flood"),
+                                                       ("impostor", "Impostor", "stolen login"), ("catapult", "Catapult", "code execution")]))
+    lookouts = "".join(f'<p class="sl-who{" jev" if n == "Jev" else ""}">{n}</p>' for n in ("Jev", "Haiku 5.5", "Sonnet 5.5", "GPT-6.2 Sol"))
+    head = sec_head("Putting it together / the simulation", "Four Lookouts, One Shop",
+                    "200 visitors. Four lookouts judge each one. Code sends the defenders.")
+    return head + f"""
+<div class="sl">
+<div class="sl-row">{attackers}</div>
+<div class="sl-bottom">
+<div class="sl-col sec-step" style="--t:1.5s"><p class="label">the lookouts</p><div class="sl-whos">{lookouts}</div></div>
+<div class="sl-col sec-step" style="--t:1.9s"><p class="label">the rules</p><p class="sl-rule">Every look costs gold.</p><p class="sl-rule">Too late, and the wall takes the hit.</p></div>
+</div>
+</div>"""
+
+
+add("siege-lite", "siege", siege_lite_body(),
+    "One simulation to pull the segment together. Two hundred visitors walk up to one online shop; 72 of them are attackers of eight kinds, like these four: a ladder crew for SQL injection, a swarm for a flood, an impostor with a stolen login, a catapult for remote code execution. Four lookouts guard the same shop: Jev, and three language models, Haiku, Sonnet and GPT-6.2 Sol. Each judges every visitor, and plain code sends the defenders. Two rules decide the game: every look costs gold at the model's list price, and an answer that comes after the attacker reaches the wall is too late. [Caveat: our own hand-written test set, not the paper's, and Jev's questions were tuned on it.]",
     foot_l=SIEGE_NOTE, foot_r="")
 
 add("siege-run", "dark siege", siege_run_body(),
@@ -1569,6 +1579,18 @@ add("avoid", "", f'''
        ("Jev where a rule would do", "Reaching for a model because it is there.", "Instead: start from the decision, not from the tool.")])}''',
     "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]", foot_r="Warnings")
 
+add("start", "", f'''
+<div class="head">
+<p class="label">Recommendations</p>
+<h2>Where To Start</h2>
+</div>
+{rows([("Talk to your users", "Find the step that is slow, manual or keeps breaking today.", "Like code review: every PR got the priciest model, even a one-line fix."),
+       ("Start with one decision", "One if, one question, one place in your code. Ship it, then look for the next.", "Like this deck: one question, has he started on the next slide?"),
+       ("Split, don&rsquo;t shorten", "Several narrow questions a person can point to, combined in code.", "Two narrow questions caught 83% of attacks; one broad one, 64%."),
+       ("Measure on your own data", "A small labelled set, before and after. Plan for the unsettled middle.", "Facts go in the state; conclusions stay out, they bias the answer.")])}''',
+    "Four things I would do on Monday. One, talk to your users and find the step that is slow, manual or keeps breaking: that is where a judgment is hiding, like every pull request getting the most expensive reviewer. Two, start with one decision, one place in your code, and ship it; this deck turns its slides on one question, has he started on the next slide. Three, when a question feels fuzzy, split it into narrow ones a person could check, and combine them in code; that took the attack detection from 64 to 83 percent. Four, measure on your own data with a small labelled set, decide what happens in the unsettled middle before you ship, and keep facts in the state and conclusions out of it. [Swap in your own example for any row.]",
+    foot_r="Recommendations")
+
 # How the question is worded, measured: Jev on every request of HTTP DATASET CSIC 2010, ten phrasings of
 # one judgment plus a leaning note in the state (jev-sec-monitor, docs/jev-framing-experiment.md).
 # Caught: attacks and probes (11,680) at 0.7 or more. False alarms: normal requests and harmless typos (84,604).
@@ -1609,6 +1631,36 @@ add("framing", "", f"""
 </div>
 <p class="af-cap">Leading words change almost nothing. A new meaning, a double negative or a note in the state do.</p>""",
     "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, ten different ways. Leading words did almost nothing: we suspect a breach, or this is our regular customers, land within a point of the plain question at 64 percent. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The bias lives in the state: the same plain question with a note saying we suspect a breach catches 71 percent, with a note saying routine traffic 55, and 2,210 answers flip on the note alone. The best result is two narrow questions, does a value carry code or a query, and does it ask for a page the shop never links to, combined in code: 83 percent with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one Spanish shop, scanner-made attacks from Paros and w3af; caught means attacks and probes, 11,680 of them, at 0.7 or more; false alarms are normal requests and harmless typos, 84,604. The attack and probe groups come from our own pattern matching of the anomalous file, which only says anomalous. One model version, jev-1.14.0. The language models were not asked the ten phrasings.]",
+    foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Warnings")
+
+# Draft next to "framing": the same table on the left, and on the right what "two narrow questions,
+# combined in code" means (jev-sec-monitor docs/jev-framing-experiment.md: alone 52.0% and 34.6%,
+# combined by taking the higher answer, 83.2% caught at 0.35% false alarms).
+def framing_split():
+    qs = [("code_in_request", "Does a parameter or the path carry pieces of code, a database query or a command where plain data belongs?", 52.0),
+          ("unlinked_page", "Does the request ask for a page or file that the shop would never link a customer to?", 34.6)]
+    cards = "".join(
+        f'<div class="fs-q in" style="--i:{2 + i}"><p class="fs-id">{k}</p><p class="fs-text">&ldquo;{q}&rdquo;</p>'
+        f'<div class="af-row"><span class="k">alone</span><span class="track"><i style="--w:{v}%;--t:{1.2 + 0.2 * i:.1f}s"></i><b>{v:.0f}%</b></span></div></div>'
+        for i, (k, q, v) in enumerate(qs))
+    code = ('<div class="fs-code in" style="--i:4"><p class="fs-id">in code</p>'
+            '<pre>attack = max(code_in_request,\n             unlinked_page) &gt;= 0.7</pre>'
+            '<div class="af-row hot"><span class="k">together</span><span class="track"><i style="--w:83.2%;--t:1.8s"></i><b>83%</b></span></div>'
+            '<p class="fs-fa">false alarms 0.35%, the same as the plain question</p></div>')
+    return cards + code
+
+
+add("framing-split", "", f"""
+<div class="head">
+<p class="label">Warnings / how you ask, measured</p>
+<h2>Same Requests, 3% Or 83%</h2>
+</div>
+<div class="af">
+{win("jev.ask(97,065 web requests)", framing_rows(), cls="af-main", i=1, tight=True)}
+{win("two narrow questions", framing_split(), cls="af-side", i=2, tight=True)}
+</div>
+<p class="af-cap">Simpler means split, not shorter: two questions a person can point to, combined in code.</p>""",
+    "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, many different ways. Leading words did almost nothing: the plain question catches 64 percent, and with we suspect a breach in front of it, 65. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The best result came from splitting the question. On the right: one narrow question asks whether a parameter or the path carries code, a database query or a command where plain data belongs; alone it catches 52 percent. Another asks whether the request wants a page the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers, and together they catch 83 percent, with no more false alarms than the plain question. Simpler means split, not shorter. [If asked: a note in the state, such as we suspect a breach, flips 2,210 answers against a routine-traffic note, so a conclusion in the state is where bias lives. The groups are a pattern match written for this analysis, and CSIC 2010 is one shop with scanner-made attacks.]",
     foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Warnings")
 
 add("measure", "", '''
@@ -2196,6 +2248,75 @@ add("rag-flow", "", f'''
     foot_l="Source: BugsInPy retrieval eval, cookiecutter#4, 27 Nov 2026", foot_r="Code review")
 
 
+# Two ways to watch for attacks, side by side: scanning the code (an attack-surface map with one traced
+# exploit path, the deep-scan kind of tool) and watching the traffic (a live stream, plain rules, Jev
+# on the odd request). The map is a drawing; the 315 ms is the Jev-IDS paper's end-to-end decision time.
+SW_COLS = ["entry", "trust", "access", "sinks", "config"]
+
+
+def sec_watch_map():
+    """The code side: five columns of components, three flagged, one exploit path through them."""
+    seed = 11
+    def rnd():
+        nonlocal seed
+        seed = (seed * 1103515245 + 12345) % 2 ** 31
+        return seed / 2 ** 31
+    X0, Y0, C, G = 30, 80, 32, 7
+    cells, flags = "", {(0, 4), (1, 1), (2, 5)}
+    for ci in range(5):
+        for r in range(7):
+            for k in range(2):
+                x = X0 + ci * 2 * (C + G) + ci * 52 + k * (C + G)
+                y = Y0 + r * (C + G)
+                if (ci, r) in flags and k == 1:
+                    cells += f'<rect class="sw-flag" x="{x}" y="{y}" width="{C}" height="{C}" rx="5"/><text class="sw-bang" x="{x + C / 2}" y="{y + C / 2 + 8}" text-anchor="middle">!</text>'
+                elif rnd() < 0.72:
+                    cells += f'<rect class="sw-c{" dim" if rnd() < 0.25 else ""}" x="{x}" y="{y}" width="{C}" height="{C}" rx="5"/>'
+    heads = "".join(f'<text class="sw-h" x="{X0 + ci * 2 * (C + G) + ci * 52}" y="{Y0 - 22}">{n}</text>' for ci, n in enumerate(SW_COLS))
+    fx = lambda ci: X0 + ci * 2 * (C + G) + ci * 52 + (C + G) + C / 2
+    fy = lambda r: Y0 + r * (C + G) + C / 2
+    path = f'<polyline class="sw-path" points="{fx(0)},{fy(4)} {fx(0) + 40},{fy(4)} {fx(0) + 40},{fy(1)} {fx(1)},{fy(1)} {fx(1) + 40},{fy(1)} {fx(1) + 40},{fy(5)} {fx(2)},{fy(5)}"/>'
+    return f'<svg class="sw-map" viewBox="0 0 700 420" aria-label="An attack-surface map with three flagged components and one traced exploit path">{heads}{cells}{path}</svg>'
+
+
+def sec_watch_stream():
+    """The traffic side: requests flow past, plain rules pass the routine ones, the odd one goes to Jev."""
+    dots = "".join(f'<circle class="sw-dot" cx="0" cy="70" r="11" style="--d:{-i * 0.55:.2f}s"/>' for i in range(9))
+    return (f'<svg class="sw-live" viewBox="0 0 700 420" aria-label="Live requests pass plain rules; one odd request goes to Jev, which raises an alert">'
+            f'<text class="sw-h" x="20" y="30">live requests</text>'
+            f'<line class="sw-road" x1="20" y1="70" x2="680" y2="70"/>{dots}'
+            f'<rect class="sw-rules" x="250" y="40" width="120" height="60" rx="6"/><text class="sw-rt" x="310" y="77" text-anchor="middle">rules</text>'
+            f'<text class="sw-small" x="310" y="125" text-anchor="middle">routine: pass, free</text>'
+            f'<line class="sw-drop" x1="310" y1="100" x2="310" y2="210"/><circle class="sw-odd" cx="310" cy="160" r="12"/>'
+            f'<text class="sw-small" x="330" y="166">one looks odd</text>'
+            f'<rect class="sw-jev" x="220" y="210" width="180" height="80" rx="6"/><text class="sw-jt" x="310" y="258" text-anchor="middle">Jev</text>'
+            f'<text class="sw-small" x="310" y="318" text-anchor="middle">~300 ms, beside the stream</text>'
+            f'<line class="sw-to" x1="400" y1="250" x2="500" y2="250"/>'
+            f'<rect class="sw-alert" x="500" y="220" width="170" height="60" rx="6"/><text class="sw-at" x="585" y="258" text-anchor="middle">ALERT</text></svg>')
+
+
+radios, nexts = clicks("sec-watch", 3)
+SW_BODY = (radios + '<div class="sw">'
+           '<div class="sw-side cs-1"><p class="n">scan the code</p><h3>Find the hole before it ships</h3>'
+           f'{sec_watch_map()}<p class="sw-when">runs when the code changes &middot; maps what <b>could</b> be exploited</p></div>'
+           '<div class="sw-side cs-2"><p class="n">watch the traffic</p><h3>Catch the attack while it happens</h3>'
+           f'{sec_watch_stream()}<p class="sw-when">runs on every request &middot; sees what <b>is being</b> exploited</p></div>'
+           '</div><p class="sw-both cs-3">You need both. A scan misses the hole nobody knew about; only the traffic shows someone using it.</p>'
+           + nexts)
+
+add("sec-watch", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">Security / two ways to watch</p>
+<h2>Scan The Code, Watch The Traffic</h2>
+</div>
+<p class="lede">Scanning finds what could go wrong. Only watching live sees what is going wrong.</p>
+</div>
+{win("security.watch", SW_BODY, cls="clk", i=1, tight=True)}''',
+    "Two ways to keep a system safe. Click. The first is the one we know: scan the code. Tools like CodeRabbit's deep scans map the attack surface on every change, the entry points, trust boundaries, access controls, the places where data ends up, and trace paths an attacker could take. That finds the hole before it ships. Click. The second is watching the traffic: every live request goes past, plain rules let the routine ones through for free, and the odd one goes to a model in a side channel that decides whether to raise an alert. That catches the attack while it happens, including on a hole no scan knew about, a zero-day or a misconfiguration in production. Click. You need both. And the second only works if each decision is fast and cheap enough to make on every request, which is where language models run out and where Jev fits, as the next slides show. [If asked: the map and the stream are drawings, not a real system; the 300 milliseconds is Jev's end-to-end decision time in the Jev-IDS paper.]",
+    foot_l="Drawing; decision time from Jev-IDS (Severo, Quincozes and Dias, 2026)", foot_r="Security")
+
+
 # Bugs found with no learnings, similarity-only learnings (bar 0.60) and Jev-judged learnings, one run
 # each, 26-27 Nov 2026: rag-smoke-test-full bugsinpy_bench/results/stack_compare_all100.md and
 # stack_metrics_all100.json. Review cost only; Jev's own cost is not counted.
@@ -2597,6 +2718,7 @@ def move_after(anchor, sid):
             item["section"] = next(e for e in box if e["id"] == anchor)["section"]
 
 
+move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open chain
 move_after("results", "triage")
 move_after("triage", "triage-map")
 move_after("triage-map", "results-jev")

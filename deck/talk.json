@@ -978,6 +978,24 @@
         }
       ]
     },
+    "sec-watch": {
+      "topic": "scan the code before it ships, or watch the live traffic while an attack happens",
+      "points": [
+        {
+          "id": "sec-watch.scan",
+          "text": "Scanning the code finds the hole before it ships."
+        },
+        {
+          "id": "sec-watch.watch",
+          "text": "Watching the traffic catches the attack while it happens, even on a hole no scan knew about."
+        },
+        {
+          "id": "sec-watch.both",
+          "text": "You need both, and watching only works if each decision is fast and cheap.",
+          "must": false
+        }
+      ]
+    },
     "sec-limit": {
       "topic": "the limit of language models for live security, too slow and too costly to judge every network flow",
       "points": [
@@ -1102,6 +1120,19 @@
         }
       ]
     },
+    "siege-lite": {
+      "topic": "ladder crew, swarm, impostor, catapult; Jev, Haiku, Sonnet, Sol; gold pays every look",
+      "points": [
+        {
+          "id": "siege-lite.lookouts",
+          "text": "Four lookouts judge the same 200 visitors: Jev, Haiku, Sonnet and GPT-6.2 Sol."
+        },
+        {
+          "id": "siege-lite.rules",
+          "text": "Every look costs gold, and an answer that comes too late lets the attacker hit the wall."
+        }
+      ]
+    },
     "siege-run": {
       "topic": "the replayed recording in a frame, who keeps the king while Sonnet and Sol run out of gold",
       "points": [
@@ -1196,6 +1227,29 @@
         }
       ]
     },
+    "start": {
+      "topic": "where to start: talk to your users, one decision, split questions, measure on your own data",
+      "points": [
+        {
+          "id": "start.users",
+          "text": "Talk to your users and find the step that is slow, manual or keeps breaking."
+        },
+        {
+          "id": "start.one",
+          "text": "Start with one decision in one place, ship it, then look for the next."
+        },
+        {
+          "id": "start.split",
+          "text": "Split a fuzzy question into narrow ones and combine them in code.",
+          "must": false
+        },
+        {
+          "id": "start.measure",
+          "text": "Measure on your own data and plan for the unsettled middle.",
+          "must": false
+        }
+      ]
+    },
     "framing": {
       "topic": "how the wording of a question changes Jev's answers on 97,065 web requests, from 3 percent to 83 percent caught",
       "points": [
@@ -1211,6 +1265,19 @@
           "id": "framing.narrow",
           "text": "Two narrow questions combined in code catch 83 percent of the attacks with 0.35 percent false alarms.",
           "must": false
+        }
+      ]
+    },
+    "framing-split": {
+      "topic": "simpler means split: code_in_request and unlinked_page, max() in code, 83 percent with 0.35 percent false alarms",
+      "points": [
+        {
+          "id": "framing-split.wording",
+          "text": "Leading words barely move Jev, but asking a different question does: is there an error catches 3 percent."
+        },
+        {
+          "id": "framing-split.split",
+          "text": "Two narrow questions, combined in code by taking the higher answer, catch 83 percent with no more false alarms."
         }
       ]
     },

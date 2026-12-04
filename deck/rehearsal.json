@@ -517,6 +517,15 @@
       ]
     },
     {
+      "slide": "sec-watch",
+      "say": [
+        "Two ways to keep a system safe.",
+        "Scanning the code finds the hole before it ships.",
+        "Watching the traffic catches the attack while it happens.",
+        "You need both, and watching needs fast, cheap decisions."
+      ]
+    },
+    {
       "slide": "sec-limit",
       "say": [
         "A language model is too slow and too costly to judge every network flow live.",
@@ -571,6 +580,14 @@
       ]
     },
     {
+      "slide": "siege-lite",
+      "say": [
+        "One simulation to pull it together.",
+        "Four lookouts guard the same shop and judge 200 visitors.",
+        "Every look costs gold, and a late answer lets the attacker hit the wall."
+      ]
+    },
+    {
       "slide": "siege-run",
       "say": [
         "Here is the recording, replayed.",
@@ -621,6 +638,15 @@
       ]
     },
     {
+      "slide": "start",
+      "say": [
+        "Where to start.",
+        "Talk to your users and find the step that is slow or keeps breaking.",
+        "Start with one decision, ship it, then the next.",
+        "Split fuzzy questions, and measure on your own data."
+      ]
+    },
+    {
       "slide": "framing",
       "say": [
         "How much does the wording matter? We measured it.",
@@ -629,6 +655,15 @@
         "But ask whether there is an error in it, and it catches 3 percent, because a typo is an error too.",
         "Put a note in the state that says we suspect a breach, and 2,210 answers flip.",
         "The best was two narrow questions, combined in code: 83 percent of the attacks, almost no false alarms."
+      ]
+    },
+    {
+      "slide": "framing-split",
+      "say": [
+        "The same requests, asked many ways.",
+        "Asking is there an error catches 3 percent; it is a different question.",
+        "Two narrow questions, the higher answer taken in code, catch 83 percent.",
+        "Simpler means split, not shorter."
       ]
     },
     {

@@ -907,6 +907,66 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .bt-radar text.bt-l { font-family: var(--body); font-size: 26px; font-weight: 600; fill: var(--ink); }
 .bt-radar text.bt-l tspan.bt-v { font-family: var(--mono); font-weight: 400; fill: var(--pink-deep); }
 .bt-radar text.bt-t { font-family: var(--mono); font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; fill: var(--ink-soft); }
+/* Scan the code, watch the traffic: two panels side by side. */
+.sw { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.sw-side { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.sw-side .n { margin: 0; font-family: var(--mono); font-size: 18px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.sw-side h3 { margin: 0; font-family: var(--display); font-size: 36px; letter-spacing: -0.02em; }
+.sw-map, .sw-live { width: 100%; height: 300px; font-family: var(--mono); }
+.sw-when { margin: 0; font-family: var(--mono); font-size: 18px; color: var(--ink-soft); }
+.sw-when b { color: var(--ink); }
+.sw-both { margin: 6px 0 0; font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+.sw-map text.sw-h, .sw-live text.sw-h { font-size: 16px; text-transform: uppercase; letter-spacing: 0.03em; fill: var(--ink-soft); }
+.sw-c { fill: var(--ink-soft); }
+.sw-c.dim { fill: var(--mute); }
+.sw-flag { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 3; }
+.sw-map text.sw-bang { font-family: var(--display); font-size: 26px; font-weight: 700; fill: var(--paper); }
+.sw-path { fill: none; stroke: var(--pink-deep); stroke-width: 4; stroke-dasharray: 10 6; }
+.sw-road { stroke: var(--rule); stroke-width: 3; }
+.sw-dot { fill: var(--ink-soft); animation: sw-flow 5s linear infinite; animation-delay: var(--d); }
+@keyframes sw-flow { from { transform: translateX(20px); } to { transform: translateX(680px); } }
+.sw-rules { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.sw-live text.sw-rt { font-size: 22px; fill: var(--ink); }
+.sw-live text.sw-small { font-size: 16px; fill: var(--ink-soft); }
+.sw-drop { stroke: var(--pink-deep); stroke-width: 3; stroke-dasharray: 6 5; }
+.sw-odd { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 2; }
+.sw-jev { fill: var(--pink); stroke: var(--ink); stroke-width: 3; }
+.sw-live text.sw-jt { font-family: var(--display); font-size: 32px; font-weight: 700; fill: var(--ink); }
+.sw-to { stroke: var(--ink); stroke-width: 3; }
+.sw-alert { fill: var(--pink-deep); stroke: var(--ink); stroke-width: 3; }
+.sw-live text.sw-at { font-size: 24px; font-weight: 600; fill: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .sw-dot { animation: none; } }
+.jv-mini .sw-dot { animation: none !important; }
+/* framing-split: the two narrow questions and the line of code that combines them. */
+.fs-q, .fs-code { display: flex; flex-direction: column; gap: 4px; border-top: 2px solid var(--ink); padding-top: 6px; margin-bottom: 8px; }
+.fs-id { margin: 0; font-family: var(--mono); font-size: 14px; color: var(--ink-soft); }
+.fs-text { margin: 0; font-family: var(--body); font-size: 18px; font-weight: 500; line-height: 1.2; }
+.fs-code pre { margin: 0; background: var(--ink); color: var(--paper); padding: 6px 12px; font: 16px/1.35 var(--mono); }
+.fs-fa { margin: 0; font-family: var(--mono); font-size: 15px; color: var(--ink-soft); }
+/* The simulation, simple: four attacker tiles, four lookouts, two rules. */
+.sl { display: flex; flex-direction: column; gap: 56px; margin-top: 40px; }
+.sl-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+.sl-a { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.sl-a .siege-tile { transform: scale(1.35); transform-origin: left top; margin-bottom: 40px; }
+.sl-a p { margin: 0; display: flex; flex-direction: column; font-size: 24px; color: var(--ink-soft); }
+.sl-a p b { font-family: var(--display); font-size: 34px; color: var(--ink); }
+.sl-bottom { display: grid; grid-template-columns: 1.4fr 1fr; gap: 64px; }
+.sl-col { border-top: 2px solid var(--ink); padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.sl-whos { display: flex; flex-wrap: wrap; gap: 14px; }
+.sl-who { margin: 0; font-family: var(--display); font-size: 34px; font-weight: 700; padding: 6px 16px; border: 2px solid var(--ink); }
+.sl-who.jev { background: var(--pink); }
+.sl-rule { margin: 0; font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+/* The paper behind the siege: who, the quote, three big numbers. */
+.sp { display: grid; grid-template-columns: 1fr 1fr; gap: 96px; margin-top: 24px; align-items: start; }
+.sp-who { display: flex; flex-direction: column; gap: 14px; }
+.sp-flag { width: 70px; height: 49px; box-shadow: 4px 4px 0 var(--ink); flex: none; }
+.sp-logo { width: 520px; height: auto; }
+.sp-uni { margin: 8px 0 0; display: flex; align-items: center; gap: 18px; font-family: var(--display); font-size: 36px; font-weight: 700; letter-spacing: -0.02em; }
+.sp-title { margin: 10px 0 0; font-family: var(--display); font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
+.sp-points { margin: 10px 0 0; padding-left: 26px; font-size: 26px; line-height: 1.45; color: var(--ink-soft); }
+.sp-figs { display: flex; flex-direction: column; gap: 30px; }
+.sp-fig .label { margin: 0; }
+.sp-fig .siege-big { margin: 4px 0 0; }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }

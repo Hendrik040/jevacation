@@ -65,7 +65,9 @@ def test_the_segment_sits_between_patterns_and_demo() -> None:
     """The siege's three slides (siege-paper, siege-setup, siege-run) close the segment, between sec-middle and demo."""
     ids = [entry["id"] for entry in SLIDES]
     at = ids.index("patterns")
-    assert ids[at : at + 9] == ["patterns", *SEC, "siege-paper", "siege-setup", "siege-run", "demo"]
+    # sec-watch (scan the code, watch the traffic) opens the segment.
+    # siege-lite is the simple version of siege-setup; version 7 shows it instead.
+    assert ids[at : at + 11] == ["patterns", "sec-watch", *SEC, "siege-paper", "siege-setup", "siege-lite", "siege-run", "demo"]
     assert {slide(sid)["section"] for sid in SEC} == {"Putting it together"}
 
 
