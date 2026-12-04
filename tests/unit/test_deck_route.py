@@ -34,7 +34,8 @@ def states(slide_id: str) -> list[str]:
 def test_the_map_follows_the_opening_and_has_six_stops_and_a_goal() -> None:
     # The route is the agenda: right after the cover. One call (what Jev is) closes the opening.
     assert ORDER.index("map") == ORDER.index("cover") + 1
-    assert ORDER.index("one-call") == ORDER.index("you") + 1
+    assert ORDER.index("system-one") == ORDER.index("you") + 1  # what kind of model Jev is, then one call
+    assert ORDER.index("one-call") == ORDER.index("system-one") + 1
     assert len(states("map")) == 6
     assert html("map").count('class="route-goal in"') == 1
     assert "Your one decision" in html("map")

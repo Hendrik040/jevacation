@@ -172,6 +172,20 @@
         }
       ]
     },
+    "system-one": {
+      "topic": "Jev as a System One model against System Two reasoning LLMs: speed, price, typed answers and calibrated training",
+      "points": [
+        {
+          "id": "system-one.fast-typed",
+          "text": "Jev is a System One model: a fast, focused judgment returned as typed answers in 70 to 500 milliseconds, where a reasoning LLM writes text for seconds to minutes."
+        },
+        {
+          "id": "system-one.calibrated",
+          "text": "It is trained with RLCD so that its probabilities are calibrated: of everything it calls 0.9, about nine in ten turn out true.",
+          "must": false
+        }
+      ]
+    },
     "one-call": {
       "topic": "a message about checkout being down, judged for urgency, team and severity, and the elif that acts on it",
       "points": [

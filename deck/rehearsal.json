@@ -77,6 +77,15 @@
       ]
     },
     {
+      "slide": "system-one",
+      "say": [
+        "First, what kind of model Jev is: a System One model, not System Two.",
+        "System Two is a reasoning LLM: slow, deliberate, writing text one token at a time, for seconds to minutes.",
+        "System One is a fast, focused judgment, returned as typed answers in 70 to 500 milliseconds.",
+        "And it is trained with RLCD so the probability is calibrated: what it calls 0.9 turns out true about nine times in ten."
+      ]
+    },
+    {
       "slide": "one-call",
       "say": [
         "One call with all three answer types inside: checkout is down for every EU customer.",

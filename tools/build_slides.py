@@ -3034,6 +3034,48 @@ add("ref-framing", "", f"""
     "Reference slide, for questions after the talk: which questions got to 83 percent. Both are yes or no questions about the same web request. code_in_request asks whether a parameter or the path carries pieces of code, a database query or a command where plain data belongs; alone it catches 52 percent. unlinked_page asks whether the request wants a page or file the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers and raises the alarm at 0.7 or more. Together they catch 83 percent, against 64 for the one broad question, with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one shop, scanner-made attacks; the attack and probe groups come from our own pattern matching; one model version, jev-1.14.0.]",
     foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Reference")
 
+# ---------------------------------------------------------------- System One, not System Two
+# Shown right before one-call. Every figure is TypeSafe's own: the launch post "Introducing System One
+# Models & Jev" (typesafe.ai/blog, 15 Sep 2026: the Kahneman framing, 3 to 329 s against 70 to 500 ms,
+# $0.20 to $10 against $0.042 per million input tokens, output free, "generates all outputs in a single
+# query", RLCD), the docs (concepts/system-one, models, the AI primer: what calibrated means, "not
+# trained on customer requests or responses") and, for the broken-output share, the figures of the
+# versus slide above. TypeSafe publishes no training steps for RLCD, so the slide shows what calibrated
+# means instead. The dots are an illustration of that definition, not measurements.
+S12_ROWS = [  # row, System Two (a reasoning LLM), System One (Jev)
+    ("thinks", "slow, deliberate reasoning", "fast, focused judgment"),
+    ("returns", "text, one token at a time", "typed answers with a probability, all in one pass"),
+    ("answer time", "3 to 329 s", "70 to 500 ms"),
+    ("input price", "$0.20 to $10 per million tokens", "$0.042 per million tokens, output free"),
+    ("broken output", "0.6% to 45% of structured outputs", "none: it can only answer in your types"),
+    ("trained", "to reason its way to an answer", "with RLCD, for calibrated decisions"),
+]
+S12_CAL = [(0.2, 2), (0.5, 5), (0.9, 9)]  # Jev says p; about that share of such answers turns out true
+
+
+def s12_body():
+    rows = "".join(f'<p class="s12-k">{k}</p><p class="s12-two">{two}</p><p class="s12-one">{one}</p>' for k, two, one in S12_ROWS)
+    cal = "".join(
+        f'<div class="s12-cal"><p class="s12-p">Jev says <b>{p:.1f}</b></p><p class="s12-dots">{"<i class=\"on\"></i>" * hit}{"<i></i>" * (10 - hit)}</p>'
+        f'<p class="s12-n">about {hit} in 10 turn out true</p></div>' for p, hit in S12_CAL)
+    return f'''<div class="head">
+<p class="label">What Jev is</p>
+<h2>A System One Model, Not System Two</h2>
+</div>
+<div class="s12">
+<p class="s12-h"></p><p class="s12-h two"><b>System Two</b> a reasoning LLM</p><p class="s12-h one"><b>System One</b> Jev</p>
+{rows}
+</div>
+<div class="s12-rlcd in" style="--i:2">
+<div class="s12-what"><p class="s12-t">RLCD</p><p class="s12-d">Reinforcement learning for calibrated decisions. Calibrated: the probability means what it says.</p></div>
+{cal}
+</div>'''
+
+
+add("system-one", "", s12_body(),
+    "Before the mechanics, what kind of model Jev is. The names are Kahneman's: System One is the fast, intuitive call, System Two the slow, deliberate reasoning. The models you know are System Two: they reason, and they write their answer one token at a time, which takes from 3 to over 300 seconds end to end and costs 20 cents to 10 dollars per million input tokens. Jev is a System One model: a fast, focused judgment, returned as typed answers with a probability, all questions in one pass, in 70 to 500 milliseconds, for 4 cents per million input tokens with free output. Because it can only answer in the types you defined, there is no broken output to parse; across ten frontier models, 0.6 to 45 percent of structured outputs break the schema. And it is trained differently, with what TypeSafe calls RLCD, reinforcement learning for calibrated decisions. Calibrated means the probability means what it says: of everything Jev calls 0.2, about two in ten should turn out true, of everything it calls 0.9, about nine in ten. That is what lets your code put a threshold on it. Next: what one call looks like. [If asked: all numbers are TypeSafe's own, from the launch post and docs; the LLM figures there come from public benchmarks and OpenRouter. TypeSafe publishes no training steps for RLCD; it says Jev is not trained on customer requests. Calibration holds across groups of answers, it does not make a single answer right. The dots are an illustration.]",
+    foot_l="Source: TypeSafe, &ldquo;Introducing System One Models &amp; Jev&rdquo; and docs; vendor numbers", foot_r="What Jev is")
+
 # ---------------------------------------------------------------- order
 # The triage slide is written with its helpers near the end, but is shown right after the results:
 # results (three models), how triage decides, the results again with triage.
@@ -3076,6 +3118,9 @@ move_after("ctx-how", "ctx-window")
 move_after("ctx-window", "ctx-tree")
 move_after("ctx-tree", "ctx-shrink")
 move_after("ctx-shrink", "ctx-results")
+# System One, not System Two comes right before the one call.
+move_after("one-call", "system-one")
+move_after("system-one", "one-call")
 
 # ---------------------------------------------------------------- write
 os.makedirs(SL, exist_ok=True)
