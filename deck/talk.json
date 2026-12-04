@@ -1224,7 +1224,7 @@
       ]
     },
     "avoid": {
-      "topic": "the three patterns to avoid, such as one giant decision or treating an unsettled 0.55 like a yes",
+      "topic": "the four patterns to avoid, such as one giant decision or treating an unsettled 0.55 like a yes",
       "points": [
         {
           "id": "avoid.giant-decision",

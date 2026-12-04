@@ -1741,15 +1741,64 @@ add("not-for", "", f'''
     "Rows 1 to 3 match TypeSafe's own 'jaggedness' page of known weak spots, which also lists very literal reading, large state with irrelevant detail, and a lean toward the first Choice option. Row 4 is judgment. [Confirm each row from your own experience and replace at least one with a failure you actually hit.]",
     foot_l="Source: TypeSafe docs, model jaggedness", foot_r="Warnings")
 
-add("avoid", "", f'''
-<div class="head">
+# Four patterns to avoid, each with a fold-out example. A click opens the next example; a click on
+# a pattern's own line opens or closes that one (radios and labels, no script). The examples are from
+# this talk's own projects: the triage questions (code-review-agent), NetworkSentinel's single cut
+# (ALERT_THRESHOLD_NOUL = 0.85) against the castle demo's three outcomes, and the castle demo's two
+# attack kinds that code decides by counting (jev-sec-monitor recorder/questions_v2.py; round of
+# 3 Dec 2026: 9 harmless visitors got one scout, 18 of 72 attackers got their alarm from code alone).
+AVOID = [
+    ("One giant decision", "One question hiding four. When it is wrong, you cannot tell why.", "Instead: one judgment per question.",
+     ("one question", ["Which model should review this PR?", "Haiku / Sonnet / Opus"],
+      "A wrong pick: was it the depth or the risk? You cannot tell."),
+     ("two questions, then code &middot; our triage", ["How deep a review does this need?  none / local / deep", "Auth, payments, data deletion or concurrency?  yes / no",
+                                                "code: high stakes &ge; 0.50 &rarr; Opus", "code: else the lightest model with P(deeper) &le; 0.15"],
+      "A wrong pick now points at one answer or one threshold.")),
+    ("No plan for the middle", "Treating 0.55 like a yes. Bad calls live in the unsettled band.", "Instead: a fallback, a second look, or a person.",
+     ("one cut &middot; NetworkSentinel", ["if suspicious &ge; 0.85: alert", "else: nothing"],
+      "An answer of 0.84 is treated like 0.05."),
+     ("three outcomes &middot; the castle demo", ["below 0.3 &rarr; let in", "0.3 to 0.7 &rarr; one scout takes a look", "0.7 and up &rarr; alarm"],
+      "9 harmless visitors got a scout, not an alarm.")),
+    ("Jev where a rule would do", "Reaching for a model because it is there.", "Instead: start from the decision, not from the tool.",
+     ("asking Jev to count &middot; our first try", ["state: 46 requests from this address in 10 s", "Is that more than usual for one visitor?"],
+      "Comparing numbers is a listed weak spot. It missed floods."),
+     ("code counts &middot; the castle demo", ["requests from one address in 10 s &gt; 40 &rarr; alarm", "failed logins in 60 s &gt; 5 &rarr; alarm"],
+      "18 of the 72 attackers got their alarm with no question asked.")),
+    # The elaborate triage we tried and dropped: triage-smoke-test bugsinpy_bench/routing/blocks/
+    # (878 blocks over the 100 PRs, 7 questions per block) and blocks_scores.json (98 of 100 to Opus,
+    # 42 bugs, $16.22). The triage we kept: 28 of 100 off Opus, the same 42 bugs, $14.15 (results-jev).
+    ("The elaborate version", "More questions feel careful. Ours only cost more.", "Instead: keep it simple, and measure before you add.",
+     ("the elaborate triage &middot; we tried it", ["split every diff into blocks: 878 for 100 PRs", "7 questions about every block"],
+      "Almost every PR had one risky-looking block: 98 of 100 went to Opus. $16.22."),
+     ("two questions per PR &middot; what we kept", ["How deep a review does this need?", "Auth, payments, data deletion or concurrency?"],
+      "28 of 100 off Opus, the same 42 bugs found. $14.15.")),
+]
+
+
+def avoid_body():
+    n = len(AVOID)
+    radios = "".join(f'<input type="radio" name="av" id="av-{i}" class="av-r a{i}"{" checked" if i == 0 else ""}>' for i in range(n + 1))
+    nexts = "".join(f'<label for="av-{i + 1}" class="av-next from-{i}" title="Next example"></label>' for i in range(n))
+
+    def box(kind, example):
+        title, lines, verdict = example
+        code = "".join(f'<span>{line}</span>' for line in lines)
+        return f'<div class="av-box {kind}"><p class="av-k">{title}</p><p class="av-code">{code}</p><p class="av-v">{verdict}</p></div>'
+
+    rows_ = ""
+    for i, (h, p, f, bad, good) in enumerate(AVOID, 1):
+        rows_ += (f'<div class="row av-row r{i} in" style="--i:{i - 1}"><p class="n">{i}</p><h3>{h}<span class="av-caret"></span></h3><div><p>{p}</p><p class="fix">{f}</p></div>'
+                  f'<label class="av-open" for="av-{i}" title="Show the example"></label><label class="av-close" for="av-0" title="Hide the example"></label>'
+                  f'<div class="av-ex">{box("bad", bad)}<span class="av-arrow">&rarr;</span>{box("good", good)}</div></div>')
+    return f'''<div class="head">
 <p class="label">Warnings</p>
-<h2>Three Patterns To Avoid</h2>
+<h2>Four Patterns To Avoid</h2>
 </div>
-{rows([("One giant decision", "One question hiding four. When it is wrong, you cannot tell why.", "Instead: one judgment per question."),
-       ("No plan for the middle", "Treating 0.55 like a yes. The unsettled band is where the bad calls live.", "Instead: a fallback, a second look, or a person."),
-       ("Jev where a rule would do", "Reaching for a model because it is there.", "Instead: start from the decision, not from the tool.")])}''',
-    "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]", foot_r="Warnings")
+<div class="av">{radios}<div class="rows">{rows_}</div>{nexts}</div>'''
+
+
+add("avoid", "", avoid_body(),
+    "These are the mistakes that come straight from the prompt habit. Each pattern folds out into an example: a click opens the next one, and a click on a pattern's line opens or closes that one. One: one giant decision. Asking which model should review this PR as a single question hides two decisions; our triage asks how deep a review it needs and whether the code is high stakes, and code combines the answers, so a wrong pick points at one answer or one threshold. Two: no plan for the middle. NetworkSentinel has one cut at 0.85, so 0.84 is treated like 0.05; the castle demo has three outcomes, and between 0.3 and 0.7 it sends one scout, which is what 9 harmless visitors got instead of an alarm. This one matters most in production: decide what happens between the thresholds before you ship. Three: Jev where a rule would do. Our first version gave Jev the raw counts and asked it to compare them, and it missed floods; now code counts, and 18 of the 72 attackers get their alarm with no question asked. Four, the recommendation: keep it simple. We built an elaborate triage that split every diff into blocks, 878 of them for the 100 pull requests, and asked Jev seven questions about every block. Almost every pull request had one block that looked risky, so 98 of 100 went to Opus and it cost 16 dollars 22, almost the same as Opus on everything. The two questions per pull request we kept send 28 of 100 to a cheaper model and find the same 42 bugs for 14 dollars 15.", foot_r="Warnings")
 
 add("start", "", f'''
 <div class="head">

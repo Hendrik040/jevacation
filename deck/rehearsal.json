@@ -637,7 +637,7 @@
     {
       "slide": "avoid",
       "say": [
-        "Three patterns to avoid. They come straight from the prompt habit.",
+        "Four patterns to avoid. They come straight from the prompt habit.",
         "First, one giant decision: one question hiding four. When it's wrong, you can't tell why, and you can't debug it.",
         "Second, no plan for the middle: treating 0.55 like a yes.",
         "The unsettled band is where the bad calls live, so decide what happens between the thresholds before you ship. That one matters most in production.",

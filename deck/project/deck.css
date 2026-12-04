@@ -1273,3 +1273,33 @@ section.siege .foot { left: 96px; width: 1728px; }
 #framing-one h2 .fq-lo, #framing-one h2 .fq-hi { display: inline-block; padding: 0 18px 6px; line-height: 1.02; }
 #framing-one h2 .fq-lo { background: var(--ink); color: var(--paper); }
 #framing-one h2 .fq-hi { background: var(--pink-deep); color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+
+/* avoid: each pattern folds out into an example. Radios a0 (none) to a3; a click anywhere opens the next. */
+.av { position: relative; }
+#avoid .head { margin-bottom: -18px; }
+#avoid .row { padding: 13px 0; }
+.av input.av-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.av .av-next { display: none; position: fixed; inset: 0; z-index: 2; cursor: pointer; }
+section#avoid { position: relative; }
+section#avoid .av .av-next { position: absolute; inset: -400px -200px -800px -200px; }
+body:not([data-voice="on"]) .av:has(.a0:checked) .from-0, body:not([data-voice="on"]) .av:has(.a1:checked) .from-1,
+body:not([data-voice="on"]) .av:has(.a2:checked) .from-2, body:not([data-voice="on"]) .av:has(.a3:checked) .from-3 { display: block; }
+.av-row { position: relative; grid-template-rows: auto auto; row-gap: 0; }
+.av-row h3 { display: flex; align-items: baseline; gap: 14px; }
+.av-caret::before { content: "+"; font-family: var(--mono); font-size: 30px; font-weight: 400; color: var(--pink-deep); }
+.av-open, .av-close { position: absolute; left: 0; right: 0; top: 0; height: 110px; z-index: 3; cursor: pointer; }
+.av-close { display: none; }
+.av-ex { display: none; grid-column: 2 / -1; grid-template-columns: 1fr 40px 1.25fr; gap: 18px; align-items: stretch; margin-top: 12px; }
+.av:has(.a1:checked) .r1 .av-ex, .av:has(.a2:checked) .r2 .av-ex, .av:has(.a3:checked) .r3 .av-ex, .av:has(.a4:checked) .r4 .av-ex { display: grid; }
+.av:has(.a1:checked) .r1 .av-open, .av:has(.a2:checked) .r2 .av-open, .av:has(.a3:checked) .r3 .av-open, .av:has(.a4:checked) .r4 .av-open { display: none; }
+.av:has(.a1:checked) .r1 .av-close, .av:has(.a2:checked) .r2 .av-close, .av:has(.a3:checked) .r3 .av-close, .av:has(.a4:checked) .r4 .av-close { display: block; }
+.av:has(.a1:checked) .r1 .av-caret::before, .av:has(.a2:checked) .r2 .av-caret::before, .av:has(.a3:checked) .r3 .av-caret::before, .av:has(.a4:checked) .r4 .av-caret::before { content: "\2212"; }
+.av-box { border: 3px solid var(--ink); background: var(--paper); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
+.av-box.bad { border-style: dashed; }
+.av-box.good { box-shadow: 6px 6px 0 var(--ink); }
+.av-box p { margin: 0; }
+.av-ex .av-k { font-family: var(--mono); font-size: 17px; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-soft); }
+.av-ex .av-code { font-family: var(--mono); font-size: 20px; line-height: 1.35; color: var(--ink); display: flex; flex-direction: column; }
+.av-ex .av-v { font-size: 21px; line-height: 1.25; color: var(--ink-soft); margin-top: auto; }
+.av-box.good .av-v { color: var(--ink); font-weight: 600; }
+.av-arrow { align-self: center; font-size: 34px; text-align: center; }
