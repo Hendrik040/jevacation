@@ -136,6 +136,39 @@ const tray = createTray(ui.trayBox, host, {
 });
 let live = { render() {}, count: () => 0 };
 
+// The slide named after # in the address (the review page's Present opens /#<slide>). The stage
+// goes there once, as soon as the deck is drawn and the director has said hello.
+let startAt = decodeURIComponent(location.hash.slice(1));
+// The deck version the director presents (/api/deck). The review page can switch it; the director
+// then closes this page's connection, and the page draws the new version when it comes back.
+let deckVersion = 0;
+
+function goToStart() {
+  if (!startAt || !state.ready || !state.welcomed) return;
+  const id = startAt;
+  startAt = "";
+  if (state.slides.includes(id) && id !== state.deckSlide) navigate("goto", id);
+}
+
+/** After a director restart: when it now presents another version, draw that one, from the same slide. */
+async function reloadOnNewVersion() {
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    const health = await response.json();
+    if (deckVersion && Number.isInteger(health?.version) && health.version !== deckVersion) {
+      location.hash = state.deckSlide;
+      location.reload();
+    }
+  } catch {
+    // The director is away again; the next hello tries once more.
+  }
+}
+
+/** The review page, on the version and the slide this stage shows. */
+function openReview() {
+  location.href = `/review?v=${deckVersion || 1}#${encodeURIComponent(state.deckSlide)}`;
+}
+
 // ------------------------------------------------------------------ the frame
 
 /** Scale the 1920 by 1080 frame to fit the window, centred, with black bars where the shape differs. */
@@ -230,6 +263,7 @@ async function loadDeck() {
     if (!response.ok) throw new Error(`The director answered ${response.status}.`);
     deck = await response.json();
     if (!deck || !Array.isArray(deck.slides) || deck.slides.length === 0) throw new Error("The deck has no slides.");
+    deckVersion = Number.isInteger(deck.version) ? deck.version : 1;
   } catch (error) {
     state.loadError = error instanceof Error ? error.message : String(error);
     render();
@@ -293,6 +327,7 @@ async function loadDeck() {
     if (html && showComposed(html)) state.shownBy = pending.cause;
   }
   render();
+  goToStart();
 }
 
 // ------------------------------------------------------------------ the director
@@ -347,6 +382,8 @@ function onHello(message) {
   const keep = state.ready && state.welcomed && (restarted || state.movedOffline) && state.slides.includes(state.deckSlide);
   state.welcomed = true;
   state.instance = instance;
+  if (restarted) reloadOnNewVersion();
+  queueMicrotask(goToStart);
   state.movedOffline = false;
   state.pendingShow = null;
   state.versionError = null;
@@ -736,6 +773,9 @@ function press(key) {
       state.help = !state.help;
       render();
       return true;
+    case "e":
+      openReview();
+      return true;
     case "a":
       // The slide-only window for the second screen, as a window of its own that can be dragged
       // there. A key press is the user gesture that lets the page open it. Pressed again, it only
@@ -748,7 +788,7 @@ function press(key) {
 }
 
 /** The keys that switch something on or off. Holding one down must not flip it back and forth. */
-const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape", "x", "a"]);
+const TOGGLES = new Set([" ", "Spacebar", "q", "o", "t", "m", "f", "?", "/", "Enter", "c", "Escape", "x", "a", "e"]);
 
 function onKeyDown(event) {
   // Combinations belong to the browser (Ctrl+R, Alt+Left ...).

@@ -1,6 +1,9 @@
 """The local web server: serves the stage page and the deck, and carries the WebSocket.
 
-    GET /            the stage page (stage/index.html)
+    GET /            the stage page (stage/index.html): present mode
+    GET /present     the same page
+    GET /review      the review page (stage/review.html): edit and review mode
+    POST /api/present/version   present another version of the deck: {"version": n}
     GET /stage/...   the page's own files
     GET /deck/...    the deck's stylesheet, slides and images
     GET /api/deck    everything the page needs to draw the slides, as JSON
@@ -21,7 +24,7 @@ import logging
 from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from aiohttp import WSMsgType, web
@@ -137,6 +140,18 @@ class Hub:
         await asyncio.gather(*(one(page, transport) for page, transport in pages))
 
 
+class _Live:
+    """What the server presents right now: the director, its deck payload and the version number.
+
+    Replaced as a whole when POST /api/present/version switches to another version of the deck."""
+
+    def __init__(self, director: Director, payload: dict[str, Any], version: int) -> None:
+        self.director = director
+        self.payload = payload
+        self.version = version
+        self.task: asyncio.Task[Any] | None = None
+
+
 DIRECTOR = web.AppKey("director", Director)
 HUB = web.AppKey("hub", Hub)
 LOOP_TASK = web.AppKey("loop_task", asyncio.Task)
@@ -203,12 +218,20 @@ def build_app(
     deck_payload: dict[str, Any],
     host: str,
     notes_path: Path = Path("review/notes.json"),
+    version: int = 1,
+    switch: Callable[[int], tuple[Director, dict[str, Any]]] | None = None,
 ) -> web.Application:
     """The web application around a director. `deck_payload` is what `director.deck.deck_page` returned.
 
     `notes_path` is the file the review page (/review) keeps its notes in; see director/review.py.
+
+    Present mode and edit-and-review mode are one app on this one server. `version` is the version
+    of the deck the director talks on now. `switch(n)` makes a director and a deck payload for
+    version n; with it, POST /api/present/version replaces the running director, so the version
+    picked on the review page is the one that is presented. Without it that route answers 409.
     """
     hub = Hub()
+    live = _Live(director, deck_payload, version)
     director.send = hub.broadcast
     connections = itertools.count(1)
     # For the pages that gave themselves an id in hello: the number their words are heard under.
@@ -234,24 +257,25 @@ def build_app(
         return web.FileResponse(stage_dir / "index.html")
 
     async def api_deck(request: web.Request) -> web.Response:
-        return web.json_response(deck_payload)
+        return web.json_response({**live.payload, "version": live.version})
 
     async def api_health(request: web.Request) -> web.Response:
         return web.json_response(
             {
                 "ok": True,
-                "instance": director.instance,
-                "jev": "simulated" if director.jev.simulated else "live",
-                "model": director.model,
-                "answered_by": list(director.answered_by),
-                "on_screen": director.rules.on_screen,
-                "mode": director.rules.mode,
-                "paused": director.rules.paused,
-                "manual": director.manual,
-                "ticks": director.ticks,
-                "failed": director.failed,
-                "input_tokens": director.input_tokens,
+                "instance": live.director.instance,
+                "jev": "simulated" if live.director.jev.simulated else "live",
+                "model": live.director.model,
+                "answered_by": list(live.director.answered_by),
+                "on_screen": live.director.rules.on_screen,
+                "mode": live.director.rules.mode,
+                "paused": live.director.rules.paused,
+                "manual": live.director.manual,
+                "ticks": live.director.ticks,
+                "failed": live.director.failed,
+                "input_tokens": live.director.input_tokens,
                 "pages": len(hub),
+                "version": live.version,
             }
         )
 
@@ -294,11 +318,11 @@ def build_app(
         try:
             if isinstance(message, protocol.Hello):
                 number = speaker_of(message.load, number)
-                for reply in director.hello_messages():
+                for reply in live.director.hello_messages():
                     if not await hub.send_to(page, reply):
                         break
             else:
-                await director.handle(message, number)
+                await live.director.handle(message, number)
         except asyncio.CancelledError:
             raise
         except Exception as error:  # noqa: BLE001 - one bad message must not end the page's connection
@@ -312,18 +336,19 @@ def build_app(
         return number
 
     async def start_loop(app: web.Application) -> None:
-        app[LOOP_TASK] = asyncio.create_task(director.run(), name="director-loop")
+        live.task = asyncio.create_task(live.director.run(), name="director-loop")
+        app[LOOP_TASK] = live.task
 
     async def close_pages(app: web.Application) -> None:
         # on_shutdown runs before aiohttp waits for open requests to finish. A WebSocket never
         # finishes by itself, so without this Ctrl+C would wait the whole shutdown timeout.
-        director.stop()
+        live.director.stop()
         await hub.close()
 
     async def stop_loop(app: web.Application) -> None:
-        director.stop()
+        live.director.stop()
         await hub.close()
-        task = app.get(LOOP_TASK)
+        task = live.task
         try:
             if task is not None and not task.done():
                 done, _ = await asyncio.wait({task}, timeout=LOOP_STOP_TIMEOUT_S)
@@ -332,7 +357,7 @@ def build_app(
                     task.cancel()
                     await asyncio.gather(task, return_exceptions=True)
         finally:
-            await director.aclose()
+            await live.director.aclose()
 
     # ---------------------------------------------------------------- the review page
 
@@ -421,10 +446,51 @@ def build_app(
                 return web.json_response({"error": str(error)}, status=400)
         return web.json_response({"note": note, "notes": doc})
 
+    # ---------------------------------------------------------------- present another version
+
+    switch_lock = asyncio.Lock()
+
+    async def present_version(request: web.Request) -> web.Response:
+        if not same_origin(request):
+            raise web.HTTPForbidden(text="Only the director's own pages can change the version that is presented.")
+        if switch is None:
+            return web.json_response({"error": "This server presents one fixed version."}, status=409)
+        try:
+            body = await request.json()
+            number = int(body["version"])
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return web.json_response({"error": 'Send {"version": <number>}.'}, status=400)
+        async with switch_lock:
+            if number == live.version:
+                return web.json_response({"version": live.version, "slides": len(live.payload.get("slides", []))})
+            try:
+                new_director, payload = await asyncio.to_thread(switch, number)
+            except (DeckError, versions.VersionError, OSError) as error:
+                return web.json_response({"error": str(error)}, status=400)
+            old = live.director
+            old.stop()
+            task = live.task
+            if task is not None and not task.done():
+                done, _ = await asyncio.wait({task}, timeout=LOOP_STOP_TIMEOUT_S)
+                if not done:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+            # The recording goes on in the same file: only the Jev client of the old run is closed.
+            await old.jev.aclose()
+            new_director.send = hub.broadcast
+            live.director, live.payload, live.version = new_director, payload, number
+            live.task = asyncio.create_task(new_director.run(), name="director-loop")
+            log.info("now presenting version %d (%d slides)", number, len(payload.get("slides", [])))
+            # Every open page says hello again to the new director and loads the new deck.
+            await hub.close()
+        return web.json_response({"version": number, "slides": len(payload.get("slides", []))})
+
     app = web.Application(middlewares=[local_guard(host)], client_max_size=MAX_MESSAGE_BYTES)
-    app[DIRECTOR] = director
+    app[DIRECTOR] = live.director
     app[HUB] = hub
     app.router.add_get("/", index)
+    app.router.add_get("/present", index)
+    app.router.add_post("/api/present/version", present_version)
     app.router.add_get("/api/deck", api_deck)
     app.router.add_get("/api/health", api_health)
     app.router.add_get("/ws", websocket)

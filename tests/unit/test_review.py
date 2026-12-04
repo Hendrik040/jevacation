@@ -164,3 +164,14 @@ def test_a_valid_json_file_with_a_bad_note_names_the_file(tmp_path: Path) -> Non
     path.write_text(json.dumps({"version": 1, "notes": [{"slide": "a"}]}), encoding="utf-8")
     with pytest.raises(ReviewError, match="notes.json"):
         load(path)
+
+
+def test_a_note_keeps_the_click_it_was_left_on() -> None:
+    doc, _ = apply(empty(), {"op": "add", "note": {"slide": "pipeline", "kind": "slide", "comment": "Step 4 reads badly.", "step": 3}}, "now")
+    assert doc["notes"][0]["step"] == 3
+
+
+@pytest.mark.parametrize("step", [-1, review.MAX_STEP + 1, 1.5, True, "2"])
+def test_a_note_step_must_be_a_small_whole_number(step: object) -> None:
+    with pytest.raises(ReviewError):
+        apply(empty(), {"op": "add", "note": {"slide": "pipeline", "kind": "slide", "comment": "x", "step": step}}, "now")

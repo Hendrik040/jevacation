@@ -40,7 +40,7 @@ from tests.integration.server_kit import (
 
 HEALTH_FIELDS = {
     "ok", "instance", "jev", "model", "answered_by", "on_screen", "mode", "paused", "manual", "ticks", "failed",
-    "input_tokens", "pages",
+    "input_tokens", "pages", "version",
 }
 
 GOOD_HOSTS = [
@@ -99,19 +99,19 @@ async def test_static_files_are_served_with_their_type(tmp_path: Path, path: str
         assert content_type in response.headers["Content-Type"]
 
 
-async def test_api_deck_returns_the_payload_unchanged(tmp_path: Path) -> None:
+async def test_api_deck_returns_the_payload_and_the_version(tmp_path: Path) -> None:
     async with running(tmp_path) as rig:
         response = await rig.get("/api/deck")
         assert response.status == 200
         assert response.headers["Content-Type"].startswith("application/json")
-        assert json.loads(await response.text()) == DECK_PAYLOAD
+        assert json.loads(await response.text()) == {**DECK_PAYLOAD, "version": 1}
 
 
 async def test_api_deck_with_an_empty_payload(tmp_path: Path) -> None:
     async with running(tmp_path, deck_payload={}) as rig:
         response = await rig.get("/api/deck")
         assert response.status == 200
-        assert json.loads(await response.text()) == {}
+        assert json.loads(await response.text()) == {"version": 1}
 
 
 @pytest.mark.parametrize(
@@ -350,6 +350,7 @@ async def test_health_before_any_tick(tmp_path: Path) -> None:
             "failed": 0,
             "input_tokens": 0,
             "pages": 0,
+            "version": 1,
         }
 
 

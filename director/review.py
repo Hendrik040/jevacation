@@ -32,10 +32,11 @@ MAX_POINTS = 5000
 MAX_UNDER = 5
 LONG_TEXT = 4000
 SHORT_TEXT = 500
+MAX_STEP = 100
 
 FIELDS = {
     "id", "slide", "slide_title", "kind", "at", "points", "box", "under", "target",
-    "comment", "text_wanted", "status", "reply", "created",
+    "comment", "text_wanted", "status", "reply", "created", "step",
 }
 SET_BY_STORE = {"id", "status", "created", "reply"}
 REQUIRED = {"pin": ("at",), "stroke": ("points", "box"), "text": ("target", "text_wanted"), "slide": ("comment",)}
@@ -100,6 +101,11 @@ def _check_note(note: Any) -> None:
             _text(note[field], field, LONG_TEXT, non_empty=(field == "comment" and kind == "slide"))
     if "status" in note and note["status"] not in STATUSES:
         raise ReviewError(f"status must be one of {', '.join(STATUSES)}.")
+    if "step" in note:
+        # The click-through step of the slide the note was left on: 0 is the slide as it opens.
+        step = note["step"]
+        if isinstance(step, bool) or not isinstance(step, int) or not 0 <= step <= MAX_STEP:
+            raise ReviewError(f"step must be a whole number from 0 to {MAX_STEP}.")
     if "id" in note:
         _text(note["id"], "id", 20, non_empty=True)
     if "created" in note:

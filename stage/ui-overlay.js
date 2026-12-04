@@ -41,6 +41,7 @@ export const HELP_KEYS = [
   ["/", "Type a line instead of saying it"],
   ["f", "Full screen on or off. Holding Escape also leaves it"],
   ["a", "Open the audience window (slides only) for the second screen"],
+  ["e", "Edit & review: comment on this slide, in this version"],
   ["?", "Show or hide this card"],
 ];
 

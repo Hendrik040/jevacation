@@ -18,19 +18,21 @@
 <body>
 <header class="bar">
   <select id="version" class="version" aria-label="Version" title="The version of the deck you are looking at"></select>
-  <button type="button" id="prev" title="Previous slide (←)">‹</button>
+  <button type="button" id="prev" title="Previous click, or the slide before (←)">‹</button>
   <select id="slide-list" aria-label="Slide"></select>
   <span id="slide-count" class="count"></span>
-  <button type="button" id="next" title="Next slide (→)">›</button>
+  <button type="button" id="next" title="Next click on this slide, then the next slide (→)">›</button>
   <span class="gap"></span>
   <div class="tools" role="radiogroup" aria-label="Tool">
     <button type="button" data-tool="pin" title="Pin a comment on a spot (1)">1 Pin</button>
     <button type="button" data-tool="pen" title="Draw by hand (2)">2 Pen</button>
     <button type="button" data-tool="text" title="Ask for a text change (3)">3 Text</button>
     <button type="button" data-tool="slide" title="Comment on the whole slide (4)">4 Slide note</button>
+    <button type="button" data-tool="play" title="Click through the slide and play its animations (5)">5 Play</button>
   </div>
   <button type="button" id="cut" class="cut" title="Cut this slide from this version (X)">✂ Cut</button>
   <label class="show-done"><input type="checkbox" id="show-done"> Show done</label>
+  <button type="button" id="present" class="present" title="Present this version from this slide, with voice control (P)">▶ Present</button>
 </header>
 <main>
   <div id="stage" class="stage">
@@ -59,7 +61,7 @@
       <textarea id="slide-note-text" rows="3" placeholder="Anything about this slide…"></textarea>
       <button type="submit">Add note</button>
     </form>
-    <p class="hint">Saved to review/notes.json. Arrows change the slide, 1 to 4 pick a tool, X cuts the slide from this version, Escape cancels.</p>
+    <p class="hint">Saved to review/notes.json. Arrows walk each slide's clicks, then change the slide; a note remembers its click. 1 to 4 pick a tool, 5 plays the slide (click through it), X cuts the slide from this version, P presents this version from this slide, Escape cancels.</p>
   </aside>
 </main>
 <noscript>This page needs JavaScript.</noscript>

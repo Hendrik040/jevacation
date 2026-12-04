@@ -46,6 +46,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 .cut[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); color: var(--ink); font-weight: 600; }
 .cut:disabled { opacity: 0.4; cursor: not-allowed; border-color: #444; }
 .show-done { display: flex; gap: 6px; align-items: center; color: var(--mute); margin-left: 10px; }
+.present { margin-left: 12px; background: var(--pink); border-color: var(--pink); color: var(--ink); font-weight: 600; }
+/* The Play tool: clicks reach the slide itself (tabs, steps, charts) and the drawing layer steps aside. */
+body[data-tool="play"] .frame iframe { pointer-events: auto; }
+body[data-tool="play"] .frame svg { pointer-events: none; }
 
 /* ------------------------------------------------------------------ the slide */
 main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }

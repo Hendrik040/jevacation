@@ -26,7 +26,7 @@ import { parseSection } from "./ui-tray.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const KIND_LABEL = { pin: "pin", stroke: "drawing", text: "text change", slide: "slide note" };
-const TOOLS = ["pin", "pen", "text", "slide"];
+const TOOLS = ["pin", "pen", "text", "slide", "play"];
 const MAX_UNDER = 5;
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +75,7 @@ const state = {
   versions: { versions: [] },
   version: Number(new URLSearchParams(location.search).get("v")) || 1,
   versionsError: "",
+  click: 0, // how many of the slide's own clicks (steps, nodes, views, reveals) are taken
 };
 
 let idoc = null; // the iframe's document
@@ -293,6 +294,21 @@ async function loadDeck() {
   ].join("");
   await frameLoaded(ui.iframe, `<!doctype html><html><head><meta charset="utf-8">${links}</head><body><div class="jv-slides"></div></body></html>`);
   idoc = ui.iframe.contentDocument;
+  // With the Play tool a click puts the focus inside the slide. The page's keys (arrows, tools,
+  // cut, present) still work from there, except on the slide's own controls, where arrows step
+  // between the options of a click-through.
+  idoc.addEventListener("change", (event) => {
+    const clicks = clicksOf(sectionOf(state.slide));
+    const at = clicks.indexOf(event.target);
+    if (at >= 0) {
+      state.click = at + 1;
+      render();
+    }
+  });
+  idoc.addEventListener("keydown", (event) => {
+    if (event.target instanceof idoc.defaultView.HTMLInputElement) return;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey }));
+  });
   const box = idoc.querySelector(".jv-slides");
   for (const slide of deck.slides) {
     const section = parseSection(slide.html);
@@ -316,30 +332,90 @@ function sectionOf(id) {
 }
 
 /** Show a slide (or a removed slide's notes) and read the notes again. */
-async function show(id) {
+async function show(id, click = 0) {
   leaveEditor();
   state.slide = id;
   state.hover = null;
   const section = sectionOf(id);
   for (const other of idoc ? idoc.querySelector(".jv-slides").children : []) other.classList.toggle("jv-on", other === section);
-  // The slide is shown as it ends up: entrance animations are finished, looping ones keep going.
-  if (section && idoc) {
+  // With the Play tool the slide starts from the beginning: its animations run and its
+  // click-throughs start on their first step. Otherwise it is shown as it ends up: entrance
+  // animations are finished, looping ones keep going.
+  if (section && state.tool === "play") replay(section);
+  else if (section && idoc) {
     for (const animation of idoc.getAnimations()) {
       const end = animation.effect?.getComputedTiming().endTime;
       if (Number.isFinite(end)) animation.finish();
     }
   }
+  setClick(click);
   history.replaceState(null, "", `#${encodeURIComponent(id)}`);
   render();
   await fetchNotes();
 }
 
+/** Start a slide again from the beginning: a fresh copy restarts its animations and its click-throughs. */
+function replay(section) {
+  const fresh = section.cloneNode(true);
+  section.replaceWith(fresh);
+  fresh.classList.add("jv-on");
+}
+
+/**
+ * The slide's own clicks, in order: every radio button and checkbox the slide opens without. Taking
+ * click k checks the k-th of them, so a pipeline walks its steps, a chart switches views, a hidden
+ * number appears. The deck's click-throughs are CSS on :checked, so checking the input is the click.
+ */
+function clicksOf(section) {
+  if (!section) return [];
+  return [...section.querySelectorAll("input[type=radio], input[type=checkbox]")].filter((input) => !input.defaultChecked);
+}
+
+/** Put the slide on its click k: back to how it opens, then the first k clicks taken. */
+function setClick(k) {
+  const section = sectionOf(state.slide);
+  const clicks = clicksOf(section);
+  state.click = Math.max(0, Math.min(clicks.length, k));
+  if (!section) return;
+  for (const input of section.querySelectorAll("input")) input.checked = input.defaultChecked;
+  clicks.slice(0, state.click).forEach((input) => { input.checked = true; });
+}
+
+/** The arrows walk the slide's own clicks first, then move on to the next slide (or back to the last click of the one before). */
 function step(by) {
   const kept = shown();
   if (kept.length === 0) return;
+  const total = clicksOf(sectionOf(state.slide)).length;
+  if ((by > 0 && state.click < total) || (by < 0 && state.click > 0)) {
+    setClick(state.click + by);
+    render();
+    return;
+  }
   const index = kept.indexOf(state.slide);
   const next = index < 0 ? 0 : Math.min(kept.length - 1, Math.max(0, index + by));
-  if (kept[next] !== state.slide) show(kept[next]);
+  if (kept[next] === state.slide) return;
+  show(kept[next], by < 0 ? clicksOf(sectionOf(kept[next])).length : 0);
+}
+
+/** Switch to present mode: the server presents this version, and the stage opens on this slide. */
+async function present() {
+  const button = $("present");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/present/version", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version: state.version }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || `The server answered ${response.status}.`);
+    }
+    location.href = `/#${encodeURIComponent(state.slide)}`;
+  } catch (error) {
+    button.disabled = false;
+    alert(`Could not start presenting: ${error instanceof Error ? error.message : error}`);
+  }
 }
 
 // ------------------------------------------------------------------ what is under a point
@@ -430,6 +506,10 @@ function setTool(tool) {
   state.hover = null;
   render();
   if (tool === "slide") ui.slideNoteText.focus();
+  if (tool === "play" && sectionOf(state.slide)) {
+    replay(sectionOf(state.slide));
+    setClick(0);
+  }
 }
 
 ui.ink.addEventListener("pointerdown", (event) => {
@@ -533,6 +613,7 @@ function saveEditor() {
     const why = ui.editorWhy.value.trim();
     Object.assign(fields, { target: pending.target, text_wanted: text, comment: why || undefined });
   }
+  if (state.click > 0) fields.step = state.click;
   closeEditor();
   submit(newNote(pending.kind, state.slide, fields));
 }
@@ -556,7 +637,9 @@ ui.slideNote.addEventListener("submit", (event) => {
   const text = ui.slideNoteText.value.trim();
   if (!text || !state.slide) return;
   ui.slideNoteText.value = "";
-  submit(newNote("slide", state.slide, { slide_title: state.titles[state.slide] || "", comment: text }));
+  const fields = { slide_title: state.titles[state.slide] || "", comment: text };
+  if (state.click > 0) fields.step = state.click;
+  submit(newNote("slide", state.slide, fields));
 });
 
 // ------------------------------------------------------------------ drawing the page
@@ -659,7 +742,7 @@ function drawList() {
     if (!shown.includes(note)) continue;
     const item = el("li", [note.status === "done" ? "done" : "", note.id === state.hot ? "hot" : ""].join(" "));
     const head = el("div", "note-head");
-    head.append(el("span", "n", String(notes.indexOf(note) + 1)), el("span", "", KIND_LABEL[note.kind]), el("span", "grow"), el("span", "", `${note.id} · ${note.status}`));
+    head.append(el("span", "n", String(notes.indexOf(note) + 1)), el("span", "", KIND_LABEL[note.kind]), el("span", "grow"), el("span", "", `${note.step ? `click ${note.step} · ` : ""}${note.id} · ${note.status}`));
     item.append(head, noteBody(note));
     if (note.reply) item.append(el("div", "note-reply", note.reply));
     const actions = el("div", "note-actions");
@@ -671,6 +754,8 @@ function drawList() {
     );
     item.append(actions);
     item.addEventListener("click", () => {
+      // A note left on one of the slide's clicks puts the slide back on that click.
+      if (note.step !== undefined && note.step !== state.click) setClick(note.step);
       state.hot = note.id;
       render();
       setTimeout(() => {
@@ -754,7 +839,8 @@ function drawSlideList() {
   ui.list.replaceChildren(...parts);
   ui.list.value = state.slide;
   const index = kept.indexOf(state.slide);
-  ui.count.textContent = index >= 0 ? `${index + 1}/${kept.length}` : "removed";
+  const clicks = clicksOf(sectionOf(state.slide)).length;
+  ui.count.textContent = (index >= 0 ? `${index + 1}/${kept.length}` : "removed") + (clicks ? ` · click ${state.click}/${clicks}` : "");
 }
 
 function drawBanner() {
@@ -796,7 +882,8 @@ document.addEventListener("keydown", (event) => {
   if (target instanceof HTMLElement && target.closest("textarea, input[type=text], select")) return;
   if (event.key === "ArrowRight") step(1);
   else if (event.key === "ArrowLeft") step(-1);
-  else if (["1", "2", "3", "4"].includes(event.key)) setTool(TOOLS[Number(event.key) - 1]);
+  else if (["1", "2", "3", "4", "5"].includes(event.key)) setTool(TOOLS[Number(event.key) - 1]);
+  else if (event.key === "p" || event.key === "P") present();
   else if (event.key === "x" || event.key === "X") toggleCut();
   else if (event.key === "Escape") {
     state.drawing = null;
@@ -807,6 +894,7 @@ document.addEventListener("keydown", (event) => {
 
 for (const tool of document.querySelectorAll("[data-tool]")) tool.addEventListener("click", () => setTool(tool.dataset.tool));
 ui.prev.addEventListener("click", () => step(-1));
+$("present").addEventListener("click", present);
 ui.next.addEventListener("click", () => step(1));
 ui.list.addEventListener("change", () => show(ui.list.value));
 ui.showDone.addEventListener("change", () => {

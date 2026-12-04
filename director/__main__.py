@@ -25,7 +25,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Iterator, Sequence
+from typing import Any, Iterator, Sequence
 
 from .config import Settings, SettingsError, load_settings
 
@@ -261,14 +261,20 @@ def cmd_serve(args: argparse.Namespace) -> int:
     try:
         load_env_file(Path(".env"))
         settings = _settings(args.settings)
-        deck = load_deck(args.deck)
+        whole_deck = load_deck(args.deck)
         # The room sees the stage page, so the speaker notes are cut out before anything is served.
-        payload = without_notes(deck_page(args.deck))
-        whole = len(deck.slides)
-        if args.version != versions.WHOLE:
+        whole_payload = without_notes(deck_page(args.deck))
+        whole = len(whole_deck.slides)
+
+        def version_of(number: int) -> tuple[Any, dict[str, Any]]:
+            """The deck and the page payload for one version, read fresh from versions.json."""
+            if number == versions.WHOLE:
+                return whole_deck, whole_payload
             chosen = versions.load(Path(args.deck) / "versions.json")
-            keep = versions.kept([slide.id for slide in deck.slides], chosen, args.version)
-            deck, payload = versions.narrow(deck, payload, keep)
+            keep = versions.kept([slide.id for slide in whole_deck.slides], chosen, number)
+            return versions.narrow(whole_deck, whole_payload, keep)
+
+        deck, payload = version_of(args.version)
     except (SettingsError, DeckError, versions.VersionError, OSError) as error:
         return _fail(f"Cannot start: {_plain(error)}")
     stage_dir = Path(args.stage)
@@ -293,6 +299,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
         recorder.close()
         return _fail(f"Cannot start: {error}")
     director = Director(deck, settings, client, recorder=recorder)
+
+    def switch(number: int) -> tuple[Director, dict[str, Any]]:
+        """A director for another version of the deck, on the same settings, Jev mode and recording.
+
+        Used by the review page's Present button (POST /api/present/version)."""
+        new_deck, new_payload = version_of(number)
+        new_client = make_client(new_deck, settings, simulate=args.simulate)
+        return Director(new_deck, settings, new_client, recorder=recorder), new_payload
     recorder.meta(
         settings=settings,
         deck=deck,
@@ -307,6 +321,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         deck_payload=payload,
         host=args.host,
         notes_path=Path(args.notes),
+        version=args.version,
+        switch=switch,
     )
 
     shown_host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0", "::") else args.host
