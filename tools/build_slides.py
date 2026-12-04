@@ -195,12 +195,13 @@ def use_chart():
 
 
 add("money", "", f'''
+<label class="mo-go" aria-label="show the chart"><input type="checkbox" class="mo-in"></label>
 <div class="head">
-<p class="label">Why Jev</p>
-<h2>A Trillion Dollars In. Growth Flat.</h2>
+<p class="label mo-why">Why Jev</p>
+<h2 class="mo-rest">A Trillion Dollars In. Growth Flat.</h2>
 </div>
-{money_chart()}''',
-    "Start with the money. Since 2013 private investors have put more than a trillion dollars into AI companies, almost 700 billion of it in the US, and last year alone was the biggest jump. Now look underneath: GDP growth, the US and the world, sits where it always sat, around two to three percent. The one big swing is COVID, not AI. The dashed line is the launch of ChatGPT, November 2022: the start of the boom everyone means when they say AI. Most of the money came after it. So the money arrived, and the growth has not, yet. Something is still missing. Careful with the claim: this is private funding only, so the Big Tech data-centre spending is not even in it; the real number is far bigger. And GDP is slow: electricity took decades to show up in productivity, because factories had to be rebuilt around it first. Say 'not yet', not 'never'.",
+<div class="mo-rest">{money_chart()}</div>''',
+    "Open on the words Why Jev, then click the slide to bring in the title and the chart. Start with the money. Since 2013 private investors have put more than a trillion dollars into AI companies, almost 700 billion of it in the US, and last year alone was the biggest jump. Now look underneath: GDP growth, the US and the world, sits where it always sat, around two to three percent. The one big swing is COVID, not AI. The dashed line is the launch of ChatGPT, November 2022: the start of the boom everyone means when they say AI. Most of the money came after it. So the money arrived, and the growth has not, yet. Something is still missing. Careful with the claim: this is private funding only, so the Big Tech data-centre spending is not even in it; the real number is far bigger. And GDP is slow: electricity took decades to show up in productivity, because factories had to be rebuilt around it first. Say 'not yet', not 'never'.",
     foot_l="Sources: World Bank WDI; Quid via Stanford AI Index 2026 (private funding, 2021 dollars)", foot_r="Opening")
 
 add("automation", "", f'''
@@ -569,22 +570,39 @@ def types_board():
     return board("types", 288, 300, p, "The state reaches three chips, a Noul, a Choice and a Score, answered in one pass")
 
 
+# one-call: what Jev is, in one call, disclosed step by step. Five steps (state, questions, Jev, answers,
+# your code) are radio buttons: the step row and a click anywhere on the slide move to the next one, and
+# each step keeps what came before on screen. No script. It merges the "What Jev is" slide: its three
+# numbers sit under the Jev box.
+ONE_CALL_STEPS = ["state", "questions", "Jev", "answers", "your code"]
+
+
+def one_call_steps():
+    chips = "".join(f'<label class="oc-chip c-{i}"><input type="radio" name="oc" class="o-{i}"{" checked" if i == 1 else ""}>'
+                    f'<span class="chip">{i} &middot; {name}</span></label>' for i, name in enumerate(ONE_CALL_STEPS, 1))
+    advance = "".join(f'<label class="oc-adv a-{i}" aria-label="next step"><input type="radio" name="oc" class="o-{i}"></label>'
+                      for i in range(2, len(ONE_CALL_STEPS) + 1))
+    return f'<div class="oc-steps">{chips}</div>{advance}'
+
+
 add("one-call", "", f'''
+<div class="oc">
 <div class="head">
-<p class="label">One call, three answer types</p>
-<h2>Noul, Choice And Score In One Call</h2>
+<p class="label">What Jev is / one call</p>
+<h2>Jev Makes Judgments. Code Makes Decisions.</h2>
 </div>
+{one_call_steps()}
 <div class="flow types-flow">
 <div class="stack">
-<div class="node in" style="--i:0"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
-<div class="node in" style="--i:1"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
+<div class="node oc-b b-1"><span class="chip">state</span><p class="body">message: "Checkout is down for every EU customer"</p></div>
+<div class="node oc-b b-2"><span class="chip">questions</span><p class="q">urgent: Noul</p><p class="q">team: Choice</p><p class="q">severity: Score</p></div>
 </div>
-<p class="arrow">&rarr;</p>
-<div class="node hot in" style="--i:2"><span class="chip">jev</span>{types_board()}</div>
-<p class="arrow">&rarr;</p>
-<div class="node in" style="--i:3"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
-<p class="arrow">&rarr;</p>
-<div class="node dash in" style="--i:4"><span class="chip">your code</span><div class="code mini">
+<p class="arrow oc-b b-3">&rarr;</p>
+<div class="node hot oc-b b-3"><span class="chip">jev</span>{types_board()}<div class="oc-stats"><p><b>~100 ms</b> per call</p><p><b>$0.042</b> per M input tokens</p><p><b>typed</b>, nothing to parse</p></div></div>
+<p class="arrow oc-b b-4">&rarr;</p>
+<div class="node oc-b b-4"><span class="chip">answers</span><p class="q">urgent <b>0.94</b></p><p class="q">team <b>payments</b></p><p class="q">severity <b>3 of 4</b></p><p class="body">a yes/no, one of a set, a level</p></div>
+<p class="arrow oc-b b-5">&rarr;</p>
+<div class="node dash oc-b b-5"><span class="chip">your code</span><div class="code mini">
 <p><span class="k">if</span> a.urgent &gt;= 0.7:</p>
 <p>&#160;&#160;page(a.team)</p>
 <p><span class="k">elif</span> a.severity &gt;= 2:</p>
@@ -592,9 +610,10 @@ add("one-call", "", f'''
 <p><span class="k">else</span>:</p>
 <p>&#160;&#160;auto_reply()</p>
 </div></div>
+</div>
 </div>''',
-    "One call with all three answer types inside it. One message: checkout is down for every EU customer. Three questions on it: a Noul for urgency, a Choice for the team, a Score for severity. Jev answers all three in one pass against the same message: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. Then the dashed box: five lines of your code turn three judgments into one action, paging the team, queueing it, or an automatic reply. Change the policy and you change the if, not the questions. [The answers are illustrative; run the three questions once against your key to show real ones.]",
-    foot_l="Question types: TypeSafe docs; answers illustrative", foot_r="The paradigm")
+    "What Jev is, in one call. Click through it. First the state: one message, checkout is down for every EU customer. Then the questions about it: a Noul for urgency, a Choice for the team, a Score for severity. Then Jev answers all three in one pass, in about 100 milliseconds, for four cents per million input tokens, with free output, and the answer is always typed, so there is nothing to parse. The answers: 0.94, payments, level 3 of 4. A yes/no, one of a set, a level. And then your code: five lines turn three judgments into one action, paging the team, queueing it, or an automatic reply. That is the whole idea: Jev makes judgments, code makes decisions. Change the policy and you change the if, not the questions. [Speed and price are TypeSafe's own numbers; say so. The answers are illustrative; run the three questions once against your key to show real ones.]",
+    foot_l="Question types, speed and price: TypeSafe docs; answers illustrative", foot_r="The paradigm")
 
 add("parts", "", f'''
 <div class="head">
@@ -783,15 +802,11 @@ def pipeline():
 
 add("pipeline", "", f'''
 <div class="tri-head in" style="--i:0">
-<div class="col gap-s">
-<p class="label">The code-review agent / one PR, end to end</p>
-<h2>What Happens To One Pull Request?</h2>
-</div>
-<p class="lede">Six steps from a PR link to a review. Jev makes three small decisions on the way; the model does the reviewing.</p>
+<h2>The Code Review Pipeline</h2>
 </div>
 {win("review.pipeline", pipeline(), cls="pl", i=1, tight=True)}''',
     "Before the seven examples, one real agent in one picture: the code-review agent this talk ends with. A pull request link goes in and one GitHub review comes out, in six steps. Click through them. One: code fetches the diff and clones the repository into a sandbox, a local folder or a Daytona workspace. Two: Jev triages the PR, picking the cheapest model it trusts with it; the closer comes back to this. Three: vector search finds past maintainer corrections, and Jev keeps the ones that apply and drops anything that tries to instruct the reviewer. Four: Jev decides which callers and callees go into the reviewer's context, which cut the context to about a tenth with the same bugs found. Five: the model, Opus 5.5 by default, reads, searches and runs code in the sandbox until it submits findings. Six: the findings are posted as one review on the changed lines. The point: Jev never reviews code. It makes three small typed decisions around the model, and code acts on its answers. [If asked: the context step is in an open pull request, not yet on main.]",
-    foot_l="Source: code-review-agent repository, 3 Dec 2026", foot_r="Thought examples")
+    foot_l="", foot_r="")
 
 # The benchmark: BugsInPy, the open dataset the code-review agent is measured on. Facts from the
 # code-review-agent repository: bugsinpy_bench/README.md (501 curated bugs, 17 projects upstream) and

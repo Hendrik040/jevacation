@@ -269,7 +269,7 @@
         },
         {
           "id": "one-call.one-pass",
-          "text": "Jev answers all three in one pass against the same message: a yes/no, one of a set and a level."
+          "text": "Jev answers all three in one pass, in about 100 milliseconds, and the answer is always typed: a yes/no, one of a set and a level."
         },
         {
           "id": "one-call.policy",

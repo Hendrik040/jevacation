@@ -330,6 +330,9 @@ section.dark .arrow { color: var(--paper); }
 .pl-panel { display: none; grid-template-columns: 1.55fr 1fr; gap: 64px; align-items: start; border-top: 2px solid var(--ink); padding-top: 20px; }
 .pl:has(.s-1:checked) .pl-p-1, .pl:has(.s-2:checked) .pl-p-2, .pl:has(.s-3:checked) .pl-p-3,
 .pl:has(.s-4:checked) .pl-p-4, .pl:has(.s-5:checked) .pl-p-5, .pl:has(.s-6:checked) .pl-p-6 { display: grid; }
+/* With no step picked (the stage's tray copies share the radio group), step 1 shows. */
+.pl:not(:has(input:checked)) .pl-p-1 { display: grid; }
+.pl:not(:has(input:checked)) .pl-tile:first-child { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
 .pl-panel h3 { margin: 0; font-size: 56px; line-height: 1.02; letter-spacing: -0.03em; }
 .pl-panel .say { margin: 14px 0 0; font-size: 30px; line-height: 1.35; color: var(--ink-soft); max-width: 30ch; }
 .pl-who { display: flex; flex-direction: column; gap: 14px; border-left: 2px solid var(--ink); padding-left: 24px; }
@@ -340,6 +343,45 @@ section.dark .arrow { color: var(--paper); }
 .pl-in { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 @media (prefers-reduced-motion: reduce) { .pl-in { animation: none; } }
 .jv-mini .pl-in { animation: none !important; }
+
+/* money: opens on "Why Jev" alone, large; a click anywhere on the slide brings in the title and the chart
+   (a checkbox, so no script). The stage tray's small copies show the whole slide. */
+.mo-go { position: absolute; inset: 0; z-index: 4; cursor: pointer; }
+.mo-go input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#money .mo-why { font-family: var(--display); font-size: 168px; font-weight: 500; line-height: 0.93; letter-spacing: -0.04em; text-transform: none; transition: font-size 450ms ease-out; }
+#money .mo-rest { display: none; }
+#money:has(.mo-in:checked) .mo-why { font-family: var(--mono); font-size: 24px; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.3; }
+#money:has(.mo-in:checked) .mo-rest { display: block; }
+.jv-mini #money .mo-rest { display: block; }
+.jv-mini #money .mo-why { font-size: 24px; transition: none; }
+@media (prefers-reduced-motion: reduce) { #money .mo-why { transition: none; } }
+
+/* one-call: progressive disclosure in five steps (tools/build_slides.py: one-call). Step k shows boxes
+   1..k. The step row and a click anywhere on the slide (the oc-adv labels, one per next step) pick the
+   step. With no step picked, step 1 shows. The stage tray's small copies show every box. */
+.oc { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 32px; position: relative; }
+.oc-steps { display: flex; gap: 14px; position: relative; z-index: 3; }
+.oc-chip { cursor: pointer; }
+.oc-chip input, .oc-adv input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.oc-chip .chip { font-size: 26px; background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
+.oc-chip:hover .chip { background: var(--pink); }
+.oc-adv { display: none; position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+.oc .oc-b { opacity: 0; transition: opacity 450ms ease-out; }
+.oc .b-1 { opacity: 1; }
+.oc:has(.o-2:checked) :is(.b-2),
+.oc:has(.o-3:checked) :is(.b-2, .b-3),
+.oc:has(.o-4:checked) :is(.b-2, .b-3, .b-4),
+.oc:has(.o-5:checked) :is(.b-2, .b-3, .b-4, .b-5) { opacity: 1; }
+.oc:not(:has(input:checked)) .a-2, .oc:has(.o-1:checked) .a-2, .oc:has(.o-2:checked) .a-3,
+.oc:has(.o-3:checked) .a-4, .oc:has(.o-4:checked) .a-5 { display: block; }
+.oc:not(:has(input:checked)) .c-1 .chip,
+.oc:has(.o-1:checked) .c-1 .chip, .oc:has(.o-2:checked) .c-2 .chip, .oc:has(.o-3:checked) .c-3 .chip,
+.oc:has(.o-4:checked) .c-4 .chip, .oc:has(.o-5:checked) .c-5 .chip { background: var(--ink); color: var(--paper); box-shadow: 4px 4px 0 var(--pink-deep); }
+.oc-stats { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--ink); padding-top: 10px; margin-top: 4px; }
+.oc-stats p { margin: 0; font-family: var(--mono); font-size: 20px; line-height: 1.3; }
+.oc-stats b { font-family: var(--display); font-size: 26px; font-weight: 600; }
+.jv-mini .oc .oc-b { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .oc .oc-b { transition: none; } }
 
 /* bench: the BugsInPy dataset (tools/build_slides.py: bench). No motion. */
 .bn { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 48px; }
