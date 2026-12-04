@@ -445,6 +445,19 @@
         }
       ]
     },
+    "bench-grid": {
+      "topic": "one square per bug and project row: 51 found by no model, 6 only by Haiku, 4 only by Opus",
+      "points": [
+        {
+          "id": "bench-grid.none",
+          "text": "Half of the 100 bugs, 51, no model finds at all."
+        },
+        {
+          "id": "bench-grid.only",
+          "text": "4 bugs only Opus finds, and 6 only Haiku finds, the cheapest model."
+        }
+      ]
+    },
     "results": {
       "topic": "precision against recall, then bugs found against cost, for Haiku, Sonnet and Opus on every pull request",
       "points": [

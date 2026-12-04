@@ -834,6 +834,45 @@ add("bench", "", f'''
     foot_l="Source: BugsInPy (github.com/soarsmu/BugsInPy); 100 bugs, Nov 2026", foot_r="Code review")
 
 
+# The 100 bugs as squares, one row per project, coloured by which model found each one with no
+# learnings (bugsinpy_bench/routing/full_scores.json, found_by for Haiku 5.5 medium, Sonnet 5.5 high
+# and Opus 5.5 high, 27 Nov 2026). Counts per project and category, in that order of colour.
+BG_ROWS = [("pandas", {"all": 5, "two": 1, "opus": 1, "haiku": 3, "none": 11}),
+           ("scrapy", {"all": 6, "haiku": 1, "none": 6}),
+           ("thefuck", {"all": 2, "two": 6, "opus": 1, "none": 4}),
+           ("keras", {"all": 3, "two": 2, "none": 7}),
+           ("luigi", {"all": 4, "haiku": 2, "none": 3}),
+           ("matplotlib", {"all": 2, "two": 1, "none": 4}),
+           ("black", {"opus": 1, "none": 5}),
+           ("tornado", {"two": 1, "opus": 1, "none": 3}),
+           ("tqdm", {"all": 1, "two": 2, "none": 1}),
+           ("+ 7 more", {"all": 1, "two": 2, "none": 7})]
+BG_KEYS = [("all", "all three models", 24), ("two", "two of them", 15), ("opus", "only Opus", 4),
+           ("haiku", "only Haiku, the cheapest", 6), ("none", "no model", 51)]
+
+
+def bench_grid():
+    rows = ""
+    for i, (proj, c) in enumerate(BG_ROWS):
+        cells = "".join(f'<i class="bg-c {k}"></i>' for k, *_ in BG_KEYS for _ in range(c.get(k, 0)))
+        rows += f'<div class="bg-row"><span class="bg-p">{proj}</span><span class="bg-cells">{cells}</span></div>'
+    legend = "".join(f'<p class="bg-k"><i class="bg-c {k}"></i><b>{n}</b>{label}</p>' for k, label, n in BG_KEYS)
+    return f'<div class="bgrid"><div class="bg-grid">{rows}</div><div class="bg-side">{legend}</div></div>'
+
+
+add("bench-grid", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we measure / who finds what</p>
+<h2>Half The Bugs, No Model Finds</h2>
+</div>
+<p class="lede">100 real bugs, one square each. Every model reviewed every bug, without learnings.</p>
+</div>
+{win("bugs.grid", bench_grid(), cls="rr", i=1, tight=True)}''',
+    "The same 100 bugs, one square each, one row per project, coloured by which model found the bug. Half of them, 51, no model finds at all: these are hard, real bugs, not a toy test. 24 every model finds. 15 two of the three find. And look at the pink: 4 only Opus finds, which is why it is the default reviewer, but 6 only Haiku finds, the cheapest model, which misses many others. Each model sees something the others miss, so where you spend the expensive model matters. [If asked: one run per model, and repeat runs of the cheaper models differ by a few bugs; this is the no-learnings run of 27 November.]",
+    foot_l="Source: BugsInPy, 100 bugs, one run per model, 27 Nov 2026", foot_r="Code review")
+
+
 # The results: one chart that morphs. View 1 is precision against recall for the four setups; view 2
 # moves the same four points to bugs found against review cost. The two views are radio buttons and the
 # points move with CSS transitions, so there is no script. Numbers from bugsinpy_bench/routing/full_scores.json

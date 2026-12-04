@@ -218,6 +218,14 @@
       ]
     },
     {
+      "slide": "bench-grid",
+      "say": [
+        "The same 100 bugs, one square each.",
+        "Half of them, 51, no model finds at all.",
+        "4 only Opus finds, and 6 only Haiku, the cheapest model."
+      ]
+    },
+    {
       "slide": "results",
       "say": [
         "Opus 5.5 finds the most known bugs, 42 of 100.",

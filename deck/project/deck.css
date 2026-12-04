@@ -833,6 +833,21 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
    and the keyframes only say where it comes from, so a still of any of these slides reads complete. The
    two rules at the end of this block hold everything still for reduced motion and in the stage tray's
    small copies; a new animated class goes into both. */
+/* The 100 bugs as squares: one row per project, coloured by who found each one. */
+.bgrid { display: grid; grid-template-columns: 1fr 420px; gap: 64px; align-items: start; padding: 8px 0; }
+.bg-grid { display: flex; flex-direction: column; gap: 10px; }
+.bg-row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; }
+.bg-p { font-family: var(--mono); font-size: 20px; text-align: right; }
+.bg-cells { display: flex; gap: 6px; flex-wrap: wrap; }
+.bg-c { display: inline-block; width: 34px; height: 34px; border-radius: 4px; }
+.bg-c.all { background: var(--ink); }
+.bg-c.two { background: var(--ink-soft); opacity: 0.55; }
+.bg-c.opus { background: var(--pink-deep); }
+.bg-c.haiku { background: var(--paper); border: 5px solid var(--pink-deep); }
+.bg-c.none { background: var(--paper); border: 2px solid var(--mute); }
+.bg-side { display: flex; flex-direction: column; gap: 18px; border-top: 2px solid var(--ink); padding-top: 14px; }
+.bg-k { margin: 0; display: grid; grid-template-columns: 34px 70px 1fr; gap: 14px; align-items: center; font-size: 22px; }
+.bg-k b { font-family: var(--body); font-size: 34px; font-weight: 600; text-align: right; }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }
