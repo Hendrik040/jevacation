@@ -1408,8 +1408,8 @@ add("sec-middle", "", sec_middle_body(),
 # (jev-sec-monitor, round live/2026-12-03-jev-v2). The castle names and their real-world meaning are
 # siege/src/cast.js (CAST, COUNTER_TEXT); the questions are recorder/questions_v2.py (Jev) and
 # recorder/questions.py (the language models). The second slide shows the siege page itself, served by
-# python serve.py in jev-sec-monitor on port 8770.
-SIEGE_URL = "http://127.0.0.1:8770/siege/?round=live/2026-12-03-jev-v2&amp;view=talk"
+# python serve.py in jev-sec-monitor on port 8771.
+SIEGE_URL = "http://127.0.0.1:8771/siege/?round=live/2026-12-03-jev-v2&amp;view=ops"
 SIEGE_NOTE = "Recorded on our own hand-written test set, not the paper's. Jev's questions were tuned on this scenario."
 
 
@@ -1539,7 +1539,7 @@ add("siege-lite", "siege", siege_lite_body(),
     foot_l=SIEGE_NOTE, foot_r="")
 
 add("siege-run", "dark siege", siege_run_body(),
-    "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8770; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
+    "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8771; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. On the right: who is attacking now, the requests as they come in, and for each lookout how many requests it is still judging. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
     foot_l="Needs the siege page running: python serve.py in jev-sec-monitor.", foot_r=SEC_FOOT)
 
 add("demo", "dark", f'''

@@ -225,7 +225,7 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 /**
  * The address a slide's iframe may load, or null. Only a page served over plain http on this machine is
- * kept (the siege page of the siege-run slide, http://127.0.0.1:8770/siege/...); every other iframe is
+ * kept (the siege page of the siege-run slide, http://127.0.0.1:8771/siege/...); every other iframe is
  * removed from the slide, as before.
  */
 export function localFrame(src) {

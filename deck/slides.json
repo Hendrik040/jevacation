@@ -525,7 +525,7 @@
    "title": "Who Keeps The King",
    "section": "Putting it together",
    "text": "Putting it together / the recording Who Keeps The King The same 200 visitors, replayed from the recorded answers. Slower or faster with the buttons.",
-   "notes": "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8770; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
+   "notes": "Before the talk, start the siege page: python serve.py in jev-sec-monitor, so it listens on port 8771; this slide shows it in a frame. Press play, and 2x or 4x for the quiet stretches. On the right: who is attacking now, the requests as they come in, and for each lookout how many requests it is still judging. Point at three things. Jev answers in about 70 milliseconds and is never too late. Sonnet and Sol pay list price for every look, run out of gold in wave 4 and fall. Haiku stays standing, but 16 of its answers came after the attacker reached the wall and it missed 9 more, so its walls come down. At the end the card ranks the four castles. Same caveat as before: our own test set, and Jev's questions were tuned on it.",
    "index": 63
   },
   {
