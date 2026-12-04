@@ -1233,9 +1233,9 @@ PIPE = [
     ("4", "Context", "jev", "Pick The Context",
      "Jev decides which callers and callees the reviewer sees, and how much of each.",
      "one yes/no per candidate<br>&rarr; a tenth of the context, same bugs found"),
-    ("5", "Review", "model", "The Model Reviews",
-     "The model reads, searches and runs code in the sandbox until it submits its findings.",
-     "Opus 5.5 &middot; up to 100 turns<br>read, grep, AST search, bash"),
+    ("5", "Review", "model", "The Model Reviews, In A Loop",
+     "Each turn the model calls a tool, reads the result and picks the next step. It stops at submit_findings, or after 100 turns.",
+     "one turn: think &rarr; tool &rarr; result<br>tools: read, grep, AST search, bash<br>stop: submit_findings, or 100 turns"),
     ("6", "Post", "code", "One GitHub Review",
      "The findings land on the changed lines as one review, with inline comments and a summary.",
      "inline comments + summary"),
@@ -1246,8 +1246,8 @@ PIPE_WHO = {"code": "Code", "jev": "Jev", "model": "Model"}
 def pipeline():
     """Six step tiles in a row, then the panel of the step that is picked."""
     tiles = "".join(
-        f'<label class="pl-tile{" jev" if who == "jev" else ""}"><input type="radio" name="pl" class="s-{n}"'
-        f'{" checked" if n == "1" else ""}><span class="n">{n}</span><span class="t">{short}</span>'
+        f'<label class="pl-tile{" jev" if who == "jev" else ""}{" loop" if n == "5" else ""}"><input type="radio" name="pl" class="s-{n}"'
+        f'{" checked" if n == "1" else ""}>{'<span class="lp" aria-hidden="true"></span>' if n == "5" else ""}<span class="n">{n}</span><span class="t">{short}</span>'
         f'<span class="by">{PIPE_WHO[who]}</span></label>'
         for n, short, who, *_ in PIPE)
     panels = "".join(

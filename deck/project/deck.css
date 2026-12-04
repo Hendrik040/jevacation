@@ -311,7 +311,7 @@ section.dark .arrow { color: var(--paper); }
    base styles are the final state; the two rules at the end hold it still for reduced motion and in
    the stage tray's small copies. */
 .pl { flex: 1; min-height: 0; }
-.pl .win-body { padding: 28px 32px 24px; gap: 30px; flex: 1; }
+.pl .win-body { padding: 60px 32px 22px; gap: 24px; flex: 1; }
 .pl-flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 34px; }
 .pl-tile { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 16px; border: 3px solid var(--ink); background: var(--paper); cursor: pointer; }
 .pl-tile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -323,11 +323,15 @@ section.dark .arrow { color: var(--paper); }
 .pl-tile:hover, .pl-tile:focus-within { box-shadow: 6px 6px 0 var(--ink); }
 .pl-tile:has(input:checked) { background: var(--pink); box-shadow: 6px 6px 0 var(--ink); }
 .pl-tile:has(input:checked) .by { color: var(--ink); }
-.pl-panel { display: none; grid-template-columns: 1.55fr 1fr; gap: 64px; align-items: start; border-top: 2px solid var(--ink); padding-top: 26px; }
+/* The review step runs in a loop: an arc over its tile that comes back into it. */
+.pl-tile .lp { position: absolute; left: 14%; right: 14%; top: -46px; height: 46px; border: 4px solid var(--ink); border-bottom: 0; border-radius: 46px 46px 0 0; pointer-events: none; }
+.pl-tile .lp::before { content: "loop"; position: absolute; left: 50%; top: -14px; transform: translateX(-50%); background: var(--paper); padding: 0 8px; font-family: var(--mono); font-size: 18px; line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); }
+.pl-tile .lp::after { content: ""; position: absolute; left: -12px; bottom: -8px; border: 10px solid transparent; border-top: 14px solid var(--ink); }
+.pl-panel { display: none; grid-template-columns: 1.55fr 1fr; gap: 64px; align-items: start; border-top: 2px solid var(--ink); padding-top: 20px; }
 .pl:has(.s-1:checked) .pl-p-1, .pl:has(.s-2:checked) .pl-p-2, .pl:has(.s-3:checked) .pl-p-3,
 .pl:has(.s-4:checked) .pl-p-4, .pl:has(.s-5:checked) .pl-p-5, .pl:has(.s-6:checked) .pl-p-6 { display: grid; }
 .pl-panel h3 { margin: 0; font-size: 56px; line-height: 1.02; letter-spacing: -0.03em; }
-.pl-panel .say { margin: 18px 0 0; font-size: 32px; line-height: 1.35; color: var(--ink-soft); max-width: 30ch; }
+.pl-panel .say { margin: 14px 0 0; font-size: 30px; line-height: 1.35; color: var(--ink-soft); max-width: 30ch; }
 .pl-who { display: flex; flex-direction: column; gap: 14px; border-left: 2px solid var(--ink); padding-left: 24px; }
 .pl-who .k { margin: 0; font-family: var(--mono); font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
 .pl-who .chip.jev { background: var(--pink-deep); color: var(--ink); }
