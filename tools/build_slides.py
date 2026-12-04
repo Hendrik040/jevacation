@@ -346,6 +346,19 @@ def bb_and(x, y, h, label="AND"):
             f'<text class="bb-code" x="{x + r * 0.7:.0f}" y="{y + r:.0f}" text-anchor="middle" dominant-baseline="middle">{label}</text>')
 
 
+def bb_cmp(x, cy, w, h, label):
+    """A comparator, the triangle from circuit diagrams: a number goes in, yes or no comes out at the tip."""
+    return (f'<path class="bb-gate bb-shape" d="M {x} {cy - h / 2:.0f} L {x + w} {cy} L {x} {cy + h / 2:.0f} Z"/>'
+            f'<text class="bb-code" x="{x + w * 0.38:.0f}" y="{cy}" text-anchor="middle" dominant-baseline="middle">{label}</text>')
+
+
+def bb_or(x, y, w, h, label="OR"):
+    """An OR gate, the pointed shield from circuit diagrams. Wires may end a little inside its back."""
+    return (f'<path class="bb-gate bb-shape" d="M {x} {y} Q {x + w * 0.65:.0f} {y} {x + w} {y + h / 2:.0f} '
+            f'Q {x + w * 0.65:.0f} {y + h} {x} {y + h} Q {x + w * 0.3:.0f} {y + h / 2:.0f} {x} {y} Z"/>'
+            f'<text class="bb-code" x="{x + w * 0.48:.0f}" y="{y + h / 2:.0f}" text-anchor="middle" dominant-baseline="middle">{label}</text>')
+
+
 def bb_io(x, y, w, h, label, out=False, i=0):
     """An input or an output: a black tag. The output lights pink when the wires reach it."""
     return (f'<g class="bb-io{" out in" if out else ""}" style="--i:{i}"><rect x="{x}" y="{y}" width="{w}" height="{h}"/>'
@@ -388,13 +401,14 @@ def what_board():
         bb_io(40, 250, 330, 64, "slide up for 7.4 s"),
         bb_wire([(370, 116), (480, 116)], i=1),
         bb_chip(480, 50, 380, 132, "JEV", "started on the next slide?", pins=6),
-        bb_wire([(860, 116), (960, 116)], j=True, i=4),
+        bb_wire([(860, 116), (1000, 116)], j=True, i=4),
         bb_label(910, 100, "0.93", cls="bb-val"),
-        bb_wire([(370, 282), (960, 282)], i=2),
-        bb_gate(960, 84, 250, 64, "&#8805; 0.7, 2 ticks"),
-        bb_gate(960, 250, 250, 64, "up &#8805; 6 s"),
-        bb_wire([(1210, 116), (1260, 116), (1260, 166), (1300, 166)], i=6),
-        bb_wire([(1210, 282), (1260, 282), (1260, 232), (1300, 232)], i=6),
+        bb_wire([(370, 282), (1000, 282)], i=2),
+        bb_cmp(1000, 116, 170, 100, "&#8805; 0.7"),
+        bb_label(1050, 52, "on 2 ticks"),
+        bb_cmp(1000, 282, 170, 100, "&#8805; 6 s"),
+        bb_wire([(1170, 116), (1260, 116), (1260, 166), (1300, 166)], i=6),
+        bb_wire([(1170, 282), (1260, 282), (1260, 232), (1300, 232)], i=6),
         bb_and(1300, 134, 132),
         bb_wire([(1380, 200), (1430, 200)], i=8),
         bb_io(1430, 168, 200, 64, "show slide", out=True, i=10),
@@ -408,7 +422,7 @@ PARTS = [  # (name, what it does, where it comes up later in the talk, drawing)
     ("Gate", "A yes/no probability against a threshold you set. Pass, or stop.", "guardrails, security, this deck",
      lambda: [bb_io(10, 38, 90, 44, "in"), bb_wire([(100, 60), (150, 60)], i=1),
               bb_chip(150, 26, 110, 68, "Noul", pins=3), bb_wire([(260, 60), (310, 60)], j=True, i=3),
-              bb_gate(310, 34, 100, 52, "&#8805; 0.7"), bb_wire([(410, 60), (440, 60)], i=5),
+              bb_cmp(310, 60, 100, 76, "&#8805;.7"), bb_wire([(410, 60), (440, 60)], i=5),
               bb_io(440, 38, 78, 44, "go", out=True, i=6)]),
     ("Switch", "A Choice picks one route from a set you defined. Code runs that route.", "the pet, the interface, the factory",
      lambda: [bb_io(10, 38, 90, 44, "in"), bb_wire([(100, 60), (150, 60)], i=1),
@@ -630,11 +644,18 @@ def oc_flow():
              ("else", "auto reply", "off"))
     for y, (rule, route, cls) in zip(low, rules):
         taken = cls == "hit"
-        code += (oc_box(500, y - 28, 390, 56, cls) + oc_text(522, y + 8, rule, "" if taken else "dim")
-                 + oc_wire([(500, y), (392, y)], cls)
+        test = rule.split(" &ge; ")
+        if len(test) == 2:  # a threshold: its name, then a comparator
+            code += (oc_text(890, y + 8, test[0], "" if taken else "dim", "end") + oc_wire([(910, y), (900, y)], cls)
+                     + f'<path class="ocf-box {cls}" d="M 672 {y - 33} L 520 {y} L 672 {y + 33} Z"/>'
+                     + oc_text(628, y + 8, "&ge; " + test[1], "" if taken else "dim", "middle")
+                     + oc_wire([(520, y), (392, y)], cls))
+        else:
+            code += oc_text(890, y + 8, rule, "dim", "end") + oc_wire([(660, y), (392, y)], cls)
+        code += (""
                  + (f'<rect class="ocf-act" x="0" y="{y - 28}" width="390" height="56"/>' if taken else oc_box(0, y - 28, 390, 56, "off"))
                  + oc_text(195, y + 8, route, "inv" if taken else "dim", "middle"))
-    code += oc_text(866, low[0] + 7, "yes", "p", "end")
+    code += oc_text(470, low[0] - 12, "yes", "p", "end")
     groups = "".join(f'<g class="oc-b b-{k}">{g}</g>' for k, g in enumerate((state, asked, jev, got, code), 1))
     return ('<svg class="ocf" viewBox="0 0 1664 584" role="img" aria-label="One message flows into three questions and '
             f'into Jev, comes out as typed answers and is routed by your code, which pages the payments team">{groups}</svg>')
@@ -810,7 +831,7 @@ PIPE = [
      "Jev reads the title and the diff and picks the cheapest model it trusts with this PR.",
      "two typed questions<br>&rarr; Haiku, Sonnet or Opus 5.5"),
     ("3", "Learnings", "jev", "Pick Past Corrections",
-     "Vector search finds similar maintainer corrections. Jev keeps the ones that apply and drops injected instructions.",
+     "Vector search finds similar maintainer corrections. Jev judges each one.",
      "yes/no questions per candidate<br>&rarr; the top 5 go into the prompt"),
     ("4", "Context", "jev", "Pick The Context",
      "Jev decides which callers and callees the reviewer sees, and how much of each.",
@@ -837,13 +858,17 @@ def pl_board(n):
     if n == "2":
         p = [pl_card(24, 80, [("How deep a review?", "pl-q"), ("none &middot; local &middot; deep", "pl-s")]),
              pl_card(160, 80, [("Is it high stakes?", "pl-q"), ("auth, money, deletion, concurrency", "pl-s")])]
-        for y, kind, rule, i in ((32, "Score", "cheapest safe model", 0), (168, "Noul", "high stakes &ge; 0.50?", 1)):
+        for y, kind, i in ((32, "Score", 0), (168, "Noul", 1)):
             p += [bb_wire([(522, y + 32), (590, y + 32)], i=i), bb_chip(590, y, 170, 64, kind, pins=3),
-                  bb_wire([(760, y + 32), (850, y + 32)], j=True, i=i + 1), bb_gate(850, y, 360, 64, rule)]
-        p += [bb_wire([(1210, 64), (1300, 64), (1300, 30), (1380, 30)], i=3),
-              bb_wire([(1300, 64), (1300, 110), (1380, 110)], i=3),
-              bb_wire([(1210, 200), (1380, 200)], i=3), bb_wire([(1300, 110), (1300, 200)], i=3),
-              bb_io(1380, 6, 230, 48, "Haiku 5.5", i=4), bb_io(1380, 86, 230, 48, "Sonnet 5.5", i=5),
+                  bb_wire([(760, y + 32), (850, y + 32)], j=True, i=i + 1)]
+        p += [bb_cmp(850, 64, 170, 84, "&le; .15"), bb_label(850, 16, "safe enough?", "start", "bb-cap small"),
+              bb_cmp(850, 200, 170, 84, "&ge; .50"), bb_label(850, 262, "high stakes", "start", "bb-cap small"),
+              bb_wire([(1020, 64), (1060, 64), (1060, 30), (1380, 30)], i=3),
+              bb_wire([(1060, 64), (1060, 90), (1380, 90)], i=3),
+              bb_wire([(1060, 90), (1060, 182), (1180, 182)], i=3), bb_label(1072, 150, "else", "start", "bb-cap small"),
+              bb_wire([(1020, 200), (1100, 200), (1100, 218), (1180, 218)], i=3),
+              bb_or(1160, 164, 110, 72), bb_wire([(1270, 200), (1380, 200)], i=4),
+              bb_io(1380, 6, 230, 48, "Haiku 5.5", i=4), bb_io(1380, 66, 230, 48, "Sonnet 5.5", i=5),
               bb_io(1380, 176, 230, 48, "Opus 5.5", i=6)]
         label = "A Score for depth and a Noul for high stakes; code picks Haiku, Sonnet or Opus"
     elif n == "3":
@@ -854,11 +879,13 @@ def pl_board(n):
                                  "does it apply to this diff?", "could it repeat that mistake?")):
             p += [pl_card(y - 27, 54, [(ask, "pl-q")]), bb_wire([(522, y), (590, y)], i=0),
                   bb_chip(590, y - 24, 170, 48, "Noul", pins=0)]
-        p += [bb_wire([(760, 35), (850, 35)], j=True, i=1), bb_wire([(760, 101), (850, 101)], j=True, i=1),
-              bb_gate(850, 11, 300, 114, "either &gt; 0.70"), bb_wire([(1150, 68), (1380, 68)], i=2),
+        p += [bb_wire([(760, y), (850, y)], j=True, i=1) for y in rows[:3]]
+        p += [bb_cmp(850, 35, 150, 56, "&gt; .70"), bb_cmp(850, 101, 150, 56, "&gt; .70"),
+              bb_wire([(1000, 35), (1040, 35), (1040, 50), (1100, 50)], i=2),
+              bb_wire([(1000, 101), (1040, 101), (1040, 86), (1100, 86)], i=2),
+              bb_or(1080, 30, 110, 76), bb_wire([(1190, 68), (1380, 68)], i=3),
               bb_io(1380, 44, 230, 48, "dropped", i=3),
-              bb_wire([(760, 167), (850, 167)], j=True, i=1), bb_gate(850, 143, 190, 48, "&ge; 0.30"),
-              bb_wire([(1040, 167), (1090, 167)], i=2),
+              bb_cmp(850, 167, 150, 56, "&ge; .30"), bb_wire([(1000, 167), (1090, 167)], i=2),
               bb_wire([(760, 233), (1090, 233)], j=True, i=1),
               bb_gate(1090, 143, 220, 114, "sort by risk"), bb_wire([(1310, 200), (1380, 200)], i=3),
               bb_io(1380, 176, 230, 48, "top 5 &rarr; prompt", out=True, i=4)]
@@ -868,9 +895,9 @@ def pl_board(n):
         p = [pl_card(80, 104, [("Does the reviewer need this code?", "pl-q"), ("asked once per candidate", "pl-s")]),
              bb_wire([(522, 132), (590, 132)], i=0), bb_chip(590, 100, 170, 64, "Noul", pins=3),
              bb_wire([(760, 132), (805, 132)], j=True, i=1)]
-        for y, rule, out, i in ((32, "&ge; 0.5", "full code", 2), (132, "&ge; 0.2", "one line", 3), (232, "else", "a count", 4)):
-            p += [bb_wire([(805, 132), (805, y), (850, y)], j=True, i=1), bb_gate(850, y - 30, 360, 60, rule),
-                  bb_wire([(1210, y), (1380, y)], i=i), bb_io(1380, y - 24, 230, 48, out, out=y == 32, i=i + 1)]
+        for y, rule, out, i in ((38, "&ge; .5", "full code", 2), (132, "&ge; .2", "one line", 3), (226, "&lt; .2", "a count", 4)):
+            p += [bb_wire([(805, 132), (805, y), (850, y)], j=True, i=1), bb_cmp(850, y, 190, 76, rule),
+                  bb_wire([(1040, y), (1380, y)], i=i), bb_io(1380, y - 24, 230, 48, out, out=y == 38, i=i + 1)]
         label = "One Noul per candidate snippet; code gives it full code, one line or only a count"
     return f'<div class="pl-board pl-in" style="--t:0.15s">{board_plain(1612, 270, p, label)}</div>'
 
@@ -1350,11 +1377,14 @@ def sec_stream_picture():
     # a pink Jev chip, a judgment wire, three code gates in series, and the output that lights up.
     # Drawn as two chained calls so it reads like the Chain card; the real worker asks all three
     # questions in one call (the speaker notes say so).
-    parts = [bb_chip(10, 34, 210, 82, "Jev: suspicious?", pins=4), bb_wire([(220, 75), (260, 75)], j=True, i=1),
-             bb_gate(260, 47, 300, 56, "if suspicious &ge; 0.85"), bb_wire([(560, 75), (600, 75)], i=2),
-             bb_chip(600, 34, 200, 82, "Jev: severity?", pins=4), bb_wire([(800, 75), (840, 75)], j=True, i=3),
-             bb_gate(840, 47, 250, 56, "and severity &ge; 3"), bb_wire([(1090, 75), (1130, 75)], i=4),
-             bb_gate(1130, 47, 280, 56, "and kind &ne; benign"), bb_wire([(1410, 75), (1450, 75)], j=True, i=5),
+    parts = [bb_chip(10, 34, 210, 82, "Jev: suspicious?", pins=4), bb_wire([(220, 75), (300, 75)], j=True, i=1),
+             bb_cmp(300, 75, 180, 104, "&ge; 0.85"), bb_wire([(480, 75), (570, 75)], i=2),
+             bb_chip(570, 34, 220, 82, "Jev: severity?", pins=4),
+             bb_wire([(790, 75), (840, 75), (840, 40), (900, 40)], j=True, i=3),
+             bb_wire([(840, 75), (840, 110), (900, 110)], j=True, i=3),
+             bb_cmp(900, 40, 190, 64, "&ge; 3"), bb_cmp(900, 110, 190, 64, "&ne; benign"),
+             bb_wire([(1090, 40), (1180, 40)], i=4), bb_wire([(1090, 110), (1180, 110)], i=4),
+             bb_and(1180, 13, 124), bb_wire([(1280, 75), (1450, 75)], i=5),
              bb_io(1450, 51, 170, 48, "ALERT", out=True, i=6)]
     nodes = [f'<div class="sec-board" style="--base:2200ms">{board_plain(1640, 150, parts, "Jev asks if a flow is suspicious, then how severe, and code raises the alert")}</div>']
     return f'''<div class="sec-pic">

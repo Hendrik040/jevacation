@@ -222,6 +222,7 @@ section.dark .arrow { color: var(--paper); }
 .bb-sub { font-size: 20px; fill: var(--ink); }
 .bb-gate { fill: var(--paper); stroke: var(--ink); stroke-width: 4; }
 .bb-code { font-size: 22px; fill: var(--ink); }
+.bb-shape { shape-rendering: geometricPrecision; stroke-linejoin: round; }
 .bb-io rect { fill: var(--ink); }
 .bb-io text { font-size: 22px; fill: var(--paper); }
 .bb-io.out.in { animation: bb-light 300ms steps(2, jump-start) both; animation-delay: calc(var(--base, 0ms) + var(--i, 0) * 160ms); }

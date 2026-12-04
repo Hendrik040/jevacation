@@ -159,7 +159,8 @@ def test_the_side_channel_reads_as_the_real_alert_rule() -> None:
     """NetworkSentinel alerts when all three hold, with its defaults of 0.85 and 3. Anything else is saved."""
     text = slide("sec-stream")["text"]
     # Drawn as a chain of two Jev calls, like the Chain card; the notes say the worker asks all three in one call.
-    chain = ["Jev: suspicious?", "if suspicious ≥ 0.85", "Jev: severity?", "and severity ≥ 3", "and kind ≠ benign", "ALERT"]
+    # The conditions are comparator symbols joined by an AND gate, so each shows only its threshold.
+    chain = ["Jev: suspicious?", "≥ 0.85", "Jev: severity?", "≥ 3", "≠ benign", "AND", "ALERT"]
     positions = [text.index(step) for step in chain]
     assert positions == sorted(positions)
     assert "else: saved, no alert" in text
