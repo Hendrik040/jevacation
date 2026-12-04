@@ -571,6 +571,9 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .walk .outs { display: flex; flex-wrap: wrap; column-gap: 14px; font-size: 17px; }
 .walk .outs .k { color: var(--ink-soft); width: 100%; }
 .walk .outs .yes { color: var(--ink); }
+.walk .walk-fan { margin-top: 0; }
+.walk .walk-fan .n { margin: 0 0 4px; }
+.walk .walk-fan .board { width: 78% !important; height: auto; }
 .walk .outs .no { color: var(--ink-soft); }
 .walk .step { animation: walk-in 450ms ease-out both; animation-delay: var(--t); }
 .walk .tier.on.step { animation-name: walk-pick; }

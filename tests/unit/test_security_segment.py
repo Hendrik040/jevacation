@@ -153,7 +153,8 @@ def test_every_moving_part_stands_still_when_asked() -> None:
 def test_the_side_channel_reads_as_the_real_alert_rule() -> None:
     """NetworkSentinel alerts when all three hold, with its defaults of 0.85 and 3. Anything else is saved."""
     text = slide("sec-stream")["text"]
-    chain = ["one Jev call", "if suspicious ≥ 0.85", "and severity ≥ 3", "and kind ≠ benign", "ALERT"]
+    # Drawn as a chain of two Jev calls, like the Chain card; the notes say the worker asks all three in one call.
+    chain = ["Jev: suspicious?", "if suspicious ≥ 0.85", "Jev: severity?", "and severity ≥ 3", "and kind ≠ benign", "ALERT"]
     positions = [text.index(step) for step in chain]
     assert positions == sorted(positions)
     assert "else: saved, no alert" in text

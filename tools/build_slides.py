@@ -1151,12 +1151,15 @@ def sec_stream_picture():
     The road keeps moving: Jev sits beside the traffic, never in front of it."""
     # Drawn with the breadboard parts of the Chain card on the patterns slide, so the room recognises it:
     # a pink Jev chip, a judgment wire, three code gates in series, and the output that lights up.
-    parts = [bb_chip(10, 34, 230, 82, "one Jev call", pins=4), bb_wire([(240, 75), (290, 75)], j=True, i=1),
-             bb_gate(290, 47, 330, 56, "if suspicious &ge; 0.85"), bb_wire([(620, 75), (670, 75)], i=2),
-             bb_gate(670, 47, 290, 56, "and severity &ge; 3"), bb_wire([(960, 75), (1010, 75)], i=3),
-             bb_gate(1010, 47, 310, 56, "and kind &ne; benign"), bb_wire([(1320, 75), (1370, 75)], j=True, i=4),
-             bb_io(1370, 51, 180, 48, "ALERT", out=True, i=5)]
-    nodes = [f'<div class="sec-board" style="--base:2200ms">{board_plain(1560, 150, parts, "One Jev call, then three conditions in code, then the alert")}</div>']
+    # Drawn as two chained calls so it reads like the Chain card; the real worker asks all three
+    # questions in one call (the speaker notes say so).
+    parts = [bb_chip(10, 34, 210, 82, "Jev: suspicious?", pins=4), bb_wire([(220, 75), (260, 75)], j=True, i=1),
+             bb_gate(260, 47, 300, 56, "if suspicious &ge; 0.85"), bb_wire([(560, 75), (600, 75)], i=2),
+             bb_chip(600, 34, 200, 82, "Jev: severity?", pins=4), bb_wire([(800, 75), (840, 75)], j=True, i=3),
+             bb_gate(840, 47, 250, 56, "and severity &ge; 3"), bb_wire([(1090, 75), (1130, 75)], i=4),
+             bb_gate(1130, 47, 280, 56, "and kind &ne; benign"), bb_wire([(1410, 75), (1450, 75)], j=True, i=5),
+             bb_io(1450, 51, 170, 48, "ALERT", out=True, i=6)]
+    nodes = [f'<div class="sec-board" style="--base:2200ms">{board_plain(1640, 150, parts, "Jev asks if a flow is suspicious, then how severe, and code raises the alert")}</div>']
     return f'''<div class="sec-pic">
 <div class="sec-stream">
 <div class="sec-stream-top">
@@ -1271,7 +1274,7 @@ add("sec-limit", "", sec_limit_body(),
     foot_l="Source: Jev-IDS, arXiv:2610.01079v1, Tables 2 and 4 (k=1, NSL-KDD)", foot_r=SEC_FOOT)
 
 add("sec-stream", "", sec_stream_body(),
-    "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, one call returns three answers, and a chain of conditions in code turns them into an alert or a saved record. Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
+    "What NetworkSentinel built: a cheap local filter, and Jev as a side channel beside the traffic stream. NetworkSentinel is a proof of concept with no accuracy figures, and in it plain local rules clear most traffic for free before any model is asked. Jev sits beside the stream as a side channel, so the traffic never waits for it. Code raises the alert, not the model. The Jev-IDS paper places Jev the same way: an asynchronous side channel, not an inline filter. For a flow that looks odd, Jev is asked whether it is suspicious; only if that is 0.85 or more does it matter how severe it is and what kind of threat; and code raises the alert only when all three hold. That is the chain from the patterns slide. [If asked: the slide draws it as two calls to show the chain; NetworkSentinel's worker asks all three questions in one call and applies the conditions in code.] Link back to the earlier security example: that was a gate in front of one agent command, which can wait a moment, while network traffic cannot. NetworkSentinel is a small open-source proof of concept, and its README says not to rely on it in production.",
     foot_l="Source: NetworkSentinel (MIT), app/worker.py and app/config.py", foot_r=SEC_FOOT)
 
 add("sec-questions", "", sec_questions_body(),
@@ -1552,6 +1555,22 @@ def walk_rule(mark, text, t):
     return f'<p class="rl {cls} step" style="--t:{t}s;--s:{WALK_START[3]}s"><span class="m">{sym}</span>{text}</p>'
 
 
+def walk_fanout(stakes, tier):
+    """The Fan-out card from the patterns slide, for one PR: both questions go out in one request,
+    code reads high stakes first and reads the depth answer only when the stakes are low."""
+    high = stakes >= 0.5
+    parts = [bb_io(10, 38, 80, 44, "diff"),
+             bb_wire([(90, 60), (110, 60), (110, 31), (130, 31)]), bb_wire([(110, 60), (110, 89), (130, 89)]),
+             bb_chip(130, 14, 170, 34, "high stakes?", pins=2), bb_chip(130, 72, 170, 34, "how deep?", pins=2),
+             bb_wire([(300, 31), (420, 31), (420, 38)], j=high),
+             bb_wire([(300, 89), (420, 89), (420, 82)], j=not high, dim=high),
+             bb_io(400, 38, 150, 44, {"Light": "Haiku", "Standard": "Sonnet", "Deep": "Opus"}[tier], out=True)]
+    if high:
+        parts.append(bb_label(312, 112, "not read", "start", "bb-cap small"))
+    return (f'<div class="walk-fan step st-4" style="--t:5.6s;--s:4.6s"><p class="n">fan-out: one request, read only what matters</p>'
+            f'{board_plain(560, 124, parts, "Both questions in one request; code reads the depth answer only if the stakes are low")}</div>')
+
+
 def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
     """One routed PR, played as four steps: what Jev sees, its two answers, the rule, the tier."""
     fl = "".join(f'<span>{a}</span><span>{r}</span><span>{f}</span>' for a, r, f in files)
@@ -1574,7 +1593,8 @@ def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
 <div class="stage-col step st-3" style="--t:3.0s;--s:3.0s"><p class="n">3 / the rule, in order</p>
 {"".join(walk_rule(m, txt, 3.3 + 0.4 * i) for i, (m, txt) in enumerate(rules))}
 <div class="tiers">{tiers}</div>
-<p class="outs step st-4" style="--t:5.2s;--s:4.6s"><span class="k">stored review results for this bug:</span>{outs}</p></div>
+<p class="outs step st-4" style="--t:5.2s;--s:4.6s"><span class="k">stored review results for this bug:</span>{outs}</p>
+{walk_fanout(stakes, tier)}</div>
 </div>'''
 
 
@@ -1695,7 +1715,7 @@ add("triage", "", f'''
 <p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On the 100 bugs it sent 2 PRs to Haiku, 26 to Sonnet and 72 to Opus 5.5.</p>
 </div>
 {win("review.route", walk(), cls="walk", i=1, tight=True)}''',
-    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. With the microphone off, each click shows the next step, then the next PR; with it on, a PR plays on a timer and a tab replays it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. thefuck#8, slightly more comments, only adds a comment: Jev is fully sure there is no behavior change, so Haiku, for a fifth of a cent. The bug git blame points to sits in the code next to that comment, and no model found it. One more click shows all 100 PRs at their two answers: the high-stakes band at the top goes to Opus however shallow the change, below it everything right of 0.15 deep goes to Opus and the rest to Sonnet. 2 went to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
+    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. With the microphone off, each click shows the next step, then the next PR; with it on, a PR plays on a timer and a tab replays it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. That is the fan-out pattern from earlier: both questions go out in one request, code reads high stakes first, and for black#1 it never reads the depth answer. thefuck#8, slightly more comments, only adds a comment: Jev is fully sure there is no behavior change, so Haiku, for a fifth of a cent. The bug git blame points to sits in the code next to that comment, and no model found it. One more click shows all 100 PRs at their two answers: the high-stakes band at the top goes to Opus however shallow the change, below it everything right of 0.15 deep goes to Opus and the rest to Sonnet. 2 went to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
     foot_l="Source: BugsInPy, 100 bugs, 27 Nov 2026", foot_r="Code review")
 
 results_slide(
