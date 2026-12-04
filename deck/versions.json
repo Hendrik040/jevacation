@@ -171,6 +171,7 @@
         "triage-map",
         "scale",
         "rag-how",
+        "rag-results",
         "ctx-how",
         "ctx-window",
         "ctx-shrink",
@@ -189,7 +190,8 @@
         "measure",
         "coderabbit",
         "review-context",
-        "learnings"
+        "learnings",
+        "harness"
       ]
     }
   ]

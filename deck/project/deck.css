@@ -759,6 +759,10 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .rs-l b { font-family: var(--body); font-size: 24px; font-weight: 500; color: var(--ink); }
 .rs-l.r { left: 30px; }
 .rs-l.l { right: 30px; text-align: right; }
+.rs-l.u { top: auto; bottom: 26px; left: 50%; transform: translateX(-50%); align-items: center; text-align: center; }
+.rs-link { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity 400ms; }
+.rs-link line { stroke: var(--ink-soft); stroke-width: 4; stroke-dasharray: 10 7; }
+.rs-link-l { position: absolute; transform: translate(-50%, 110%); font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--ink-soft); background: var(--paper); padding: 0 4px; white-space: nowrap; line-height: 1.2; transition: opacity 400ms; }
 .rs-t .rs-l.v1 { top: -60px; }
 .rs-gap { position: absolute; left: 70.75%; width: 10.9%; bottom: calc(75% + 46px); height: 22px; border: 2px solid var(--ink); border-bottom: 0; transition: opacity 400ms; }
 .rs-gap span { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); white-space: nowrap; font-family: var(--mono); font-size: 22px; background: var(--pink); padding: 2px 10px; }
@@ -877,6 +881,24 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .bt-legend { display: flex; gap: 32px; align-items: center; margin-top: 18px; font-family: var(--mono); font-size: 17px; }
 .bt-legend span { display: flex; align-items: center; gap: 8px; }
 .bt-legend .bt-sev { margin-left: auto; color: var(--ink-soft); }
+/* Help against noise: two lines, similarity in grey, Jev in pink. */
+.to { width: 100%; height: 500px; font-family: var(--mono); }
+.to-g { stroke: var(--rule); stroke-width: 1.5; }
+.to-a { stroke: var(--ink); stroke-width: 2; }
+.to text.to-t { font-size: 20px; fill: var(--ink-soft); }
+.to text.to-ax { font-size: 20px; fill: var(--ink); }
+.to-l { fill: none; stroke-width: 6; stroke-linejoin: round; }
+.to-l.sim { stroke: var(--mute); }
+.to-l.jev { stroke: var(--pink-deep); }
+.to-p.sim { fill: var(--mute); }
+.to-p.jev { fill: var(--pink-deep); }
+.to-p.at { stroke: var(--ink); stroke-width: 4; }
+.to text.to-end { font-family: var(--body); font-size: 28px; font-weight: 600; }
+.to text.to-end.sim { fill: var(--ink-soft); }
+.to text.to-end.jev { fill: var(--pink-deep); }
+.to-gap { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 8 6; }
+.to text.to-c { font-family: var(--body); font-size: 30px; font-weight: 600; fill: var(--ink); }
+.to text.to-c.s { font-family: var(--mono); font-size: 18px; font-weight: 400; fill: var(--ink-soft); }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }

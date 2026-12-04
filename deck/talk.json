@@ -616,6 +616,19 @@
         }
       ]
     },
+    "rag-tradeoff": {
+      "topic": "lower the bar and both lines climb; the grey one drifts right, noise per bug almost doubles",
+      "points": [
+        {
+          "id": "rag-tradeoff.same",
+          "text": "At the bar we used, both deliver 49 useful learnings."
+        },
+        {
+          "id": "rag-tradeoff.noise",
+          "text": "Similarity alone brings 3.0 wrong learnings per bug, Jev 1.6."
+        }
+      ]
+    },
     "rag-noise": {
       "topic": "don't-flag-this notes and prompt injections reach the prompt by similarity, and Sonnet files no findings on cookiecutter",
       "points": [
@@ -635,7 +648,7 @@
       ]
     },
     "results-cos": {
-      "topic": "similarity alone: Opus 47 and triage 43, and every review costs more",
+      "topic": "similarity alone: a few extra bugs, and the reviewer pays more to argue with notes that do not apply",
       "points": [
         {
           "id": "results-cos.bugs",

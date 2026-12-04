@@ -311,6 +311,14 @@
       ]
     },
     {
+      "slide": "rag-tradeoff",
+      "say": [
+        "One chart for the whole retrieval test.",
+        "Both lines reach the same useful learnings.",
+        "Similarity alone brings almost twice the wrong ones."
+      ]
+    },
+    {
       "slide": "rag-noise",
       "say": [
         "Why similarity alone is not enough.",

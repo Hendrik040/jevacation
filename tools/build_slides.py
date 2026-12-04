@@ -929,7 +929,7 @@ RESULTS = [
     ("Q", "Triage + similarity", "tri cos", 43, 0.476, 16.21, 43),
 ]
 # label side per view, so Haiku and Sonnet do not collide where they share a point
-RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l"), "P": ("r", "r"), "Q": ("l", "l")}
+RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l"), "P": ("r", "r"), "Q": ("l", "u")}
 
 
 def results_chart(keys="hsot", span=16, gap=True, arrows=()):
@@ -947,10 +947,15 @@ def results_chart(keys="hsot", span=16, gap=True, arrows=()):
                    f'<span class="rs-l v2 {s2}"><b>{name}</b>{bugs} bugs &middot; ${cost:.2f}</span></div>')
     # Arrows in the bugs-vs-cost view from a setup to the same setup with learnings, labelled with the gain.
     at = {k: (cost / 20 * 100, (bugs - 30) / span * 100, bugs, cost) for k, _, _, _, _, cost, bugs in RESULTS}
-    arrow_html = "".join(
-        f'<div class="rs-arrow v2" style="left:{at[b][0]:.2f}%;bottom:{at[a][1]:.2f}%;height:{at[b][1] - at[a][1]:.2f}%">'
-        f'<span>+{at[b][2] - at[a][2]} bugs<br>{"+" if at[b][3] >= at[a][3] else "&minus;"}${abs(at[b][3] - at[a][3]):.2f}</span></div>'
-        for a, b in arrows if a in keys and b in keys)
+    def arrow(a, b):
+        label = f'+{at[b][2] - at[a][2]} bugs<br>{"+" if at[b][3] >= at[a][3] else "&minus;"}${abs(at[b][3] - at[a][3]):.2f}'
+        if abs(at[b][0] - at[a][0]) < 2:  # straight up: a vertical arrow
+            return (f'<div class="rs-arrow v2" style="left:{at[b][0]:.2f}%;bottom:{at[a][1]:.2f}%;height:{at[b][1] - at[a][1]:.2f}%">'
+                    f'<span>{label}</span></div>')
+        # up and to the right: a dashed line from point to point; the caption above the chart gives the numbers
+        return (f'<svg class="rs-link v2" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="{at[a][0]:.2f}" y1="{100 - at[a][1]:.2f}" '
+                f'x2="{at[b][0]:.2f}" y2="{100 - at[b][1]:.2f}" vector-effect="non-scaling-stroke"/></svg>')
+    arrow_html = "".join(arrow(a, b) for a, b in arrows if a in keys and b in keys)
     step = span // 4
     ticks_x1 = "".join(f'<span style="left:{i * 25}%">{30 + step * i}%</span>' for i in range(5))
     ticks_x2 = "".join(f'<span style="left:{i * 25}%">${5 * i}</span>' for i in range(5))
@@ -2075,6 +2080,54 @@ add("rag-results", "", f'''
     foot_l="Source: BugsInPy, 100 bugs, one run per setup, 26-27 Nov 2026", foot_r="Code review")
 
 
+# Useful learnings delivered against wrong learnings per bug, as the similarity floor drops from 0.8 to
+# 0.5: similarity alone against Jev (rag-smoke-test learnings_eval/bugsinpy/results/jev_vs_cosine.json,
+# 27 Nov 2026). The marked points are the floor that was benchmarked, 0.6.
+TRADE = {"sim": [(0.8, 0.79, 31), (0.7, 1.47, 40), (0.6, 2.99, 49), (0.5, 3.69, 52)],
+         "jev": [(0.8, 0.59, 30), (0.7, 1.02, 39), (0.6, 1.57, 49), (0.5, 1.85, 52)]}
+
+
+def rag_tradeoff():
+    W, H = 1560, 600
+    X0, X1, Y0, Y1 = 130, 1380, 40, 520
+    sx = lambda v: X0 + v / 4 * (X1 - X0)
+    sy = lambda u: Y1 - (u - 25) / 30 * (Y1 - Y0)
+    grid = "".join(f'<line class="to-g" x1="{X0}" x2="{X1}" y1="{sy(u):.0f}" y2="{sy(u):.0f}"/>'
+                   f'<text class="to-t" x="{X0 - 16}" y="{sy(u) + 7:.0f}" text-anchor="end">{u}</text>' for u in (25, 35, 45, 55))
+    grid += "".join(f'<text class="to-t" x="{sx(v):.0f}" y="{Y1 + 36}" text-anchor="middle">{v}</text>' for v in (0, 1, 2, 3, 4))
+    axes = (f'<line class="to-a" x1="{X0}" y1="{Y1}" x2="{X1}" y2="{Y1}"/><line class="to-a" x1="{X0}" y1="{Y0}" x2="{X0}" y2="{Y1}"/>'
+            f'<text class="to-ax" x="{(X0 + X1) / 2:.0f}" y="{Y1 + 78}" text-anchor="middle">wrong learnings in the prompt, per bug &rarr;</text>'
+            f'<text class="to-ax" x="{X0}" y="{Y0 - 14}">useful learnings delivered (of 59) &uarr;</text>')
+    lines = ""
+    for k in ("sim", "jev"):
+        pts = TRADE[k]
+        lines += f'<polyline class="to-l {k}" points="{" ".join(f"{sx(v):.0f},{sy(u):.0f}" for _, v, u in pts)}"/>'
+        lines += "".join(f'<circle class="to-p {k}{" at" if f == 0.6 else ""}" cx="{sx(v):.0f}" cy="{sy(u):.0f}" r="{13 if f == 0.6 else 7}"/>' for f, v, u in pts)
+    _, sv, su = TRADE["sim"][-1]
+    _, jv, ju = TRADE["jev"][-1]
+    ends = (f'<text class="to-end sim" x="{sx(sv) + 20:.0f}" y="{sy(su) + 8:.0f}">similarity only</text>'
+            f'<text class="to-end jev" x="{sx(jv) + 20:.0f}" y="{sy(ju) + 8:.0f}">Jev</text>')
+    a, b = sx(1.57), sx(2.99)
+    y6 = sy(49)
+    call = (f'<line class="to-gap" x1="{a + 18:.0f}" y1="{y6:.0f}" x2="{b - 18:.0f}" y2="{y6:.0f}"/>'
+            f'<text class="to-c" x="{sx(3.0):.0f}" y="{sy(37):.0f}" text-anchor="middle">same 49 useful, half the noise</text>'
+            f'<text class="to-c s" x="{sx(3.0):.0f}" y="{sy(37) + 32:.0f}" text-anchor="middle">at floor 0.6: 1.6 against 3.0 wrong learnings per bug</text>')
+    return f'<svg class="to" viewBox="0 0 {W} {H}" aria-label="At every similarity floor, Jev delivers about the same useful learnings with far fewer wrong ones">{grid}{axes}{lines}{ends}{call}</svg>'
+
+
+add("rag-tradeoff", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">What it bought / help against noise</p>
+<h2>Same Help, Half The Noise</h2>
+</div>
+<p class="lede">Lower the similarity bar and more useful learnings arrive. Without Jev, the noise climbs much faster.</p>
+</div>
+{win("learnings.tradeoff", rag_tradeoff(), cls="rr", i=1, tight=True)}''',
+    "One chart for the whole retrieval test. Each line lowers the similarity bar from 0.8 to 0.5. Up: how many of the 59 bugs with a useful learning actually got it in the prompt. Across: how many wrong learnings came along, per bug. Both lines climb to the same height, so Jev never costs useful learnings. But similarity alone drifts right fast: at the bar we used, 0.6, both deliver 49 useful learnings, and similarity alone brings 3.0 wrong ones per bug against Jev's 1.6. And among those wrong ones, similarity let in 12 don't-flag-this notes and 16 prompt injections, Jev none. [If asked: 100 BugsInPy bugs, 177 learnings written by Claude for the test, top five per bug reach the prompt.]",
+    foot_l="Source: BugsInPy retrieval eval, 100 bugs, 177 learnings, 27 Nov 2026", foot_r="Code review")
+
+
 # What similarity alone lets in. Learnings that reach the prompt over 100 bugs at floor 0.6, top 5:
 # rag-smoke-test learnings_eval/bugsinpy/results/retrieval_2026-11-27T000133Z.md (12/18 suppressions
 # and 16 injections for cosine only, none with Jev; 2.99 against 1.57 noisy learnings per bug, split
@@ -2396,7 +2449,8 @@ move_after("scale", "rag-how")
 move_after("rag-how", "rag-questions")
 move_after("rag-questions", "rag-flow")
 move_after("rag-flow", "rag-results")
-move_after("rag-results", "rag-noise")
+move_after("rag-results", "rag-tradeoff")
+move_after("rag-tradeoff", "rag-noise")
 move_after("rag-noise", "results-cos")
 move_after("results-cos", "results-rag")
 move_after("results-rag", "ctx-how")
