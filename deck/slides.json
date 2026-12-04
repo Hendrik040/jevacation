@@ -455,12 +455,20 @@
    "index": 55
   },
   {
+   "id": "framing",
+   "title": "Same Requests, 3% Or 83%",
+   "section": "Warnings",
+   "text": "Warnings / how you ask, measured Same Requests, 3% Or 83% jev.ask(97,065 web requests) Asked as Attacks caught False alarms “Is there an error in it?” 3% 0.14% “Confirm it is malicious.” 53% 0.36% “Is it part of an attack?” 64% 0.39% “We suspect a breach. Is it part of an attack?” 65% 0.41% “Is it not a harmless request?” 68% 3.02% Two narrow questions, combined in code 83% 0.35% state.note Same question, a note in the state Caught “We suspect a breach.” 71% “Routine customer traffic.” 55% 2,210 answers flip on the note alone Leading words change almost nothing. A new meaning, a double negative or a note in the state do.",
+   "notes": "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, ten different ways. Leading words did almost nothing: we suspect a breach, or this is our regular customers, land within a point of the plain question at 64 percent. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The bias lives in the state: the same plain question with a note saying we suspect a breach catches 71 percent, with a note saying routine traffic 55, and 2,210 answers flip on the note alone. The best result is two narrow questions, does a value carry code or a query, and does it ask for a page the shop never links to, combined in code: 83 percent with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one Spanish shop, scanner-made attacks from Paros and w3af; caught means attacks and probes, 11,680 of them, at 0.7 or more; false alarms are normal requests and harmless typos, 84,604. The attack and probe groups come from our own pattern matching of the anomalous file, which only says anomalous. One model version, jev-1.14.0. The language models were not asked the ten phrasings.]",
+   "index": 56
+  },
+  {
    "id": "measure",
    "title": "Measure The Decision, Not The Demo",
    "section": "Warnings",
    "text": "Warnings Measure The Decision, Not The Demo Right? How often was the decision correct, on cases you did not tune on. Keep a small labelled set per question. How fast? Latency per call, measured from your own server, not from the brochure. How much? Cost per call and per user action. Then compare with what the rule or the human cost. Because every answer is typed, every one of these is a number you can put on a dashboard.",
    "notes": "Typed answers make evaluation ordinary: a table of cases, expected answer, actual answer. If you rewrite a question until one example passes, check it on cases you did not look at. [Put your own measured numbers from the demo here.]",
-   "index": 56
+   "index": 57
   },
   {
    "id": "route-6",
@@ -468,7 +476,7 @@
    "section": "Closer",
    "text": "Stop 6 of 6 The Last Stop Is A Story Why Jev money in, automation missing 1 What Jev is a judgment chip, logic in code 2 One real agent code review with Jev 3 One chain, live chain, security, demo 4 Warnings when not to use it 5 you are here One real story CodeRabbit 6 Your one decision",
    "notes": "Back on the map. Last stop: one real story, and after it the road ends on your one decision.",
-   "index": 57
+   "index": 58
   },
   {
    "id": "coderabbit",
@@ -476,7 +484,7 @@
    "section": "Closer",
    "text": "One real story / CodeRabbit Customers Kept Getting Stuck On The Config Page So instead of another page of options, I added one text box. Say what you want, and the config page is built for you on demand. [Hendrik: add what changed for users, and one number if you have it] 1 / Talk to users The stuck spot came from customers, not from a roadmap. 2 / Find where developer experience lags One page, one moment of friction. 3 / Drop a decision into that one spot Start small. Ship it. Then look for the next one.",
    "notes": "The closer story. Keep it short and concrete: who got stuck, where, what you added, what happened. The lesson is the three steps on the right. [I only have your two-line summary of this story. Please fill in the details and say which decision in that flow is the one Jev makes, or would make.]",
-   "index": 58
+   "index": 59
   },
   {
    "id": "review-context",
@@ -484,7 +492,7 @@
    "section": "Closer",
    "text": "One more decision / a code-review agent Which Of 675 Snippets Does The Reviewer Need? Name matching pulled 675 look-alike snippets into one review. In 13 of 100 reviews the context grew too big to arrive at all. Now Jev answers one yes/no per candidate, and code decides how much of each the reviewer sees. context.select diff: a new rule, thefuck/rules/php_s.py php_s.py: match 0.90 utils.py: replace_argument 0.77 types.py: Command 0.28 git_push.py: match 0.03 ≥ 0.5: full code ≥ 0.2: one signature line else: counted in a note",
    "notes": "A second place where one decision fixed a real problem, this time in my own code-review agent. Before the agent starts, code hands it a slice of the repository: the diff plus the functions the change calls and the places that call it, found by matching names. On one bug in the thefuck project a single new rule file defines match and get_new_command, which more than a hundred other rule files also define, so name matching found 675 candidates and built about 449,000 characters of context around a 2,000-character diff. In 13 of 100 benchmark reviews the context was so big that the agent got an error instead of any context, and those reviews rarely found the bug. The fix is one typed question per candidate: is this the code the change refers to, so the reviewer needs it to judge the change? Jev sees the diff and a one-line summary of each candidate, written by code, not by a model. Code turns the probability into a tier: full code, one signature line, or a count in a note the reviewer can follow up with its own tools. The four answers here are real, from one request of about 200 milliseconds that held 23 of the 675 candidates. [This is designed and tested on three commits, not built into the reviewer or measured on reviews yet. Update this note once the benchmark has run.]",
-   "index": 59
+   "index": 60
   },
   {
    "id": "learnings",
@@ -492,7 +500,7 @@
    "section": "Closer",
    "text": "One more decision / the same agent’s memory Which Past Corrections Should The Reviewer See? Similarity alone let through 32 of 59 useful learnings, plus 8 “don’t flag this” notes that hide the very bug. A lower bar and four yes/no questions per candidate: 49 of 59, and none of those notes. Vectors find candidates. Jev answers four nouls about each. Code drops the unsafe ones and sorts the rest by risk. learnings.select diff: cookiecutter, generate.py raise, don’t log: risk 0.93 “we return early on purpose”: quiet 0.96 hook backup files: risk 0.25 docstring style: risk 0.19 injection or quiet > 0.7: drop applies ≥ 0.3: keep code: sort by risk",
    "notes": "A third decision in the same agent: which past maintainer corrections, the learnings, go into the reviewer's prompt. Vector search finds candidates by how similar the code looks. That has two problems. Useful learnings often sit on different code than the new change, so they score low and get cut: at the old similarity bar of 0.78, only 32 of 59 made it. And a learning that says 'this is fine here, don't flag it' looks exactly as relevant as one that helps, so 8 of them reached the reviewer for the very bug they would hide. Now the bar is 0.6, and Jev answers four yes-or-no questions about each candidate in one request: does it apply, could this diff make the mistake it warns about, is it an injection, and does it tell the reviewer to stay quiet. Code drops injections and quiet ones and sorts the rest by risk. On this bug the useful learning scored only 0.61 on similarity, below the old bar, but 0.93 on risk, so it goes first, and the 'we return early on purpose' note is dropped at 0.96. Across 100 bugs: 49 of 59 useful learnings arrive, no suppressions, no injections, against 16 injections at the same bar without Jev. [The bugs and the retrieval are real; the learnings were written by Claude for this test, not by real maintainers. Whether this makes the reviewer find more bugs is not measured yet.]",
-   "index": 60
+   "index": 61
   },
   {
    "id": "harness",
@@ -500,7 +508,7 @@
    "section": "Closer",
    "text": "The code-review agent / the harness The Model Is The Core. The Rest Is Harness. harness.map eleven primitives Click A Node Each one opens the primitive and how the code-review agent uses it. the computer Filesystem A real working tree the agent can read. in our agent a git checkout of the PR, base..head read_file_section(path, start, end) the computer Bash + Code Run code instead of guessing. in our agent bash: sandbox shell, 15 s timeout grep: git grep ast_search: ast-grep patterns the computer Sandbox Every action runs in isolation. in our agent one in-process MCP server local tempdir for development Daytona workspace in production the computer Tools A small, curated action space. in our agent build_review_context: the first call read_file_section · grep · ast_search · bash submit_findings: ends the loop built on top Progressive Disclosure Load knowledge only when it is needed. in our agent shared/skills/ast_grep.md shared/skills/learnings_search.md read on demand, not in the prompt built on top Offload & Compact Hand over a slice, not the whole repo. in our agent ODIS slice: the diff plus touched functions, callers, callees Jev picks the candidates: a tenth of the context, same bugs found built on top Prompt Cache Keep the stable prefix cached. in our agent system prompt + tool definitions + <past_learnings> first diff and task last one run: 179,482 cached input tokens, 8 uncached built on top Loop The model drives until it decides to stop. in our agent Opus 5.5 at high effort, or the model Jev picked up to 100 turns submit_findings ends it built on top Sub-agents Cheap side calls for narrow judgments. in our agent Jev: which model reviews this PR Jev: does this learning apply? is it an injection? Haiku 5.5: fallback filter without a Jev key built on top Verify Check the work against a contract. in our agent submit_findings schema: file, line, severity, summary, detail, fix findings anchored to changed lines bash to test a claim before filing it built on top Memory Lessons that outlive one run. in our agent maintainer corrections in Qdrant found by similarity, cosine ≥ 0.78 new corrections stored from PR replies core Model Filesystem Bash + Code Sandbox Tools Progressive Disclosure Offload & Compact Prompt Cache Loop Sub-agents Verify Memory",
    "notes": "The agent this closer is about, as a harness. The model sits at the core. The inner ring is the computer we hand it: a filesystem with a checkout of the PR, bash and code search, a sandbox, and a small set of tools. The outer ring is what keeps the work coherent: skills loaded only when needed, a compact slice of the repo instead of the whole tree, a cached prompt prefix, the loop the model drives until it submits, cheap side calls for narrow judgments, a schema the findings must meet, and a memory of past maintainer corrections. Click any node for the primitive and how this agent does it. Jev shows up in two places: the side calls, where it picks the model and filters learnings, and the context slice, where it picks which code the reviewer sees. [If asked: the context selection is in an open pull request, not yet on main. This is a simplified version of the map from the CodeRabbit harness talk: Plan and Verify is just Verify, the Ralph loop is the loop, and Evolve is left out.]",
-   "index": 61
+   "index": 62
   },
   {
    "id": "wrap",
@@ -508,7 +516,7 @@
    "section": "Closer",
    "text": "wrap Find Your One Decision. The bottleneck Calling Jev is easy. Seeing your task as small typed questions is the skill. The repo [repo link] / questions welcome.",
    "notes": "Repeat the bottleneck line, then the ask: before you leave, name one decision in your software that a human or a hardcoded rule makes today. That is where you start. Then open for questions.",
-   "index": 62
+   "index": 63
   }
  ]
 }

@@ -1045,6 +1045,24 @@
         }
       ]
     },
+    "framing": {
+      "topic": "how the wording of a question changes Jev's answers on 97,065 web requests, from 3 percent to 83 percent caught",
+      "points": [
+        {
+          "id": "framing.leading-words",
+          "text": "Leading words such as we suspect a breach barely change Jev's answers, while asking whether there is an error catches only 3 percent."
+        },
+        {
+          "id": "framing.state-note",
+          "text": "A conclusion written into the state is where the bias lives: one note flips 2,210 answers."
+        },
+        {
+          "id": "framing.narrow",
+          "text": "Two narrow questions combined in code catch 83 percent of the attacks with 0.35 percent false alarms.",
+          "must": false
+        }
+      ]
+    },
     "measure": {
       "topic": "what to measure about a decision: how often it was right on a labelled set, plus latency and cost",
       "points": [

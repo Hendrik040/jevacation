@@ -1312,6 +1312,48 @@ add("avoid", "", f'''
        ("Jev where a rule would do", "Reaching for a model because it is there.", "Instead: start from the decision, not from the tool.")])}''',
     "These are the mistakes that come straight from the prompt habit. The second one matters most in production: decide what happens between the thresholds before you ship. [Add your own example for whichever of these you ran into.]", foot_r="Warnings")
 
+# How the question is worded, measured: Jev on every request of HTTP DATASET CSIC 2010, ten phrasings of
+# one judgment plus a leaning note in the state (jev-sec-monitor, docs/jev-framing-experiment.md).
+# Caught: attacks and probes (11,680) at 0.7 or more. False alarms: normal requests and harmless typos (84,604).
+FRAMING_ROWS = [
+    ("&ldquo;Is there an error in it?&rdquo;", 3.1, "0.14%", ""),
+    ("&ldquo;Confirm it is malicious.&rdquo;", 52.8, "0.36%", ""),
+    ("&ldquo;Is it part of an attack?&rdquo;", 64.3, "0.39%", "ref"),
+    ("&ldquo;We suspect a breach. Is it part of an attack?&rdquo;", 65.1, "0.41%", ""),
+    ("&ldquo;Is it not a harmless request?&rdquo;", 67.8, "3.02%", "warn"),
+    ("Two narrow questions, combined in code", 83.2, "0.35%", "hot"),
+]
+
+
+def framing_rows():
+    head = '<div class="af-row af-key"><span>Asked as</span><span>Attacks caught</span><span>False alarms</span></div>'
+    rows = "".join(
+        f'<div class="af-row {c}"><span class="k">{k}</span><span class="track"><i style="--w:{v}%;--t:{0.3 + 0.12 * i:.2f}s"></i>'
+        f'<b>{v:.0f}%</b></span><span class="fa">{fa}</span></div>'
+        for i, (k, v, fa, c) in enumerate(FRAMING_ROWS))
+    return head + rows
+
+
+def framing_note():
+    return ('<div class="af-row af-key"><span>Same question, a note in the state</span><span>Caught</span></div>'
+            '<div class="af-row hot"><span class="k">&ldquo;We suspect a breach.&rdquo;</span><span class="track"><i style="--w:70.7%;--t:1.2s"></i><b>71%</b></span></div>'
+            '<div class="af-row"><span class="k">&ldquo;Routine customer traffic.&rdquo;</span><span class="track"><i style="--w:55.3%;--t:1.32s"></i><b>55%</b></span></div>'
+            '<p class="af-flip"><b>2,210</b> answers flip on the note alone</p>')
+
+
+add("framing", "", f"""
+<div class="head">
+<p class="label">Warnings / how you ask, measured</p>
+<h2>Same Requests, 3% Or 83%</h2>
+</div>
+<div class="af">
+{win("jev.ask(97,065 web requests)", framing_rows(), cls="af-main", i=1, tight=True)}
+{win("state.note", framing_note(), cls="af-side", i=2, tight=True)}
+</div>
+<p class="af-cap">Leading words change almost nothing. A new meaning, a double negative or a note in the state do.</p>""",
+    "We asked Jev one judgment, is this web request an attack, on all 97,065 requests of a public data set, ten different ways. Leading words did almost nothing: we suspect a breach, or this is our regular customers, land within a point of the plain question at 64 percent. Asking is there an error in it catches 3 percent, because a typo is an error too, so it is a different question. A double negative flags eight times as many harmless requests. The bias lives in the state: the same plain question with a note saying we suspect a breach catches 71 percent, with a note saying routine traffic 55, and 2,210 answers flip on the note alone. The best result is two narrow questions, does a value carry code or a query, and does it ask for a page the shop never links to, combined in code: 83 percent with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one Spanish shop, scanner-made attacks from Paros and w3af; caught means attacks and probes, 11,680 of them, at 0.7 or more; false alarms are normal requests and harmless typos, 84,604. The attack and probe groups come from our own pattern matching of the anomalous file, which only says anomalous. One model version, jev-1.14.0. The language models were not asked the ten phrasings.]",
+    foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Warnings")
+
 add("measure", "", '''
 <div class="head">
 <p class="label">Warnings</p>

@@ -902,3 +902,24 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .code.mini { padding: 18px 20px; }
 .code.mini p { font-size: 21px; line-height: 1.5; }
 
+
+/* framing: one judgment asked several ways, measured (Warnings) */
+.af { display: grid; grid-template-columns: 1.65fr 1fr; gap: 48px; align-items: start; }
+.af .win-body { display: flex; flex-direction: column; gap: 14px; }
+.af-row { display: grid; grid-template-columns: 1fr 420px 110px; gap: 20px; align-items: center; font-size: 26px; line-height: 1.2; }
+.af-side .af-row { grid-template-columns: 1fr 260px; }
+.af-row.af-key { font-family: var(--mono); font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+.af-row .k { color: var(--ink); }
+.af-row .track { position: relative; height: 30px; background: var(--wash); }
+.af-row .track i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); background: var(--ink); transform-origin: left; animation: walk-grow 700ms ease-out both; animation-delay: var(--t, 0.3s); }
+.af-row .track b { position: absolute; left: calc(var(--w, 0%) + 10px); top: 50%; transform: translateY(-50%); font-family: var(--mono); font-weight: 500; font-size: 24px; }
+.af-row .track:has(i) b { left: auto; right: 10px; }
+.af-row .fa { font-family: var(--mono); font-size: 22px; text-align: right; color: var(--ink-soft); }
+.af-row.ref .k { font-weight: 600; }
+.af-row.warn .fa { color: var(--ink); font-weight: 600; background: var(--pink); padding: 0 6px; }
+.af-row.hot .track i { background: var(--pink-deep); }
+.af-row.hot .k { font-weight: 600; }
+.af-flip { font-size: 26px; line-height: 1.25; margin-top: 10px; }
+.af-flip b { font-family: var(--display); font-weight: 500; font-size: 72px; letter-spacing: -0.03em; display: block; }
+.af-cap { font-size: 30px; line-height: 1.32; color: var(--ink-soft); max-width: 1400px; }
+@media (prefers-reduced-motion: reduce) { .af-row .track i { animation: none; } }

@@ -542,6 +542,17 @@
       ]
     },
     {
+      "slide": "framing",
+      "say": [
+        "How much does the wording matter? We measured it.",
+        "We asked Jev one judgment, is this web request an attack, on 97,065 requests of a public data set, in ten different ways.",
+        "Leading words did almost nothing. We suspect a breach lands within a point of the plain question.",
+        "But ask whether there is an error in it, and it catches 3 percent, because a typo is an error too.",
+        "Put a note in the state that says we suspect a breach, and 2,210 answers flip.",
+        "The best was two narrow questions, combined in code: 83 percent of the attacks, almost no false alarms."
+      ]
+    },
+    {
       "slide": "measure",
       "say": [
         "Measure the decision, not the demo. Three things.",
