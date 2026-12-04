@@ -1434,6 +1434,21 @@
           "must": false
         }
       ]
+    },
+    "ref-framing": {
+      "topic": "reference backup: exact wording of unlinked_page, a file the shop would never link",
+      "listen": false,
+      "points": [
+        {
+          "id": "ref-framing.questions",
+          "text": "One looks for code or commands in a parameter, the other for an unlinked page."
+        },
+        {
+          "id": "ref-framing.combined",
+          "text": "Alone they catch 52 and 35 percent; the higher answer, taken in code, catches 83.",
+          "must": false
+        }
+      ]
     }
   }
 }

@@ -3004,6 +3004,21 @@ add("ref-questions", "", ref_questions_body(),
     "Reference slide, for questions after the talk. These are the eight questions Jev answered about every visitor in the castle demo, all in one call: six yes or no questions, one pick one, and one scale. The wording is quoted from the code. Jev never decides: code reads the answers. An answer of 0.7 or more raises the alarm, between 0.3 and 0.7 sends one scout, below 0.3 lets the visitor in. Two attack kinds need no question at all, because counting is code's job: a flood from one address and a run of failed logins. In the recorded round of 200 visitors, 70 of the 72 attackers got the right alarm; one probe was only met with a scout and one was taken for a flood. Of the 128 harmless visitors, 118 were let in at once, 9 got one scout and 1 got a false alarm. The median answer took 68 milliseconds and all 200 calls cost about one cent at list price. [Caveat: our own hand-written test set, and these questions were tuned on it, so this shows the method, it is not a benchmark.]",
     foot_l="Source: recorder/questions_v2.py, round of 3 Dec 2026. Our own test set; questions tuned on it.", foot_r="Reference")
 
+# What "two narrow questions, combined in code" was, word for word: framing-split's table and
+# questions again, as a reference slide behind framing-one's 83%.
+add("ref-framing", "", f"""
+<div class="head">
+<p class="label">Reference slides / how you ask</p>
+<h2>The Two Questions Behind 83%</h2>
+</div>
+<div class="af">
+{win("jev.ask(97,065 web requests)", framing_rows(), cls="af-main", i=1, tight=True)}
+{win("two narrow questions", framing_split(), cls="af-side", i=2, tight=True)}
+</div>
+<p class="af-cap">Simpler means split, not shorter: two questions a person can point to, combined in code.</p>""",
+    "Reference slide, for questions after the talk: which questions got to 83 percent. Both are yes or no questions about the same web request. code_in_request asks whether a parameter or the path carries pieces of code, a database query or a command where plain data belongs; alone it catches 52 percent. unlinked_page asks whether the request wants a page or file the shop would never link a customer to; alone, 35 percent. Code takes the higher of the two answers and raises the alarm at 0.7 or more. Together they catch 83 percent, against 64 for the one broad question, with 0.35 percent false alarms. [Caveats if asked: HTTP DATASET CSIC 2010, one shop, scanner-made attacks; the attack and probe groups come from our own pattern matching; one model version, jev-1.14.0.]",
+    foot_l="Source: HTTP DATASET CSIC 2010, 97,065 requests, Jev 1.14, 29 Nov 2026", foot_r="Reference")
+
 # ---------------------------------------------------------------- order
 # The triage slide is written with its helpers near the end, but is shown right after the results:
 # results (three models), how triage decides, the results again with triage.
@@ -3022,9 +3037,11 @@ move_after("patterns", "sec-watch")  # right before sec-limit; route-4 must open
 move_after("siege-run", "framing-one")
 move_after("wrap", "start")
 move_after("start", "connect")
-# Reference slides, after the thank-you slide: the simulation's set-up, then the questions and their outcome.
+# Reference slides, after the thank-you slide: the simulation's set-up, its questions and their outcome, then
+# the two questions behind the 83%.
 move_after("ref-questions", "siege-setup")
 move_after("siege-setup", "ref-questions")
+move_after("ref-questions", "ref-framing")
 move_after("review-why", "harness")
 move_after("results", "triage")
 move_after("triage", "triage-map")
