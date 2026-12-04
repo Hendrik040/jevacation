@@ -256,6 +256,15 @@ body:not([data-voice="on"]) .parts .part { --base: 0ms !important; }
 :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k4, body:not([data-voice="on"]) .parts:has(.p2:checked) .k4, body:not([data-voice="on"]) .parts:has(.p3:checked) .k4), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k4, body:not([data-voice="on"]) .parts:has(.p2:checked) .k4, body:not([data-voice="on"]) .parts:has(.p3:checked) .k4) .in,
 :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k5, body:not([data-voice="on"]) .parts:has(.p2:checked) .k5, body:not([data-voice="on"]) .parts:has(.p3:checked) .k5, body:not([data-voice="on"]) .parts:has(.p4:checked) .k5), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k5, body:not([data-voice="on"]) .parts:has(.p2:checked) .k5, body:not([data-voice="on"]) .parts:has(.p3:checked) .k5, body:not([data-voice="on"]) .parts:has(.p4:checked) .k5) .in,
 :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k6, body:not([data-voice="on"]) .parts:has(.p2:checked) .k6, body:not([data-voice="on"]) .parts:has(.p3:checked) .k6, body:not([data-voice="on"]) .parts:has(.p4:checked) .k6, body:not([data-voice="on"]) .parts:has(.p5:checked) .k6), :is(body:not([data-voice="on"]) .parts:has(.p1:checked) .k6, body:not([data-voice="on"]) .parts:has(.p2:checked) .k6, body:not([data-voice="on"]) .parts:has(.p3:checked) .k6, body:not([data-voice="on"]) .parts:has(.p4:checked) .k6, body:not([data-voice="on"]) .parts:has(.p5:checked) .k6) .in { animation: none; }
+/* Once the next part is in, the earlier ones step back to grey, so only the newest has the focus. A filter,
+   not opacity: the entry animation owns opacity. */
+.parts .part { transition: filter 450ms ease; }
+body:not([data-voice="on"]) .parts:has(:is(.p2, .p3, .p4, .p5, .p6):checked) .k1,
+body:not([data-voice="on"]) .parts:has(:is(.p3, .p4, .p5, .p6):checked) .k2,
+body:not([data-voice="on"]) .parts:has(:is(.p4, .p5, .p6):checked) .k3,
+body:not([data-voice="on"]) .parts:has(:is(.p5, .p6):checked) .k4,
+body:not([data-voice="on"]) .parts:has(:is(.p6):checked) .k5 { filter: grayscale(1) opacity(0.4); }
+@media (prefers-reduced-motion: reduce) { .parts .part { transition: none; } }
 .what-stats .num { font-size: 96px; white-space: nowrap; }
 .part-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .part-where { font-family: var(--mono); font-size: 18px; color: var(--ink-soft); text-align: right; }
