@@ -458,6 +458,19 @@
         }
       ]
     },
+    "bench-types": {
+      "topic": "what kind of bugs: 61 wrong results, 27 crashes, 53 fixes add a missing check, labelled with IBM ODC",
+      "points": [
+        {
+          "id": "bench-types.kinds",
+          "text": "Most of the 100 bugs are silent wrong results or crashes, and more than half of the fixes add a missing check."
+        },
+        {
+          "id": "bench-types.found",
+          "text": "Models find crashes more often than silent wrong results, and struggle most with compatibility and wrong calls between modules."
+        }
+      ]
+    },
     "results": {
       "topic": "precision against recall, then bugs found against cost, for Haiku, Sonnet and Opus on every pull request",
       "points": [
@@ -618,6 +631,19 @@
           "id": "rag-noise.sonnet",
           "text": "Across 100 bugs Sonnet stayed at 35 with similarity-only learnings, and paid more.",
           "must": false
+        }
+      ]
+    },
+    "results-cos": {
+      "topic": "similarity alone: Opus 47 and triage 43, and every review costs more",
+      "points": [
+        {
+          "id": "results-cos.bugs",
+          "text": "With similarity-only learnings Opus finds 47 instead of 42, and triage only 43."
+        },
+        {
+          "id": "results-cos.cost",
+          "text": "The reviews cost more, because the reviewer argues with learnings that do not apply."
         }
       ]
     },

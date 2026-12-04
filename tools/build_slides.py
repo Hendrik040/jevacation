@@ -873,6 +873,44 @@ add("bench-grid", "", f'''
     foot_l="Source: BugsInPy, 100 bugs, one run per model, 27 Nov 2026", foot_r="Code review")
 
 
+# What kind of bugs the 100 are. Each bug's maintainer fix was read and labelled with IBM's
+# Orthogonal Defect Classification (ODC): its impact on the user and its defect type (labels by
+# Claude, 3 Dec 2026, with a one-line reason per bug). Found = found by at least one of Haiku, Sonnet
+# and Opus 5.5 without learnings (full_scores.json). (found, not found) per category.
+BT_IMPACT = [("wrong result", "capability", 29, 32), ("crash", "reliability", 16, 11),
+             ("compatibility", "compatibility", 2, 6), ("confusing output", "usability", 1, 2), ("too slow", "performance", 1, 0)]
+BT_TYPE = [("missing or wrong check", "checking", 26, 27), ("wrong call between modules", "interface", 6, 10),
+           ("wrong algorithm", "algorithm", 9, 6), ("wrong value", "assignment", 5, 3),
+           ("missing feature", "function", 3, 4), ("timing", "timing", 0, 1)]
+
+
+def bt_panel(title, rows):
+    out = f'<div class="bt-panel"><p class="n">{title}</p>'
+    for name, odc, f, n in rows:
+        cells = '<i class="bt-c f"></i>' * f + '<i class="bt-c n"></i>' * n
+        out += (f'<div class="bt-row"><p class="bt-name"><b>{name}</b><span>{odc} &middot; {f + n}</span></p>'
+                f'<span class="bt-cells">{cells}</span></div>')
+    return out + '</div>'
+
+
+BT_BODY = (f'<div class="bt">{bt_panel("what goes wrong for the user (ODC impact)", BT_IMPACT)}'
+           f'{bt_panel("what the fix changes (ODC defect type)", BT_TYPE)}</div>'
+           '<div class="bt-legend"><span><i class="bt-c f"></i>found by at least one model</span><span><i class="bt-c n"></i>found by none</span>'
+           '<span class="bt-sev">severity, by our reading: 92 minor, 6 major, 2 trivial, none critical</span></div>')
+
+add("bench-types", "", f'''
+<div class="tri-head in" style="--i:0">
+<div class="col gap-s">
+<p class="label">How we measure / what kind of bugs</p>
+<h2>Mostly Wrong Results And Missing Checks</h2>
+</div>
+<p class="lede">Each of the 100 fixes read and labelled with IBM&rsquo;s defect classification. Crashes get found more often than silent wrong results.</p>
+</div>
+{win("bugs.types", BT_BODY, cls="rr", i=1, tight=True)}''',
+    "What kind of bugs these are. We read each maintainer fix and labelled it with IBM's Orthogonal Defect Classification. On the left, what went wrong for the user: 61 are silent wrong results, 27 are crashes, 8 break compatibility, and only one is about speed; none is a security hole. On the right, what the fix changed: more than half, 53, add or repair a check, a missing condition or guard. Filled squares are bugs at least one model found. The pattern: models find crashes more often, 16 of 27, than silent wrong results, 29 of 61, and they struggle most with compatibility and with wrong calls between modules, 2 of 8 and 6 of 16. That fits what code review should be good at and where it needs context: a missing check is visible in the diff; a broken contract with another module is not. [If asked: the labels are our own reading of each fix, with a one-line reason per bug, not part of BugsInPy; severity is a judgment without usage data, which is why almost all are minor. Found means by any of Haiku, Sonnet or Opus without learnings.]",
+    foot_l="Source: BugsInPy fixes, labelled with IBM ODC by Claude, Dec 2026; found: runs of 27 Nov 2026", foot_r="Code review")
+
+
 # The results: one chart that morphs. View 1 is precision against recall for the four setups; view 2
 # moves the same four points to bugs found against review cost. The two views are radio buttons and the
 # points move with CSS transitions, so there is no script. Numbers from bugsinpy_bench/routing/full_scores.json
@@ -886,9 +924,12 @@ RESULTS = [
     # With Jev-judged learnings (rag-smoke-test-full bugsinpy_bench/results/stack_metrics_all100.json)
     ("O", "Opus + learnings", "sq lr", 51, 0.483, 16.16, 51),
     ("T", "Triage + learnings", "tri lr", 48, 0.469, 14.29, 48),
+    # With similarity-only learnings, cosine floor 0.60, no Jev (same file, the "cos" arm)
+    ("P", "Opus + similarity", "sq cos", 47, 0.487, 18.33, 47),
+    ("Q", "Triage + similarity", "tri cos", 43, 0.476, 16.21, 43),
 ]
 # label side per view, so Haiku and Sonnet do not collide where they share a point
-RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l")}
+RESULTS_SIDE = {"h": ("l", "r"), "s": ("r", "r"), "o": ("r", "r"), "t": ("l", "l"), "O": ("r", "r"), "T": ("l", "l"), "P": ("r", "r"), "Q": ("l", "l")}
 
 
 def results_chart(keys="hsot", span=16, gap=True, arrows=()):
@@ -2080,6 +2121,16 @@ add("rag-noise", "", f'''
     foot_l="Source: BugsInPy retrieval eval and review runs, 100 bugs, 27 Nov 2026", foot_r="Code review")
 
 
+# The results chart with similarity-only learnings (no Jev), shown right before the same chart with
+# Jev-judged learnings: the first adds a few bugs and costs more, the second adds more for the same cost.
+results_slide(
+    "results-cos", "hsotPQ", "Back to the results / similarity alone", "Similarity Alone: A Few Bugs, More Cost",
+    "Learnings picked by similarity alone: Opus 42 &rarr; 47 of 100, triage only 42 &rarr; 43.",
+    "And the reviews cost more: Opus $16.33 &rarr; $18.33, triage $14.15 &rarr; $16.21. The reviewer reads and argues with learnings that do not apply.",
+    "Before Jev, what learnings do with similarity alone. Same chart, same four setups, plus Opus and triage with the five most similar learnings in the prompt, no judging. First view: Opus finds 47 instead of 42, triage only 43 instead of 42. Second view, against cost: both move up a little and to the right. Opus pays 18.33 instead of 16.33, triage 16.21 instead of 14.15, because the reviewer reads, follows up on and argues with learnings that do not apply. Next slide: the same learnings, judged by Jev. [Caveats if asked: one run per setup, noise about two bugs; the learnings were written by Claude for this test.]",
+    span=24, gap=False, arrows=(("t", "Q"), ("o", "P")))
+
+
 # The results chart again, now with learnings: the four setups of the results slides plus Opus and
 # Jev triage with Jev-judged learnings. Recall axis 30 to 54.
 results_slide(
@@ -2346,7 +2397,8 @@ move_after("rag-how", "rag-questions")
 move_after("rag-questions", "rag-flow")
 move_after("rag-flow", "rag-results")
 move_after("rag-results", "rag-noise")
-move_after("rag-noise", "results-rag")
+move_after("rag-noise", "results-cos")
+move_after("results-cos", "results-rag")
 move_after("results-rag", "ctx-how")
 move_after("ctx-how", "ctx-window")
 move_after("ctx-window", "ctx-tree")

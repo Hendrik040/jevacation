@@ -226,6 +226,14 @@
       ]
     },
     {
+      "slide": "bench-types",
+      "say": [
+        "What kind of bugs these are.",
+        "61 silent wrong results, 27 crashes, and more than half the fixes add a missing check.",
+        "Crashes get found more often than silent wrong results."
+      ]
+    },
+    {
       "slide": "results",
       "say": [
         "Opus 5.5 finds the most known bugs, 42 of 100.",
@@ -308,6 +316,14 @@
         "Why similarity alone is not enough.",
         "It let in 12 don't-flag-this notes and 16 injections; Jev let in none.",
         "On cookiecutter#4 the on-purpose note came first, and Sonnet filed no findings."
+      ]
+    },
+    {
+      "slide": "results-cos",
+      "say": [
+        "First, similarity alone.",
+        "Opus finds 47 instead of 42, triage only 43.",
+        "And every review costs more."
       ]
     },
     {

@@ -475,6 +475,13 @@ body:not([data-voice="on"]) .clk:has(:is(.c3, .c4):checked) .rg-row.drop .g b, b
 .rs-m.tri.lr { border-bottom-color: var(--pink-deep); }
 /* On the learnings chart the newer setup is the pink one: plain triage turns ink there. */
 #results-rag .rs-t .rs-m.tri { border-bottom-color: var(--ink); }
+/* Similarity-only learnings: grey points and grey arrows, so the pink Jev arrows on the next slide read as the win. */
+.rs-m.sq.cos { background: var(--mute); }
+.rs-m.tri.cos { border-bottom-color: var(--mute); }
+#results-cos .rs-t .rs-m.tri { border-bottom-color: var(--ink); }
+#results-cos .rs-arrow { border-left-color: var(--mute); }
+#results-cos .rs-arrow::after { border-bottom-color: var(--mute); }
+#results-cos .rs-arrow span { color: var(--ink-soft); }
 /* Jev asks, the context shrinks: the full prompt, the question with four answers, the prompt that is left. */
 .cs { display: grid; grid-template-columns: 300px 1fr 300px; gap: 48px; height: 540px; }
 .cs .n { margin: 0; font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
@@ -855,6 +862,21 @@ body[data-voice="on"] .clk .cs-x2 { display: none; }
 .bg-side { display: flex; flex-direction: column; gap: 18px; border-top: 2px solid var(--ink); padding-top: 14px; }
 .bg-k { margin: 0; display: grid; grid-template-columns: 34px 70px 1fr; gap: 14px; align-items: center; font-size: 22px; }
 .bg-k b { font-family: var(--body); font-size: 34px; font-weight: 600; text-align: right; }
+/* What kind of bugs: two panels of square rows, filled when some model found the bug. */
+.bt { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+.bt-panel { display: flex; flex-direction: column; gap: 12px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.bt-panel .n { margin: 0 0 4px; font-family: var(--mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.bt-row { display: grid; grid-template-columns: 250px 1fr; gap: 14px; align-items: center; }
+.bt-name { margin: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.bt-name b { font-family: var(--body); font-size: 21px; font-weight: 600; }
+.bt-name span { font-family: var(--mono); font-size: 14px; color: var(--ink-soft); }
+.bt-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.bt-c { display: inline-block; width: 20px; height: 20px; border-radius: 3px; }
+.bt-c.f { background: var(--pink-deep); }
+.bt-c.n { background: var(--paper); border: 2px solid var(--mute); }
+.bt-legend { display: flex; gap: 32px; align-items: center; margin-top: 18px; font-family: var(--mono); font-size: 17px; }
+.bt-legend span { display: flex; align-items: center; gap: 8px; }
+.bt-legend .bt-sev { margin-left: auto; color: var(--ink-soft); }
 .sec-board .board { max-width: 100%; height: auto; }
 .sec-step { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 .sec-road { position: relative; height: 2px; background: var(--mute); margin: 0 10px; }
