@@ -1907,7 +1907,7 @@ add("ctx-how", "", f'''
 # definitions and the model's own turns are not counted. Tokens are characters / 4.
 CW_INSTR, CW_DIFF = 6011, 2000
 CW_BEFORE, CW_AFTER = 449092, 7031
-CW_PARTS = [("instructions", "system prompt and task", "i"), ("the diff", "what changed", "d"), ("related code", "callers, callees, look-alikes", "r")]
+CW_PARTS = [("instructions", "system prompt and task", "i"), ("the diff, never cut", "what changed", "d"), ("callers &amp; callees", "the impact code Jev trims", "r")]
 
 
 def cw_column(context, scale, cls=""):
@@ -1977,10 +1977,10 @@ def ctx_tree():
     bin_nodes = "".join(f'<g class="ct-bin {k}"><rect x="1270" y="{y - 10}" width="310" height="{110 if k == "note" else 80}" rx="4"/>'
                         f'<text x="1288" y="{y + 26}">{n}</text><text class="s" x="1288" y="{y + 54}">{r}</text></g>'
                         for y, n, r, k in bins)
-    q = '<text class="ct-q" x="470" y="40">Jev, 675 times:</text><text class="ct-q s" x="470" y="70">&ldquo;is this the code the change refers to?&rdquo;</text>'
+    q = '<text class="ct-q s" x="20" y="372">names in it match</text><text class="ct-q s" x="20" y="402">675 callers &amp; callees</text><text class="ct-q" x="470" y="40">Jev, 675 times:</text><text class="ct-q s" x="470" y="70">&ldquo;is this the code the change refers to?&rdquo;</text>'
     return (f'<svg class="ct" viewBox="0 0 {W} {H}" aria-label="One Jev question fanned out over 675 candidates">'
             f'<g class="cs-1">{bundle}{fan}<g class="ct-root"><rect x="20" y="{root[1] - 50}" width="280" height="100" rx="4"/>'
-            f'<text x="40" y="{root[1] - 8}">the diff</text><text class="s" x="40" y="{root[1] + 24}">thefuck#7, ~2,000 chars</text></g>'
+            f'<text x="40" y="{root[1] - 8}">the diff</text><text class="s" x="40" y="{root[1] + 24}">kept in full</text></g>'
             f'{leaf_nodes}{bundle_node}{q}</g>'
             f'<g class="cs-2">{answers}</g><g class="cs-3">{to_bin}{bin_nodes}<text class="ct-foot" x="1580" y="80" text-anchor="end">context: 449,092 &rarr; 7,031 chars</text></g></svg>')
 
@@ -2009,7 +2009,7 @@ _h = lambda n: f"{n / _tot * 100:.3f}%"
 CS_BODY = (radios + f'''<div class="cs">
 <div class="cs-colwrap cs-1"><p class="n">1 / name matching builds it</p>
 <div class="cs-col"><span class="cw-s i" style="--h:{_h(CW_INSTR)}"></span><span class="cw-s d" style="--h:{_h(CW_DIFF)}"></span><span class="cw-s r" style="--h:{_h(CW_BEFORE - CW_DIFF)}"></span></div>
-<p class="cs-num">455,103 <small>chars</small></p><p class="cs-sub">675 look-alike snippets</p></div>
+<p class="cs-num">455,103 <small>chars</small></p><p class="cs-sub">675 callers &amp; callees; the diff stays whole</p></div>
 <div class="cs-q cs-2"><p class="n">2 / Jev asks, once per snippet</p>
 <p class="cs-ask">&ldquo;Is this the actual definition or call site the change refers to, so a reviewer needs it?&rdquo;</p>
 <div class="cs-ans">''' + "".join(
