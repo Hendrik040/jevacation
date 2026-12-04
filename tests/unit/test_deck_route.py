@@ -38,7 +38,7 @@ def test_the_map_follows_the_opening_and_has_six_stops_and_a_goal() -> None:
     assert ORDER.index("one-call") == ORDER.index("system-one") + 1
     assert len(states("map")) == 6
     assert html("map").count('class="route-goal in"') == 1
-    assert "Your one decision" in html("map")
+    assert "Yay" in html("map")
 
 
 @pytest.mark.parametrize(("slide_id", "here", "opens"), ROUTE)

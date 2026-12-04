@@ -14,11 +14,11 @@
     {
       "slide": "map",
       "say": [
-        "Here's the route for today: six stops on one road, and one destination.",
+        "Here's our journey today: six stops on one road, and a flag at the end.",
         "The route starts at stop one, why Jev, and stop two is what Jev is.",
-        "Then seven examples, one idea each, and one chain running live.",
-        "Then the warnings, and one real story.",
-        "And the road ends on one destination: your one decision."
+        "Then practical Jev, a real agent, and dreamer Jev.",
+        "Then the warnings, and the learnings.",
+        "And the road ends at the flag."
       ]
     },
     {
@@ -198,7 +198,7 @@
       "slide": "route-3",
       "say": [
         "You are here: stop three on the route.",
-        "One real agent: a code reviewer with Jev inside.",
+        "Practical Jev: a code reviewer with Jev inside.",
         "And how well it does."
       ]
     },
@@ -484,7 +484,7 @@
       "slide": "route-4",
       "say": [
         "You are here: stop four on the route.",
-        "One chain running live, with security and the demo.",
+        "Dreamer Jev: one chain, with security and the demo.",
         "Here it comes together."
       ]
     },
@@ -628,7 +628,7 @@
       "slide": "route-5",
       "say": [
         "You are here: stop five on the route.",
-        "The warnings: where not to use it.",
+        "The warnings: the patterns to avoid, and what to measure.",
         "Then we're nearly done."
       ]
     },
@@ -688,8 +688,8 @@
       "slide": "route-6",
       "say": [
         "You are here: the last stop on the route.",
-        "One real story.",
-        "After it, your one decision."
+        "The learnings: one real story.",
+        "After it, the flag."
       ]
     },
     {

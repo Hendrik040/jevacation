@@ -61,15 +61,15 @@
       "listen": false
     },
     "map": {
-      "topic": "the route with six stops and one destination, from why Jev to your one decision",
+      "topic": "our journey today: six stops, from why Jev to the learnings, then the flag",
       "points": [
         {
           "id": "map.stops",
-          "text": "The route has six stops, from why Jev through what Jev is, seven examples, one chain live and the warnings to one real story."
+          "text": "The journey has six stops: why Jev, what Jev, practical Jev, dreamer Jev, warnings and learnings."
         },
         {
           "id": "map.goal",
-          "text": "The route ends on one destination, your one decision.",
+          "text": "The journey ends at the flag.",
           "must": false
         }
       ]
@@ -400,11 +400,11 @@
       ]
     },
     "route-3": {
-      "topic": "you are here at stop three: one real agent, a code reviewer with Jev inside",
+      "topic": "you are here at stop three: practical Jev, a code reviewer with Jev inside",
       "points": [
         {
           "id": "route-3.here",
-          "text": "We are at stop three of six: one real agent, a code reviewer with Jev inside."
+          "text": "We are at stop three of six: practical Jev, a code reviewer with Jev inside."
         }
       ]
     },
@@ -919,11 +919,11 @@
       ]
     },
     "route-4": {
-      "topic": "you are here at stop four: one chain running live, with security and the demo",
+      "topic": "you are here at stop four: dreamer Jev, one chain with security and the demo",
       "points": [
         {
           "id": "route-4.here",
-          "text": "We are at stop four of six, one chain running live with security and the demo."
+          "text": "We are at stop four of six, dreamer Jev, one chain with security and the demo."
         }
       ]
     },
@@ -1207,11 +1207,11 @@
       ]
     },
     "route-5": {
-      "topic": "you are here at stop five: the warnings about where not to use it",
+      "topic": "you are here at stop five: the warnings, the patterns to avoid",
       "points": [
         {
           "id": "route-5.here",
-          "text": "We are at stop five of six, the warnings about where not to use it."
+          "text": "Stop five is the warnings: the patterns to avoid and what to measure."
         }
       ]
     },
@@ -1305,11 +1305,11 @@
       ]
     },
     "route-6": {
-      "topic": "you are here at stop six: the last stop is a story, one real story",
+      "topic": "you are here at stop six: the learnings, the last stop, one real story",
       "points": [
         {
           "id": "route-6.here",
-          "text": "We are at the last stop, one real story, before your one decision."
+          "text": "We are at the last stop, the learnings, one real story before the flag."
         }
       ]
     },
