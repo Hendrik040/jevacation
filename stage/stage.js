@@ -943,6 +943,10 @@ const speech = createSpeech({
   },
   onStatus: (status) => {
     state.mic = status;
+    // Slides can play differently while the presenter talks: the triage walkthrough runs on a timer
+    // with the microphone on, and is clicked through step by step with it off.
+    const listening = (typeof status === "string" ? status : status?.state) === "listening";
+    document.body.dataset.voice = listening ? "on" : "off";
     render();
   },
 });

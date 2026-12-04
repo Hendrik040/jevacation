@@ -1470,45 +1470,51 @@ add("harness", "", f'''
 # claude/jev-model-routing (3e69e01) and scored from stored reviews of every tier. The three rows in the
 # window are real routing decisions. Results: code-review-agent, branch bench/model-tiers-pilot-local,
 # bugsinpy_bench/PILOT_REPORT.md and bugsinpy_bench/routing/triage_scores.json
-def walk_bar(label, prob, t, mark=None, hot=False):
+# When each of the four steps starts in the timed play (with the microphone on). Clicked through,
+# each step plays from its own start instead: the delay is --t minus --s.
+WALK_START = {1: 0.1, 2: 1.2, 3: 3.0, 4: 4.6}
+
+
+def walk_bar(label, prob, t, mark=None, hot=False, gloss=""):
     """One probability bar in the walkthrough; it grows from zero at `t` seconds."""
     m = f'<span class="cut" style="left:{mark}%"></span>' if mark is not None else ""
     h = " hot" if hot else ""
-    return (f'<div class="bar{h}"><span class="k">{label}</span><span class="track">'
-            f'<span class="fill" style="width:{prob*100:.0f}%;--t:{t}s"></span>{m}</span>'
-            f'<span class="v step" style="--t:{t}s">{prob:.2f}</span></div>')
+    g = f'<span class="g">{gloss}</span>' if gloss else ""
+    return (f'<div class="bar{h}"><span class="k">{label}{g}</span><span class="track">'
+            f'<span class="fill" style="width:{prob*100:.0f}%;--t:{t}s;--s:{WALK_START[2]}s"></span>{m}</span>'
+            f'<span class="v step" style="--t:{t}s;--s:{WALK_START[2]}s">{prob:.2f}</span></div>')
 
 
 def walk_rule(mark, text, t):
     """One line of the decision rule: x (no), check (yes, this decides) or a dash (not reached)."""
     cls = {"x": "no", "ok": "yes", "-": "skip"}[mark]
     sym = {"x": "&times;", "ok": "&check;", "-": "&ndash;"}[mark]
-    return f'<p class="rl {cls} step" style="--t:{t}s"><span class="m">{sym}</span>{text}</p>'
+    return f'<p class="rl {cls} step" style="--t:{t}s;--s:{WALK_START[3]}s"><span class="m">{sym}</span>{text}</p>'
 
 
 def walk_panel(key, title, files, diff, depth, stakes, rules, tier, outcomes):
     """One routed PR, played as four steps: what Jev sees, its two answers, the rule, the tier."""
     fl = "".join(f'<span>{a}</span><span>{r}</span><span>{f}</span>' for a, r, f in files)
-    dl = "".join(f'<span class="{"add" if l[0] == "+" else "del"}">{l}</span>' for l in diff)
+    dl = "".join(f'<span class="{ {"+": "add", "-": "del"}.get(l[0], "ctx") }">{l}</span>' for l in diff)
     tiers = "".join(f'<div class="tier{" on step" if n == tier else ""}"'
-                    + (' style="--t:4.6s"' if n == tier else "")
+                    + (f' style="--t:4.6s;--s:{WALK_START[4]}s"' if n == tier else "")
                     + f'><b>{n}</b><span>{m}</span></div>'
                     for n, m in (("Light", "Haiku 5.5"), ("Standard", "Sonnet 5.5"), ("Deep", "Opus 5.5")))
     outs = "".join(f'<span class="{"yes" if ok else "no"}">{"&check;" if ok else "&times;"} {who}</span>'
                    for ok, who in outcomes)
     none, local, deep = depth
     return f'''<div class="panel p-{key}">
-<div class="stage-col step" style="--t:0.1s"><p class="n">1 / what Jev sees</p>
+<div class="stage-col step st-1" style="--t:0.1s;--s:0.1s"><p class="n">1 / what Jev sees</p>
 <p class="pr">{title}</p><div class="files">{fl}</div><pre class="diff">{dl}</pre></div>
-<div class="stage-col step" style="--t:1.2s"><p class="n">2 / one Jev call, two typed questions</p>
+<div class="stage-col step st-2" style="--t:1.2s;--s:1.2s"><p class="n">2 / one Jev call, two typed questions</p>
 <p class="ask">How deep a review does this need?</p>
-{walk_bar("none", none, 1.6)}{walk_bar("local", local, 1.8)}{walk_bar("deep", deep, 2.0, mark=15, hot=deep > 0.15)}
+{walk_bar("none", none, 1.6, gloss="no behavior change")}{walk_bar("local", local, 1.8, gloss="judge it from the diff")}{walk_bar("deep", deep, 2.0, mark=15, hot=deep > 0.15, gloss="needs code outside the diff")}
 <p class="ask">Auth, payments, data deletion or concurrency?</p>
 {walk_bar("yes", stakes, 2.5, mark=50, hot=stakes >= 0.5)}</div>
-<div class="stage-col step" style="--t:3.0s"><p class="n">3 / the rule, in order</p>
+<div class="stage-col step st-3" style="--t:3.0s;--s:3.0s"><p class="n">3 / the rule, in order</p>
 {"".join(walk_rule(m, txt, 3.3 + 0.4 * i) for i, (m, txt) in enumerate(rules))}
 <div class="tiers">{tiers}</div>
-<p class="outs step" style="--t:5.2s"><span class="k">stored review results for this bug:</span>{outs}</p></div>
+<p class="outs step st-4" style="--t:5.2s;--s:4.6s"><span class="k">stored review results for this bug:</span>{outs}</p></div>
 </div>'''
 
 
@@ -1549,16 +1555,75 @@ WALKS = [
          ("-", "P(local or deep): not checked"),
          ("-", "P(deep) 0.30: not checked")],
         "Deep", [(False, "Opus 5.5, $0.08"), (False, "Sonnet 5.5"), (False, "Haiku 5.5")])),
+    ("d", "thefuck#8", "Haiku", walk_panel(
+        "d", "&ldquo;Slightly more comments&rdquo;",
+        [("+3", "0", "thefuck/rules/dnf_no_such_command.py")],
+        ["  def _parse_operations(help_text_lines):",
+         "+     # The regex has to be a bytes-style regex since reading from a file",
+         "+     # like stdin returns a bytes-style object and a string-style regex",
+         "+     # wouldn't work."],
+        (1.00, 0.00, 0.00), 0.02,
+        [("x", "high stakes 0.02 &ge; 0.50? no override"),
+         ("ok", "P(local or deep) 0.00 &le; 0.15? yes: Haiku is safe"),
+         ("-", "P(deep) 0.00: not checked")],
+        "Light", [(False, "Haiku 5.5, $0.002"), (False, "Sonnet 5.5, $0.02"), (False, "Opus 5.5, $0.06")])),
 ]
 
 
+# The 100 routing decisions of the BugsInPy run (bugsinpy_bench/routing/routes_*.json in the
+# code-review-agent repository): P(deep), P(high stakes), tier (l = Haiku, s = Sonnet, d = Opus).
+ROUTES_100 = """PySnooper#3 .79 .04 d,ansible#3 .17 .03 d,black#1 .3 .9 d,cookiecutter#4 .21 .03 d,fastapi#8 .13 .04 s,keras#3 .94 .04 d,keras#4 .92 .03 d,keras#13 .64 .13 d,keras#32 .73 .06 d,luigi#2 .03 .05 s,luigi#4 .17 .27 d,luigi#5 .98 .05 d,matplotlib#6 .13 .02 s,matplotlib#23 .88 .02 d,matplotlib#25 .49 .02 d,pandas#6 .82 .04 d,pandas#26 .47 .03 d,pandas#30 .07 .03 s,pandas#104 .61 .03 d,sanic#1 .99 .22 d,scrapy#2 .95 .36 d,scrapy#4 .77 .06 d,scrapy#37 .23 .03 d,thefuck#1 .02 .02 s,thefuck#7 .04 .03 s,thefuck#9 .17 .03 d,tornado#4 .39 .03 d,tornado#13 .81 .07 d,tqdm#2 .29 .03 d,tqdm#4 .2 .02 d,ansible#15 .14 .06 s,black#5 .14 .02 s,black#11 .66 .03 d,black#12 .28 .03 d,black#13 1 .07 d,black#16 .18 .03 d,cookiecutter#1 .01 .03 s,fastapi#12 .13 .96 d,httpie#2 .13 .03 s,keras#7 .05 .03 s,keras#15 .08 .03 s,keras#17 .18 .02 d,keras#24 .29 .03 d,keras#26 .43 .04 d,keras#28 .29 .03 d,keras#34 .49 .85 d,keras#35 .11 .02 s,luigi#10 .51 .07 d,luigi#16 .69 .36 d,luigi#18 .97 .4 d,luigi#19 .98 .44 d,luigi#26 .35 .83 d,luigi#33 .53 .04 d,matplotlib#10 .28 .03 d,matplotlib#14 .05 .02 s,matplotlib#21 .23 .02 d,matplotlib#29 .52 .02 d,pandas#21 .86 .03 d,pandas#22 .34 .03 d,pandas#27 .95 .03 d,pandas#35 .72 .04 d,pandas#42 .6 .03 d,pandas#48 .72 .03 d,pandas#50 .13 .03 s,pandas#61 .07 .03 s,pandas#69 .36 .03 d,pandas#95 .86 .03 d,pandas#106 .54 .03 d,pandas#108 .69 .03 d,pandas#121 .92 .03 d,pandas#132 .67 .03 d,pandas#141 .39 .03 d,pandas#147 .11 .03 s,pandas#149 .86 .42 d,scrapy#10 .07 .04 s,scrapy#13 .53 .06 d,scrapy#14 .31 .03 d,scrapy#15 .79 .03 d,scrapy#24 .03 .62 d,scrapy#25 .07 .03 s,scrapy#27 .15 .03 s,scrapy#31 .69 .12 d,scrapy#36 .64 .06 d,scrapy#40 .76 .04 d,spacy#5 .37 .05 d,thefuck#8 0 .02 l,thefuck#12 .51 .04 d,thefuck#15 .04 .03 s,thefuck#20 .19 .76 d,thefuck#21 .1 .04 s,thefuck#23 .81 .08 d,thefuck#25 .02 .02 s,thefuck#26 .04 .04 s,thefuck#28 .21 .03 d,thefuck#32 .09 .03 s,tornado#5 .06 .12 s,tornado#11 1 .35 d,tornado#12 .35 .96 d,tqdm#6 .01 .09 l,tqdm#7 .32 .04 d"""
+ROUTES = [(pr, float(d), float(h), t) for pr, d, h, t in (row.split() for row in ROUTES_100.split(","))]
+assert len(ROUTES) == 100
+
+
+def walk_map():
+    """Where a PR lands: every one of the 100 PRs at its two Jev answers, in the region of its model."""
+    xs = lambda d: f"{d * 100:.1f}%"
+    ys = lambda h: f"{h * 100:.1f}%"
+    named = {"cookiecutter#4": "", "thefuck#7": "", "black#1": "", "thefuck#8": " up"}
+    dots = "".join(f'<span class="wm-dot {t}{" named" if pr in named else ""}" style="left:{xs(d)};bottom:{ys(h)};--d:{i * 0.012:.3f}s" title="{pr}"></span>'
+                   for i, (pr, d, h, t) in enumerate(sorted(ROUTES, key=lambda r: (r[1], r[2]))))
+    labels = "".join(f'<span class="wm-name{named[pr]}" style="left:{xs(d)};bottom:{ys(h)}">{pr}</span>'
+                     for pr, d, h, t in ROUTES if pr in named)
+    count = lambda t: sum(1 for r in ROUTES if r[3] == t)
+    stakes = sum(1 for r in ROUTES if r[2] >= 0.5)
+    return f'''<div class="panel p-e wm">
+<div class="wm-plot">
+<div class="wm-zone top"><b>Opus</b> high stakes, however shallow</div>
+<div class="wm-zone low"><b>Sonnet</b> P(deep) &le; 0.15</div>
+<div class="wm-zone deep"><b>Opus</b> P(deep) &gt; 0.15</div>
+{dots}{labels}
+<span class="wm-tick x" style="left:0">0</span><span class="wm-tick x" style="left:15%">0.15</span><span class="wm-tick x" style="left:100%">1</span>
+<span class="wm-tick y" style="bottom:0">0</span><span class="wm-tick y" style="bottom:50%">0.50</span><span class="wm-tick y" style="bottom:100%">1</span>
+<p class="wm-ax x">P(deep) &rarr;</p><p class="wm-ax y">P(high stakes) &rarr;</p>
+</div>
+<div class="wm-side">
+<p class="n">where 100 PRs landed</p>
+<p class="wm-k"><span class="wm-dot l"></span><b>{count("l")}</b> Haiku 5.5: Jev is 85% sure there is no behavior change</p>
+<p class="wm-k"><span class="wm-dot s"></span><b>{count("s")}</b> Sonnet 5.5</p>
+<p class="wm-k"><span class="wm-dot d"></span><b>{count("d")}</b> Opus 5.5, {stakes} of them for high stakes alone</p>
+<p class="wm-note">Each dot is one PR at its two answers. The high-stakes check comes first; below it, P(deep) decides.</p>
+</div>
+</div>'''
+
+
 def walk():
-    """The routing walkthrough: one tab per PR. A tab is a radio button, so it needs no script, and
-    showing a panel starts its animation again: picking a PR replays the decision."""
-    tabs = "".join(f'<label class="tab"><input type="radio" name="walk" class="t-{k}"{" checked" if i == 0 else ""}>'
-                   f'<span class="chip">{pr}</span><span class="to">&rarr; {to}</span></label>'
-                   for i, (k, pr, to, _) in enumerate(WALKS))
-    return f'<div class="tabs">{tabs}</div>' + "".join(p for *_, p in WALKS)
+    """The routing walkthrough. With the microphone off it is clicked through: each click shows the
+    next step of a PR (what Jev sees, its answers, the rule, the model), then the next PR, and at the
+    end the map of all 100 PRs. Every step is a radio button and the click lands on a label for the
+    next one, so it needs no script. With the microphone on (body[data-voice=on]) a PR plays all four
+    steps on a timer, as before. A tab jumps to the start of its PR."""
+    states = [(k, n) for k, *_ in WALKS for n in (1, 2, 3, 4)] + [("e", 1)]
+    radios = "".join(f'<input type="radio" name="walk" id="wk-{k}{n}" class="wk p{k} k{n}"{" checked" if i == 0 else ""}>'
+                     for i, (k, n) in enumerate(states))
+    nexts = "".join(f'<label for="wk-{b[0]}{b[1]}" class="wk-next from-{a[0]}{a[1]}" title="Next step"></label>'
+                    for a, b in zip(states, states[1:]))
+    tabs = "".join(f'<label class="tab tab-{k}" for="wk-{k}1"><span class="chip">{pr}</span><span class="to">&rarr; {to}</span></label>'
+                   for k, pr, to, _ in WALKS)
+    tabs += '<label class="tab tab-e" for="wk-e1"><span class="chip">all 100 PRs</span></label><span class="wk-hint">click: next step</span>'
+    return (f'{radios}<div class="tabs">{tabs}</div><div class="wk-box">'
+            + "".join(p for *_, p in WALKS) + walk_map() + nexts + '</div>')
 
 
 add("triage", "", f'''
@@ -1570,7 +1635,7 @@ add("triage", "", f'''
 <p class="lede">Jev reads the diff and picks the cheapest reviewer it trusts. On the 100 bugs it sent 2 PRs to Haiku, 26 to Sonnet and 72 to Opus 5.5.</p>
 </div>
 {win("review.route", walk(), cls="walk", i=1, tight=True)}''',
-    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. Click a PR to replay it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. Across the 100 bugs, 2 went to Haiku, 26 to Sonnet and 72 to Opus. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
+    "How we did it. Jev reads the diff and answers two questions in one request: how deep a review it needs, scored none, local or deep, and whether it touches high-stakes code such as auth, payments, data deletion or concurrency. Code picks the cheapest model whose chance of needing a deeper one is at most 0.15, and anything high-stakes goes to Opus regardless. The window plays one real decision step by step: what Jev sees, its two answers, the rule, the model. With the microphone off, each click shows the next step, then the next PR; with it on, a PR plays on a timer and a tab replays it. cookiecutter#4 is 0.21 deep, so it misses Sonnet by 0.06 and goes to Opus; Sonnet would have found it too, so the 0.15 bar is cautious. thefuck#7 is a small local fix at 0.04 deep, so Sonnet, which found the bug for five cents instead of twelve. black#1 is only 0.30 deep, but changing how many worker processes run is concurrency, 0.90 high stakes, so Opus anyway; no model found that bug. thefuck#8, slightly more comments, only adds a comment: Jev is fully sure there is no behavior change, so Haiku, for a fifth of a cent. The bug git blame points to sits in the code next to that comment, and no model found it. One more click shows all 100 PRs at their two answers: the high-stakes band at the top goes to Opus however shallow the change, below it everything right of 0.15 deep goes to Opus and the rest to Sonnet. 2 went to Haiku, 26 to Sonnet and 72 to Opus, 7 of those for high stakes alone. Next slide: what that bought. [If asked: we also tried a finer version that split each diff into blocks and asked Jev about every block. With about nine blocks per PR almost every PR had one risky answer, 98 of 100 went to Opus, and it cost more for the same 42 bugs, so we kept the two questions. The routes are from one Jev pass; a second pass moved two borderline PRs between tiers.]",
     foot_l="Source: BugsInPy, 100 bugs, 27 Nov 2026", foot_r="Code review")
 
 results_slide(

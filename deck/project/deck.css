@@ -260,14 +260,66 @@ section.dark .arrow { color: var(--paper); }
 .tri-head .lede { font-size: 28px; }
 .walk { flex: 1; min-height: 0; }
 .walk .win-body { padding: 20px 28px 24px; gap: 18px; }
-.walk .tabs { display: flex; gap: 40px; }
+.walk .tabs { display: flex; gap: 28px; }
 .walk .tab { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .walk .tab input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .walk .tab .to { font-family: var(--mono); font-size: 22px; }
 .walk .tab:hover .chip, .walk .tab:focus-within .chip { background: var(--pink); color: var(--ink); }
 .walk .panel { display: none; grid-template-columns: 1.3fr 0.95fr 1.05fr; gap: 28px; font-family: var(--mono); font-size: 20px; line-height: 1.35; }
-.walk:has(.t-a:checked) .p-a, .walk:has(.t-b:checked) .p-b, .walk:has(.t-c:checked) .p-c { display: grid; }
-.walk:has(.t-a:checked) .t-a + .chip, .walk:has(.t-b:checked) .t-b + .chip, .walk:has(.t-c:checked) .t-c + .chip { background: var(--pink-deep); color: var(--ink); }
+.walk input.wk { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.walk:has(.pa:checked) .p-a, .walk:has(.pb:checked) .p-b, .walk:has(.pc:checked) .p-c, .walk:has(.pd:checked) .p-d { display: grid; }
+.walk:has(.pe:checked) .p-e { display: flex; }
+.walk:has(.pa:checked) .tab-a .chip, .walk:has(.pb:checked) .tab-b .chip, .walk:has(.pc:checked) .tab-c .chip, .walk:has(.pd:checked) .tab-d .chip, .walk:has(.pe:checked) .tab-e .chip { background: var(--pink-deep); color: var(--ink); }
+.walk .tabs { align-items: center; }
+.walk .wk-hint { margin-left: auto; font-family: var(--mono); font-size: 16px; color: var(--ink-soft); }
+.walk .wk-box { position: relative; flex: 1; min-height: 0; }
+/* Clicked through (microphone off): a step shows only once it is reached, and plays from its own start. */
+.walk .wk-next { display: none; position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+body:not([data-voice="on"]) .walk .step, body:not([data-voice="on"]) .walk .bar .fill { animation-delay: calc(var(--t) - var(--s, 0s)); }
+body:not([data-voice="on"]) .walk:has(.k1:checked) :is(.st-2, .st-3, .st-4),
+body:not([data-voice="on"]) .walk:has(.k2:checked) :is(.st-3, .st-4),
+body:not([data-voice="on"]) .walk:has(.k3:checked) .st-4 { visibility: hidden; }
+body:not([data-voice="on"]) .walk:has(.k1:checked) :is(.st-2, .st-3, .st-4, .st-2 *, .st-3 *),
+body:not([data-voice="on"]) .walk:has(.k2:checked) :is(.st-3, .st-4, .st-3 *),
+body:not([data-voice="on"]) .walk:has(.k3:checked) :is(.st-4, .tier.on) { animation: none; }
+body:not([data-voice="on"]) .walk:has(:is(.k1, .k2, .k3):checked) .tier.on { background: none; border-color: var(--rule); box-shadow: none; color: var(--ink-soft); }
+body:not([data-voice="on"]) .walk:has(#wk-a1:checked) .from-a1, body:not([data-voice="on"]) .walk:has(#wk-a2:checked) .from-a2,
+body:not([data-voice="on"]) .walk:has(#wk-a3:checked) .from-a3, body:not([data-voice="on"]) .walk:has(#wk-a4:checked) .from-a4,
+body:not([data-voice="on"]) .walk:has(#wk-b1:checked) .from-b1, body:not([data-voice="on"]) .walk:has(#wk-b2:checked) .from-b2,
+body:not([data-voice="on"]) .walk:has(#wk-b3:checked) .from-b3, body:not([data-voice="on"]) .walk:has(#wk-b4:checked) .from-b4,
+body:not([data-voice="on"]) .walk:has(#wk-c1:checked) .from-c1, body:not([data-voice="on"]) .walk:has(#wk-c2:checked) .from-c2,
+body:not([data-voice="on"]) .walk:has(#wk-c3:checked) .from-c3, body:not([data-voice="on"]) .walk:has(#wk-c4:checked) .from-c4,
+body:not([data-voice="on"]) .walk:has(#wk-d1:checked) .from-d1, body:not([data-voice="on"]) .walk:has(#wk-d2:checked) .from-d2,
+body:not([data-voice="on"]) .walk:has(#wk-d3:checked) .from-d3, body:not([data-voice="on"]) .walk:has(#wk-d4:checked) .from-d4 { display: block; }
+body[data-voice="on"] .walk .wk-hint { display: none; }
+/* With the microphone on, a PR shows all four steps on a timer; the step radios only pick the PR. */
+.walk .bar .k { display: flex; flex-direction: column; line-height: 1.1; }
+.walk .bar .k .g { font-size: 12px; color: var(--ink-soft); }
+/* The map of all 100 PRs: P(deep) across, P(high stakes) up, one region per model. */
+.walk .wm { gap: 48px; align-items: stretch; font-family: var(--mono); }
+.wm-plot { position: relative; flex: 1; margin: 6px 0 46px 56px; min-height: 300px; border-left: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+.wm-zone { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; color: var(--ink-soft); text-align: center; }
+.wm-zone b { font-family: var(--body); font-size: 20px; color: var(--ink); }
+.wm-zone.top { left: 0; right: 0; top: 0; height: 50%; background: #FCE3EA; border-bottom: 2px dashed var(--ink); }
+.wm-zone.low { left: 0; width: 15%; bottom: 0; height: 50%; background: var(--wash); border-right: 2px dashed var(--ink); justify-content: flex-start; padding-top: 10px; }
+.wm-zone.deep { left: 15%; right: 0; bottom: 0; height: 50%; background: #FFF4F7; justify-content: flex-start; padding-top: 10px; }
+.wm-dot { position: absolute; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; border: 2px solid var(--paper); background: var(--ink); animation: walk-in 300ms ease-out both; animation-delay: var(--d, 0s); }
+.wm-dot.d { background: var(--pink-deep); }
+.wm-dot.l { background: var(--paper); border-color: var(--ink); }
+.wm-dot.named { width: 18px; height: 18px; margin: 0 0 -9px -9px; border: 3px solid var(--ink); }
+.wm-name { position: absolute; transform: translate(14px, 50%); font-size: 15px; font-weight: 600; background: var(--paper); padding: 0 4px; white-space: nowrap; }
+.wm-name.up { transform: translate(-30%, -26px); }
+.wm-tick { position: absolute; font-size: 14px; color: var(--ink-soft); }
+.wm-tick.x { bottom: -26px; transform: translateX(-50%); }
+.wm-tick.y { left: -44px; transform: translateY(50%); }
+.wm-ax { position: absolute; margin: 0; font-size: 15px; }
+.wm-ax.x { left: 50%; bottom: -46px; transform: translateX(-50%); }
+.wm-ax.y { left: -56px; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); white-space: nowrap; }
+.wm-side { width: 360px; display: flex; flex-direction: column; gap: 14px; border-top: 2px solid var(--ink); padding-top: 10px; }
+.wm-k { display: flex; align-items: baseline; gap: 10px; font-size: 17px; margin: 0; }
+.wm-k .wm-dot { position: static; flex: none; margin: 0; animation: none; }
+.wm-k b { font-family: var(--body); font-size: 24px; }
+.wm-note { font-family: var(--body); font-size: 17px; color: var(--ink-soft); margin: 0; }
 .walk .stage-col { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--ink); padding-top: 10px; min-width: 0; }
 .walk .n { font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
 .walk .pr { font-family: var(--body); font-size: 23px; font-weight: 500; }
@@ -275,8 +327,9 @@ section.dark .arrow { color: var(--paper); }
 .walk .diff { margin: 0; background: var(--ink); color: var(--paper); padding: 10px 12px; font: 16px/1.45 var(--mono); white-space: pre-wrap; word-break: break-all; display: flex; flex-direction: column; }
 .walk .diff .add { color: #9FE0B0; }
 .walk .diff .del { color: var(--pink); }
+.walk .diff .ctx { color: var(--mute); }
 .walk .ask { font-family: var(--body); font-size: 21px; }
-.walk .bar { display: grid; grid-template-columns: 70px 1fr 52px; gap: 12px; align-items: center; }
+.walk .bar { display: grid; grid-template-columns: 128px 1fr 52px; gap: 12px; align-items: center; }
 .walk .bar .k { color: var(--ink-soft); }
 .walk .bar .track { position: relative; height: 18px; background: var(--wash); }
 .walk .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); transform-origin: left; animation: walk-grow 700ms ease-out both; animation-delay: var(--t); }
@@ -302,7 +355,7 @@ section.dark .arrow { color: var(--paper); }
 @keyframes walk-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes walk-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes walk-pick { from { background: var(--paper); border-color: var(--rule); box-shadow: none; } to { background: var(--pink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } }
-@media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .walk .step, .walk .bar .fill, .wm-dot { animation: none; } }
 
 /* pipeline: one pull request from link to review (tools/build_slides.py: pipeline). The six tiles are
    radio buttons, so clicking through needs no script, and showing a panel replays its entrance. The
@@ -341,6 +394,7 @@ section.dark .arrow { color: var(--paper); }
 .pl-in { animation: walk-in 450ms ease-out both; animation-delay: var(--t, 0s); }
 @media (prefers-reduced-motion: reduce) { .pl-in { animation: none; } }
 .jv-mini .pl-in { animation: none !important; }
+.jv-mini .wm-dot { animation: none !important; }
 
 /* money: opens on "Why Jev" alone, large; a click anywhere on the slide brings in the title and the chart
    (a checkbox, so no script). The stage tray's small copies show the whole slide. */

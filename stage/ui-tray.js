@@ -38,7 +38,7 @@ export function parseSection(html) {
   return document.importNode(section, true);
 }
 
-/** A copy of a slide for the tray: no ids (they must stay unique in the page) and no speaker notes. */
+/** A copy of a slide for the tray: no ids (they must stay unique in the page), radio groups of its own, no speaker notes. */
 export function miniCopy(section) {
   const copy = section.cloneNode(true);
   copy.classList.remove("jv-on");
@@ -48,6 +48,13 @@ export function miniCopy(section) {
       node.removeAttribute("id");
     }
   }
+  // A radio button in the copy would share its group with the slide's own and take its checked
+  // step away: a click-through slide on screen would open on no step at all.
+  for (const input of copy.querySelectorAll("input[name]")) {
+    input.dataset.copyOfName = input.name;
+    input.name = `jv-mini-${input.name}`;
+  }
+  for (const label of copy.querySelectorAll("label[for]")) label.removeAttribute("for");
   for (const note of copy.querySelectorAll("aside")) note.remove();
   copy.setAttribute("aria-hidden", "true");
   return copy;
